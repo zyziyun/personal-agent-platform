@@ -1,0 +1,11 @@
+{
+  "name": "pa-phone-runtime",
+  "private": true,
+  "description": "The Mac app's bridge dependencies (phone and browser), installed with npm ci by phone/install.sh",
+  "type": "module",
+  "dependencies": {
+    "@mobilenext/mobile-mcp": "1.0.9",
+    "chrome-devtools-mcp": "1.10.1",
+    "ws": "8.21.3"
+  }
+}

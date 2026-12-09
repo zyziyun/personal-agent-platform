@@ -1,0 +1,14 @@
+<resources>
+    <!-- Japanese keeps the short app name Personal Agent, as on iOS and macOS. -->
+    <string name="app_name">Personal Agent</string>
+    <string name="main_activity_title">Personal Agent</string>
+    <!-- The agent's own browser over the console (AIBrowser.kt), the same words as the iPhone app's. -->
+    <string name="pa_browser_title">AI ブラウザ</string>
+    <string name="pa_browser_minimize">最小化</string>
+    <string name="pa_browser_close">閉じる</string>
+    <string name="pa_browser_done">完了、AI に戻す</string>
+    <string name="pa_browser_asks">AI からの依頼：</string>
+    <string name="pa_confirm_title">AI にこの操作を許可しますか？</string>
+    <string name="pa_confirm_allow">許可</string>
+    <string name="pa_confirm_decline">許可しない</string>
+</resources>

@@ -1,0 +1,9 @@
+"CFBundleDisplayName" = "Personal Agent";
+"NSMicrophoneUsageDescription" = "语音输入时录下你说的话，转成文字放进输入框。";
+"NSCameraUsageDescription" = "拍照或录像作为附件发给 Personal Agent。";
+"NSPhotoLibraryAddUsageDescription" = "下载图片和视频时存入你的相册。";
+"NSPhotoLibraryUsageDescription" = "你在「iPhone 能力」里打开相册后，AI 按你的要求查找照片，把用到的几张缩小后发给 Personal Agent。";
+"NSRemindersFullAccessUsageDescription" = "你在「iPhone 能力」里打开提醒事项后，AI 按你的要求查看、添加和完成提醒事项。";
+"NSRemindersUsageDescription" = "你在「iPhone 能力」里打开提醒事项后，AI 按你的要求查看、添加和完成提醒事项。";
+"NSCalendarsFullAccessUsageDescription" = "你在「iPhone 能力」里打开日历后，AI 按你的要求查看日程、添加日程。";
+"NSCalendarsUsageDescription" = "你在「iPhone 能力」里打开日历后，AI 按你的要求查看日程、添加日程。";

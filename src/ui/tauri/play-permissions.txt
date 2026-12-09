@@ -1,0 +1,8 @@
+dev.personalagent.example.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+android.permission.ACCESS_NETWORK_STATE
+android.permission.INTERNET
+android.permission.MODIFY_AUDIO_SETTINGS
+android.permission.READ_CALENDAR
+android.permission.RECORD_AUDIO
+android.permission.WRITE_CALENDAR
+android.permission.WRITE_EXTERNAL_STORAGE

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Personal Agent</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Voice input records what you say and turns it into text in the message box.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.personalagent.example.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>personalagent</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

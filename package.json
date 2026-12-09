@@ -1,0 +1,58 @@
+{
+  "name": "personal-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal Agent: single-owner self-hosted Codex + sandbox control plane with Chinese UI",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "npm run build:ui && npm run build:server",
+    "build:server": "tsc -p tsconfig.server.json && node scripts/copy-server-assets.mjs",
+    "build:ui": "vite build",
+    "dev:control": "tsx watch src/control/index.ts",
+    "dev:sandbox": "tsx watch src/sandbox/index.ts",
+    "dev:ui": "vite",
+    "start:control": "node dist/control/index.js",
+    "start:sandbox": "node dist/sandbox/index.js",
+    "start:ui": "node src/ui/edge.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run && python3 tests/unit/browser-runtime.test.py",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "smoke": "node tests/e2e/live-smoke.mjs",
+    "smoke:isolation": "node tests/e2e/codex-isolation.mjs",
+    "test:ui": "playwright test",
+    "test:ui:local": "playwright test --config playwright.local.config.ts",
+    "test:ui:login": "PA_E2E_BASE=http://localhost:4991 PA_E2E_STATE=var/.auth/state-local.json playwright test tests/e2e/login.spec.ts"
+  },
+  "dependencies": {
+    "dompurify": "3.4.15",
+    "echarts": "6.1.0",
+    "express": "5.2.1",
+    "google-auth-library": "11.2.0",
+    "hls.js": "1.7.3",
+    "marked": "18.0.14",
+    "mermaid": "11.17.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "ws": "8.21.3",
+    "patchright-core": "1.63.0",
+    "web-push": "3.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/web-push": "3.6.4",
+    "@types/ws": "8.18.1",
+    "playwright-core": "1.63.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.3.0",
+    "vitest": "5.0.1"
+  }
+}

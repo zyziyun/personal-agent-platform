@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Personal Agent</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.5</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.5.4</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>拍照或录像作为附件发给 Personal Agent。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>语音输入时录下你说的话，转成文字放进输入框。</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>下载图片和视频时存入你的相册。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>你在「iPhone 能力」里打开日历后，AI 按你的要求查看日程、添加日程。</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>你在「iPhone 能力」里打开日历后，AI 按你的要求查看日程、添加日程。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>你在「iPhone 能力」里打开相册后，AI 按你的要求查找照片，把用到的几张缩小后发给 Personal Agent。</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>你在「iPhone 能力」里打开提醒事项后，AI 按你的要求查看、添加和完成提醒事项。</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>你在「iPhone 能力」里打开提醒事项后，AI 按你的要求查看、添加和完成提醒事项。</string>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+		<string>metal</string>
+	</array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

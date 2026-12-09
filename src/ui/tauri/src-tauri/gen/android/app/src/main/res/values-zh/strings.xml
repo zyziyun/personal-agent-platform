@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Personal Agent</string>
+    <string name="main_activity_title">Personal Agent</string>
+    <!-- The agent's own browser over the console (AIBrowser.kt), the same words as the iPhone app's. -->
+    <string name="pa_browser_title">AI 浏览器</string>
+    <string name="pa_browser_minimize">收起</string>
+    <string name="pa_browser_close">关闭</string>
+    <string name="pa_browser_done">完成，交还给 AI</string>
+    <string name="pa_browser_asks">AI 请你操作：</string>
+    <string name="pa_confirm_title">允许 AI 执行这一步吗？</string>
+    <string name="pa_confirm_allow">允许</string>
+    <string name="pa_confirm_decline">不允许</string>
+</resources>

@@ -1,0 +1,25 @@
+# Sandbox layer: sandboxd on a machine that runs sandbox containers.
+# Use through deploy/pa.mjs, which checks image compatibility before `up`.
+name: ${PA_PROJECT:-pa}
+services:
+  sandbox:
+    image: ${PA_IMAGE_PREFIX:-}pa-sandbox-image:${PA_SANDBOX_VERSION:?run through deploy/pa.mjs}
+    restart: unless-stopped
+    environment:
+      PA_SANDBOXD_TOKEN_FILE: /run/secrets/sandbox-node
+      # How this container reaches the ports sandboxes publish on the machine's loopback.
+      PA_SANDBOXD_CONTAINER_HOST: ${PA_COMPOSE_SANDBOXD_CONTAINER_HOST:-host.docker.internal}
+      PA_SANDBOXD_IMAGES: ${PA_SANDBOX_IMAGES:-ghcr.io/agent-infra/sandbox:1.11.0}
+      PA_SANDBOXD_ADD_HOST_GATEWAY: ${PA_COMPOSE_SANDBOXD_ADD_HOST_GATEWAY:-0}
+    volumes:
+      # The only Docker access in the system. sandboxd runs no user code, needs the
+      # node token for every call and is not reachable from sandboxes (AGENTS.md rule 3).
+      - /var/run/docker.sock:/var/run/docker.sock
+    secrets: [sandbox-node]
+    networks: [pa]
+networks:
+  pa:
+    name: ${PA_PROJECT:-pa}-net
+secrets:
+  sandbox-node:
+    file: ${PA_SECRET_NODE_TOKEN:?the node token file (deploy/pa.mjs init creates one)}

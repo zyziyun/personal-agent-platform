@@ -1,0 +1,9 @@
+"CFBundleDisplayName" = "Personal Agent";
+"NSMicrophoneUsageDescription" = "La entrada de voz graba lo que dices y lo convierte en texto en el cuadro de mensaje.";
+"NSCameraUsageDescription" = "Haz una foto o un vídeo para adjuntarlo a tu mensaje.";
+"NSPhotoLibraryAddUsageDescription" = "Guarda en tu fototeca las imágenes y los vídeos que descargas.";
+"NSPhotoLibraryUsageDescription" = "Cuando activas Fotos en Funciones del iPhone, la IA busca las fotos que le pides y envía a Personal Agent, reducidas, solo las que necesita.";
+"NSRemindersFullAccessUsageDescription" = "Cuando activas Recordatorios en Funciones del iPhone, la IA consulta, añade y completa recordatorios cuando se lo pides.";
+"NSRemindersUsageDescription" = "Cuando activas Recordatorios en Funciones del iPhone, la IA consulta, añade y completa recordatorios cuando se lo pides.";
+"NSCalendarsFullAccessUsageDescription" = "Cuando activas Calendario en Funciones del iPhone, la IA consulta tu agenda y añade eventos cuando se lo pides.";
+"NSCalendarsUsageDescription" = "Cuando activas Calendario en Funciones del iPhone, la IA consulta tu agenda y añade eventos cuando se lo pides.";

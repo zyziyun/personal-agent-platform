@@ -1,0 +1,14 @@
+<resources>
+    <!-- The English brand everywhere but Chinese, which keeps Personal Agent (values-zh). -->
+    <string name="app_name">Personal Agent</string>
+    <string name="main_activity_title">Personal Agent</string>
+    <!-- The agent's own browser over the console (AIBrowser.kt), the same words as the iPhone app's. -->
+    <string name="pa_browser_title">AI browser</string>
+    <string name="pa_browser_minimize">Minimize</string>
+    <string name="pa_browser_close">Close</string>
+    <string name="pa_browser_done">Done, hand back to AI</string>
+    <string name="pa_browser_asks">The AI asks you to:</string>
+    <string name="pa_confirm_title">Allow the AI to do this?</string>
+    <string name="pa_confirm_allow">Allow</string>
+    <string name="pa_confirm_decline">Don\'t allow</string>
+</resources>

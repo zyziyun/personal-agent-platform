@@ -1,0 +1,73 @@
+# Control layer: accounts, tasks, agents, the workspace origin and the sandboxes' gateway.
+# Use through deploy/pa.mjs, which checks image compatibility before `up`.
+name: ${PA_PROJECT:-pa}
+services:
+  control:
+    image: ${PA_IMAGE_PREFIX:-}pa-control-image:${PA_CONTROL_VERSION:?run through deploy/pa.mjs}
+    restart: unless-stopped
+    env_file:
+      # Deployment settings (hosts, knowledge base URL, ...); see deploy/README.md.
+      - path: ${PA_CONTROL_ENV_FILE:-control.env}
+        required: false
+    environment:
+      # Times the agent reads (the main-session timeline, "today") are local times:
+      # keep them in the deployment's zone, like PA_BROWSER_TIMEZONE.
+      TZ: ${PA_TZ:-America/Los_Angeles}
+      PA_DATA_DIR: /data
+      PA_BIND: 0.0.0.0
+      PA_PORT: "4992"
+      # ChatGPT models: on once `deploy/pa.mjs codex-login` has logged the control plane in.
+      PA_HOST_CODEX: ${PA_COMPOSE_HOST_CODEX:-off}
+      PA_HOST_CODEX_HOME: /data/codex-home
+      # Sandboxes reach the gateway at host.docker.internal:<this port>.
+      PA_MEMBER_MODEL_PORT: ${PA_GATEWAY_PORT:-4996}
+      PA_SANDBOX_NODES: ${PA_COMPOSE_SANDBOX_NODES:-local=http://sandbox:4994}
+      PA_SANDBOX_NODE_TOKENS_FILE: /run/secrets/sandbox-node
+      PA_CLAUDE_CODE_SECRETS_FILE: /run/secrets/claude-code
+      PA_JEV_SECRETS_FILE: /run/secrets/jev
+      PA_KB_MCP_SECRETS_FILE: /run/secrets/kb-mcp
+      PA_HA_MCP_SECRETS_FILE: /run/secrets/ha-mcp
+      PA_KEYBOARD_BRIDGE_SECRETS_FILE: /run/secrets/keyboard-bridge
+      PA_GOOGLE_SECRETS_FILE: /run/secrets/google-oauth
+      PA_GOOGLE_MAPS_SECRETS_FILE: /run/secrets/google-maps
+      PA_OPENAI_SECRETS_FILE: /run/secrets/openai
+      PA_RESEND_SECRETS_FILE: /run/secrets/resend
+    volumes:
+      - control-data:/data
+    ports:
+      # The workspace origin (and the API for clients that are not the UI edge).
+      - ${PA_CONTROL_PUBLISH:-127.0.0.1:4992}:4992
+      - 127.0.0.1:${PA_GATEWAY_PORT:-4996}:${PA_GATEWAY_PORT:-4996}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    # Nodes can be remote; the control layer checks their protocol and readiness itself.
+    secrets: [sandbox-node, claude-code, jev, kb-mcp, ha-mcp, keyboard-bridge, google-oauth, google-maps, openai, resend]
+    networks: [pa]
+networks:
+  pa:
+    name: ${PA_PROJECT:-pa}-net
+volumes:
+  control-data:
+    name: ${PA_CONTROL_DATA:-pa-control-data}
+secrets:
+  sandbox-node:
+    file: ${PA_SECRET_NODE_TOKEN:?the node token file (deploy/pa.mjs init creates one)}
+  # Optional credentials; /dev/null leaves the feature off.
+  claude-code:
+    file: ${PA_SECRET_CLAUDE_CODE:-/dev/null}
+  jev:
+    file: ${PA_SECRET_JEV:-/dev/null}
+  kb-mcp:
+    file: ${PA_SECRET_KB_MCP:-/dev/null}
+  ha-mcp:
+    file: ${PA_SECRET_HA_MCP:-/dev/null}
+  keyboard-bridge:
+    file: ${PA_SECRET_KEYBOARD_BRIDGE:-/dev/null}
+  google-oauth:
+    file: ${PA_SECRET_GOOGLE_OAUTH:-/dev/null}
+  google-maps:
+    file: ${PA_SECRET_GOOGLE_MAPS:-/dev/null}
+  openai:
+    file: ${PA_SECRET_OPENAI:-/dev/null}
+  resend:
+    file: ${PA_SECRET_RESEND:-/dev/null}

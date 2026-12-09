@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Personal Agent</title></head>
+<body style="font-family:system-ui;padding:2rem"><p id="opening">Opening Personal Agent…</p>
+<script>
+  // The first of the system's languages the console speaks (as its systemLocale does); English otherwise.
+  const words = { "zh-CN": ["Personal Agent", "正在打开 Personal Agent…"], "zh-TW": ["Personal Agent", "正在開啟 Personal Agent…"], es: ["Personal Agent", "Abriendo Personal Agent…"], ja: ["Personal Agent", "Personal Agent を開いています…"] };
+  const match = (tag) => /^zh-(hant|tw|hk|mo)\b/.test(tag) ? "zh-TW" : /^zh(-|$)/.test(tag) ? "zh-CN" : /^en(-|$)/.test(tag) ? "en" : /^es(-|$)/.test(tag) ? "es" : /^ja(-|$)/.test(tag) ? "ja" : null;
+  const lang = (navigator.languages || [navigator.language]).map((tag) => match(String(tag).toLowerCase())).find(Boolean);
+  if (lang && words[lang]) {
+    document.documentElement.lang = lang;
+    [document.title, document.getElementById("opening").textContent] = words[lang];
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Personal Agent";
+"CFBundleName" = "Personal Agent";
+"NSMicrophoneUsageDescription" = "Voice input records what you say and turns it into text in the message box.";

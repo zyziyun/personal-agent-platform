@@ -1,0 +1,20 @@
+# UI layer: the console and its edge (static files + /api pass-through to the control plane).
+# Use through deploy/pa.mjs, which checks image compatibility before `up`.
+name: ${PA_PROJECT:-pa}
+services:
+  ui:
+    image: ${PA_IMAGE_PREFIX:-}pa-ui-image:${PA_UI_VERSION:?run through deploy/pa.mjs}
+    restart: unless-stopped
+    environment:
+      PA_CONTROL_URL: ${PA_CONTROL_URL:-http://control:4992}
+      PA_WORKSPACE_ORIGIN: ${PA_WORKSPACE_ORIGIN:-}
+    ports:
+      - ${PA_UI_PUBLISH:-127.0.0.1:4991}:4991
+    depends_on:
+      control:
+        condition: service_healthy
+        required: false
+    networks: [pa]
+networks:
+  pa:
+    name: ${PA_PROJECT:-pa}-net

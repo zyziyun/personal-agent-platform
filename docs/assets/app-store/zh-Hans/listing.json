@@ -1,0 +1,12 @@
+{
+  "locale": "zh-Hans",
+  "name": "Personal Agent",
+  "subtitle": "把事情交给 AI，跟进到办完",
+  "promotionalText": "写下要做的事，Personal Agent 的 AI 帮你查资料、用网页、整理文件，进展和结果都在主会话里，随时补充要求。",
+  "keywords": "AI助手,智能体,任务,效率,自动化,语音输入,浏览器,日程,办公",
+  "whatsNew": "首个 iOS 版本：主会话、任务浏览器、工作空间、语音输入，无网时也能打开上次的页面。",
+  "description": "Personal Agent 是你的 AI 工作空间。把要做的事写在主会话里，Personal Agent 的 AI 会去查资料、使用网页、整理文件，你可以随时查看进展和结果，再补充要求。\n\n• 主会话：提交任务、跟进进度、阅读结果，相关补充会接着同一件事做。\n• 任务浏览器：查看 AI 正在使用的网页，需要时亲手接管，完成后交还。\n• 工作空间：查看任务文件，打开生成的文档和资料。\n• 定时任务：让 AI 按时帮你检查、汇总和提醒。\n• 语音输入：点麦克风说话，转成文字放进输入框，确认后再发送。\n• 拍照与附件：拍照、录像或选择文件，作为附件发给 AI。\n• 账号与内容支持：在应用内举报 AI 回复，或在“账户与隐私”申请删除账户及关联数据。\n\n界面支持简体中文、繁体中文、英语和西班牙语，可在配置页切换。\n可通过 Apple、Google 或邮箱和密码注册与登录；账户总数达到上限后注册需要邀请码，已有账户可直接登录。应用需要联网，任务由 Personal Agent 服务及其配置的 AI 模型服务执行。\n\nAI 回复可能有误，仅供一般参考，请核实重要结果。Personal Agent 不是医疗设备，不提供诊断、治疗或预防疾病的功能；医疗、法律和投资问题请咨询相应专业人员。",
+  "supportUrl": "https://agent.personalagent.example/about.html",
+  "marketingUrl": "https://agent.personalagent.example/about.html",
+  "privacyPolicyUrl": "https://agent.personalagent.example/privacy.html"
+}

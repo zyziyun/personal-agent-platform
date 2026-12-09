@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Personal Agent",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Personal Agent",
+        "url": "https://agent.personalagent.example",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 800,
+        "minHeight": 600,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {
+    "macOS": {
+      "infoPlist": "Info.macos.plist",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "macos/en.lproj/InfoPlist.strings",
+        "Resources/zh-Hans.lproj/InfoPlist.strings": "macos/zh-Hans.lproj/InfoPlist.strings",
+        "Resources/zh-Hant.lproj/InfoPlist.strings": "macos/zh-Hant.lproj/InfoPlist.strings",
+        "Resources/es.lproj/InfoPlist.strings": "macos/es.lproj/InfoPlist.strings",
+        "Resources/ja.lproj/InfoPlist.strings": "macos/ja.lproj/InfoPlist.strings"
+      }
+    },
+    "resources": {
+      "phone/install.sh": "phone/install.sh",
+      "phone/package.json": "phone/package.json",
+      "phone/package-lock.json": "phone/package-lock.json",
+      "../../../../bin/phone-bridge.mjs": "phone/phone-bridge.mjs",
+      "../../../../bin/device-link-client.mjs": "phone/device-link-client.mjs",
+      "../../../../bin/user-browser.mjs": "phone/user-browser.mjs",
+      "../../../../bin/mac-shell.mjs": "phone/mac-shell.mjs",
+      "../../../../bin/mac-env.mjs": "phone/mac-env.mjs"
+    }
+  }
+}

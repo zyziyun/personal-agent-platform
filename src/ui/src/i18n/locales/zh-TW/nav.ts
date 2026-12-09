@@ -1,0 +1,25 @@
+import type { nav as zh } from '../zh/nav';
+export const nav: typeof zh = {
+  label: "導覽",
+  open: "開啟導覽",
+  close: "關閉導覽",
+  main: "主對話",
+  tasks: "任務列表",
+  schedules: "排程任務",
+  vault: "密碼器",
+  knowledge: "知識庫",
+  analytics: "營運看板",
+  workspace: "工作區",
+  settings: "設定",
+  logout: "登出",
+  lightMode: "淺色模式",
+  darkMode: "深色模式",
+  agentOnline: "AI 代理已上線",
+  agentConnecting: "正在連線 AI 代理",
+  backTo: {
+    main: "← 返回主對話",
+    tasks: "← 返回任務列表",
+    schedules: "← 返回排程任務",
+    knowledge: "← 返回知識庫",
+  },
+};

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Personal Agent";
+"CFBundleName" = "Personal Agent";
+"NSMicrophoneUsageDescription" = "语音输入时录下你说的话，转成文字放进输入框。";
