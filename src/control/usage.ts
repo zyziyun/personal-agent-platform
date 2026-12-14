@@ -178,6 +178,7 @@ export class UsageLedger {
 /** Reads control-plane stores only. Does not initialize agents or wake sandboxes. */
 export function usageReport(root: Db, cfg: Config, days: number, now = Date.now()): UsageReport {
   const timezone = cfg.browser.timezone;
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- Intl.DateTimeFormat#format is a bound getter
   const dateAt = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",

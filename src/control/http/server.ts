@@ -350,7 +350,6 @@ export function createApp(ctx: AppContext): express.Express {
     res.status(404).json({ error: "not_found" });
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
     ctx.log.error("unhandled request error", { url: req.url, error: err.message });
     if (res.headersSent) return;

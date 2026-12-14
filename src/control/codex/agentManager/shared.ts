@@ -339,7 +339,7 @@ export function defaultDeny(method: string): unknown {
   return { decision: "decline" };
 }
 
-export function buildApprovalResponse(method: string, decision: string, extra?: unknown): unknown | null {
+export function buildApprovalResponse(method: string, decision: string, extra?: unknown): unknown {
   const normalized =
     decision === "accept" || decision === "acceptForSession" || decision === "decline" || decision === "cancel"
       ? decision

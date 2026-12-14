@@ -187,7 +187,6 @@ export function requireWorkspaceFilePath(
   if (value.length > 4096) return { ok: false, message: t().documents.path.tooLong };
   if (!value.startsWith("/")) return { ok: false, message: t().documents.path.notAbsolute };
   if (value.startsWith("//")) return { ok: false, message: t().documents.path.malformed };
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(value)) return { ok: false, message: t().documents.path.controlChars };
   if (value.includes("\\")) return { ok: false, message: t().documents.path.backslash };
 

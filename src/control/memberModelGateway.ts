@@ -250,7 +250,7 @@ export class MemberModelGateway {
         loading = undefined;
       },
     );
-    this.server = http.createServer(async (req, res) => {
+    const handle = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
       // Tells the node's relay this answer is the gateway's own, not a proxy's while the control plane is down.
       res.setHeader(GATEWAY_MARK_HEADER, "1");
       if (loading) await loading;
@@ -452,7 +452,10 @@ export class MemberModelGateway {
         if (!res.headersSent) res.writeHead(502);
         res.end();
       }
-    });
+    };
+    // node:http does not look at what a handler returns; `handle` answers 502 on its own failures, so the promise
+    // is deliberately not awaited.
+    this.server = http.createServer((req, res) => void handle(req, res));
     await new Promise<void>((resolve, reject) => {
       this.server!.once("error", reject);
       this.server!.listen(this.cfg.memberModelPort ?? 4996, "0.0.0.0", resolve);

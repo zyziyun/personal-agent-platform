@@ -33,7 +33,7 @@ const audioContextClass = (): AudioContextClass | undefined =>
   window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextClass }).webkitAudioContext;
 
 export function voiceSupported(): boolean {
-  return Boolean(navigator.mediaDevices?.getUserMedia) && Boolean(audioContextClass());
+  return typeof navigator.mediaDevices?.getUserMedia === "function" && Boolean(audioContextClass());
 }
 
 const PROCESSING = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };

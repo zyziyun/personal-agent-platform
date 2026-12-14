@@ -79,7 +79,8 @@ export function extractFileRefs(markdown: string): FileRef[] {
     return [];
   }
 
-  marked.walkTokens(tokens, (token) => {
+  // walkTokens returns the promises of async extensions; none are registered and the callback is synchronous.
+  void marked.walkTokens(tokens, (token) => {
     if (token.type === "link") {
       push((token as Tokens.Link).href, false, (token as Tokens.Link).text);
     } else if (token.type === "image") {

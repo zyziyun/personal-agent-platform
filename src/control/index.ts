@@ -426,6 +426,8 @@ export async function startSandboxRuntime(
         (err: unknown) => err,
       ),
     ]);
+    // Rethrows what ensureSession rejected with, unchanged.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
     if (sessionError) throw sessionError;
     ctx.sandboxSetupError = null;
     log.info("codex session established", { ms: Date.now() - started });
@@ -988,7 +990,6 @@ async function main(): Promise<void> {
 const isDirectRun = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isDirectRun) {
   main().catch((err) => {
-    // eslint-disable-next-line no-console
     console.error(JSON.stringify({ level: "error", msg: "fatal startup error", error: String(err) }));
     process.exit(1);
   });

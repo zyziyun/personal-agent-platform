@@ -227,6 +227,8 @@ function SharepageSheet({
   const hasData = page.tables.length > 0;
   const offline = Boolean(page.offlineAt);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  // The sections below refresh without waiting on it; onChanged (the list's load) reports its own failures.
+  const refresh = () => void onChanged();
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(null), 2000);
@@ -416,10 +418,10 @@ function SharepageSheet({
         )}
         <div className="sharepage-sheet-body">
           {offline && <p className="sharepage-offline-note tiny">{t.sharepages.offlineNote}</p>}
-          {hasData && <SharepageData page={page} onChanged={onChanged} onError={onError} />}
+          {hasData && <SharepageData page={page} onChanged={refresh} onError={onError} />}
           <p className="sharepage-tip muted tiny">{t.sharepages.tip}</p>
-          <SharepageCollaborators page={page} onChanged={onChanged} onError={onError} />
-          <SharepageVersions page={page} onChanged={onChanged} onError={onError} />
+          <SharepageCollaborators page={page} onChanged={refresh} onError={onError} />
+          <SharepageVersions page={page} onChanged={refresh} onError={onError} />
         </div>
       </div>
     </PopupSurface>,

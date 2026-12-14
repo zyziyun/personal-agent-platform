@@ -38,9 +38,9 @@ import { extractFileRefs } from "../fileRefs";
 interface Props {
   path: string;
   onClose: () => void;
-  onOpenLink?: (url: string) => void;
+  onOpenLink?: (url: string) => void | Promise<void>;
   /** Open an HTML page in full in the sandbox's real browser (scripts and network work there). */
-  onOpenInBrowser?: (path: string) => void;
+  onOpenInBrowser?: (path: string) => void | Promise<void>;
   /** Offered for kinds the sandbox tools can convert (e.g. Word → PDF). */
   onConvert?: (path: string, target: string) => void;
   /** Extra actions rendered in the footer (workspace integration). */
@@ -282,7 +282,8 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
       return;
     }
     if (onOpenLink) {
-      onOpenLink(url);
+      // Fire and forget: the opener reports its own failures.
+      void onOpenLink(url);
       onClose();
       return;
     }
@@ -294,7 +295,8 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
   };
   const openInBrowser = async () => {
     if (onOpenInBrowser) {
-      onOpenInBrowser(path);
+      // Fire and forget: the opener reports its own failures.
+      void onOpenInBrowser(path);
       onClose();
       return;
     }

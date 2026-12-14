@@ -139,7 +139,8 @@ export class EnvRegistry {
         tunnel.events.on("event", (name: string, data: unknown) => {
           if (name === "manifest") this.#apply(tunnel, this.#fromManifest(tunnel, data));
         });
-        this.#read(tunnel);
+        // Fire and forget: #read logs its own failures, and whoever needs the manifest awaits #reading.
+        void this.#read(tunnel);
       } else this.#drop(tunnel);
     });
   }

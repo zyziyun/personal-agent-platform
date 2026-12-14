@@ -31,7 +31,8 @@ export function extractShareLinks(markdown: string): ShareLink[] {
   }
   const seen = new Set<string>();
   const links: ShareLink[] = [];
-  marked.walkTokens(tokens, (token) => {
+  // walkTokens returns the promises of async extensions; none are registered and the callback is synchronous.
+  void marked.walkTokens(tokens, (token) => {
     if (token.type !== "link") return;
     const { href, text } = token as Tokens.Link;
     if (!isShareUrl(href) || seen.has(href)) return;

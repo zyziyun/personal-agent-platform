@@ -222,6 +222,7 @@ export class Analytics {
   /** Reads control-plane stores only (opens members' databases read-only); does not wake any runtime. */
   report(cfg: Config, days: number, now = Date.now()): AnalyticsReport {
     const timezone = cfg.browser.timezone;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- Intl.DateTimeFormat#format is a bound getter
     const dateAt = new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
       year: "numeric",

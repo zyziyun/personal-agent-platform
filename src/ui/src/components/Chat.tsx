@@ -456,7 +456,7 @@ export function Chat({
                 return next;
               })
             }
-            onRespond={respond}
+            onRespond={(requestId, decision, extra) => void respond(requestId, decision, extra)}
             onOpenWorkspace={onOpenWorkspace}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFile={openSandboxFile}

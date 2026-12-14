@@ -40,11 +40,8 @@ export class JsonRpcTimeoutError extends Error {
   }
 }
 
-export type ServerRequestHandler = (
-  method: string,
-  params: unknown,
-  id: number | string | null,
-) => Promise<unknown> | unknown;
+/** Returns the result, or a Promise of it. */
+export type ServerRequestHandler = (method: string, params: unknown, id: number | string | null) => unknown;
 
 export interface PeerEvents {
   notification: [method: string, params: unknown];

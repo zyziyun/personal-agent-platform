@@ -14,8 +14,7 @@ export default tseslint.config(
     files: ["**/*.ts", "**/*.tsx"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     linterOptions: {
-      // Some comments disable rules (no-console) this config does not enable; they still speak for editors that do.
-      reportUnusedDisableDirectives: "off",
+      reportUnusedDisableDirectives: "error",
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
@@ -42,6 +41,43 @@ export default tseslint.config(
       "no-useless-escape": "off",
       // Byte-order marks and CJK ranges appear in strings, templates and regexes on purpose; elsewhere they still fail.
       "no-irregular-whitespace": ["error", { skipStrings: true, skipTemplates: true, skipRegExps: true }],
+    },
+  },
+  {
+    // Shipped code is linted with type information, so promises that are dropped or handed to a callback that
+    // ignores them are caught. Tests and root config files stay on the syntax-only rules above: they would double
+    // the lint time and mostly flag fakes that are untyped on purpose.
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    extends: [...tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // The control plane moves JSON between the sandbox, Codex, browsers and the API; most of it is parsed with
+      // JSON.parse or read from res.json() and narrowed by hand where it is used. These rules flag every such hop
+      // (hundreds of sites) without pointing at a bug, so they stay off; no-explicit-any above still bans new `any`.
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      // `String(x)` and `${x}` on values typed `unknown` or `{}` are how parsed JSON fields become log and error text;
+      // what they print for an object is what the code means to print, and rewriting each would change messages.
+      "@typescript-eslint/no-base-to-string": "off",
+      "@typescript-eslint/restrict-template-expressions": "off",
+      // Many handlers are async without awaiting so they share a Promise-returning signature (route handlers, tool
+      // calls, the Workspace API); dropping `async` would turn their rejections into synchronous throws.
+      "@typescript-eslint/require-await": "off",
+      // Rejections forward what the platform produced unchanged (a caught error, AbortSignal.reason, an IndexedDB or
+      // FileReader DOMException); wrapping them would change what callers match on.
+      "@typescript-eslint/prefer-promise-reject-errors": "off",
+      // Most of what this flags is a `!` on an indexed read, which is a no-op only while noUncheckedIndexedAccess is
+      // off; those marks record that the access was checked by hand. Its autofix also drops casts on `any`-typed JSON,
+      // which changes the inferred types downstream (it broke the typecheck when tried).
+      "@typescript-eslint/no-unnecessary-type-assertion": "off",
+      // The promise rules stay on: dropped promises are the bugs type information can find here.
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
     },
   },
   {

@@ -113,7 +113,8 @@ export function extractVideoLinks(markdown: string): VideoLink[] {
   }
   const seen = new Set<string>();
   const videos: VideoLink[] = [];
-  marked.walkTokens(tokens, (token) => {
+  // walkTokens returns the promises of async extensions; none are registered and the callback is synchronous.
+  void marked.walkTokens(tokens, (token) => {
     if (token.type !== "link" || videos.length >= MAX_VIDEOS) return;
     const { href, text } = token as Tokens.Link;
     const video = parseVideoUrl(href);

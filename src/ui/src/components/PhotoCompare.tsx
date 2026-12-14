@@ -49,7 +49,10 @@ function Compare({
   alignLater.current = align;
   useEffect(() => {
     if (!cropped) return;
+    // Window functions called without `this` run against the window, so the unbound references are safe.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
     const id = idle(() => alignLater.current());
     return () => cancel(id);
