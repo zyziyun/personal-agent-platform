@@ -1,32 +1,32 @@
-import type { Jev } from "../jev.js";
-import type { Db } from "../db.js";
-import type { Config } from "../config.js";
-import type { AgentManager, CodexSessionLike } from "../codex/manager.js";
-import type { ResourceSandbox } from "./resources.js";
-import type { ScheduleActionName } from "./planning.js";
-import { TaskRecall } from "./recall.js";
-import type { Locale } from "../locale.js";
-import type { SharePage } from "../share/share.js";
-import type { Widget } from "../widgets/widgets.js";
-import type { QuotaStatus } from "../../common/usage.js";
-import type { EnvInfo } from "../envs/catalog.js";
-import type { TaskFilter } from "../../common/taskList.js";
-import { runInLocaleOr, t } from "../i18n/index.js";
-import { SCHEDULE_TICK_MS, TERMINAL, type TaskInput, type TaskRow } from "./taskService/shared.js";
-import { TaskStore } from "./taskService/store.js";
-import { ScheduleBook } from "./taskService/scheduleBook.js";
-import { TaskViews, type TaskView } from "./taskService/views.js";
-import { TaskNotifier } from "./taskService/notifier.js";
-import { DailyFeed } from "./taskService/dailyFeed.js";
-import { ScheduleRunner } from "./taskService/scheduleRunner.js";
-import { effortAsker } from "./taskService/effortAsk.js";
-import { ExecutorBriefs } from "./taskService/briefs.js";
-import { Submitter } from "./taskService/submit.js";
-import { SupplementRouter } from "./taskService/supplements.js";
-import { Planner } from "./taskService/planner.js";
-import { Dispatcher } from "./taskService/dispatch.js";
-import { RecoveryService } from "./taskService/recovery.js";
-import { HistorySearch } from "./taskService/historySearch.js";
+import type { Jev } from "../../jev.js";
+import type { Db } from "../../db.js";
+import type { Config } from "../../config.js";
+import type { AgentManager, CodexSessionLike } from "../../codex/manager.js";
+import type { ResourceSandbox } from "../resources.js";
+import type { ScheduleActionName } from "../planning.js";
+import { TaskRecall } from "../recall.js";
+import type { Locale } from "../../locale.js";
+import type { SharePage } from "../../share/share.js";
+import type { Widget } from "../../widgets/widgets.js";
+import type { QuotaStatus } from "../../../common/usage.js";
+import type { EnvInfo } from "../../envs/catalog.js";
+import type { TaskFilter } from "../../../common/taskList.js";
+import { runInLocaleOr, t } from "../../i18n/index.js";
+import { SCHEDULE_TICK_MS, TERMINAL, type TaskInput, type TaskRow } from "./shared.js";
+import { TaskStore } from "./store.js";
+import { ScheduleBook } from "./scheduleBook.js";
+import { TaskViews, type TaskView } from "./views.js";
+import { TaskNotifier } from "./notifier.js";
+import { DailyFeed } from "./dailyFeed.js";
+import { ScheduleRunner } from "./scheduleRunner.js";
+import { effortAsker } from "./effortAsk.js";
+import { ExecutorBriefs } from "./briefs.js";
+import { Submitter } from "./submit.js";
+import { SupplementRouter } from "./supplements.js";
+import { Planner } from "./planner.js";
+import { Dispatcher } from "./dispatch.js";
+import { RecoveryService } from "./recovery.js";
+import { HistorySearch } from "./historySearch.js";
 
 export {
   feedTimeFor,
@@ -34,7 +34,7 @@ export {
   ScheduleNotFoundError,
   TaskCursorError,
   type TaskInput,
-} from "./taskService/shared.js";
+} from "./shared.js";
 
 /**
  * The task service: the one object the rest of the control plane holds. It builds

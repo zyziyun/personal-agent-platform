@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../../src/control/db.js";
 import { AgentManager } from "../../src/control/codex/manager.js";
-import { TaskService } from "../../src/control/tasks/service.js";
+import { TaskService } from "../../src/control/tasks/taskService/index.js";
 import { Logger } from "../../src/common/logger.js";
 import { writeAgentSettings } from "../../src/control/settings.js";
 import { Jev, type JevAnswer } from "../../src/control/jev.js";

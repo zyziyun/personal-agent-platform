@@ -1,5 +1,5 @@
 import type { Db } from "../db.js";
-import type { TaskService } from "../tasks/service.js";
+import type { TaskService } from "../tasks/taskService/index.js";
 import {
   AGREEMENT_KINDS,
   AGREEMENT_TEXT_MAX,

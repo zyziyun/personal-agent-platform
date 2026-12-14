@@ -4,7 +4,7 @@ import type http from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Config } from "./config.js";
 import type { Logger } from "../common/logger.js";
-import type { TaskService } from "./tasks/service.js";
+import type { TaskService } from "./tasks/taskService/index.js";
 import type { Analytics } from "./analytics.js";
 import { runInLocale } from "./i18n/index.js";
 import { MAX_DATES, MAX_TIMES_A_DAY, MIN_INTERVAL_MINUTES } from "./tasks/schedules.js";

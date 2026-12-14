@@ -12,7 +12,7 @@ import { SharedKbError, type SharedKbs } from "./shared.js";
 import { callHistoryTool, HISTORY_POLICY, HISTORY_TOOLS } from "./historyTools.js";
 import { callLibraryTool, LIBRARY_POLICY, LIBRARY_TOOL_NAMES, LIBRARY_TOOLS } from "./libraryTools.js";
 import { toolName, type Analytics } from "../analytics.js";
-import type { TaskService } from "../tasks/service.js";
+import type { TaskService } from "../tasks/taskService/index.js";
 
 /**
  * The personal knowledge base, offered to every agent of the account as one MCP

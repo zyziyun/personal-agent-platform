@@ -2,7 +2,7 @@ import { DispatchTimeoutError } from "../../src/control/codex/dispatchTiming.js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../../src/control/db.js";
 import { AgentManager } from "../../src/control/codex/manager.js";
-import { TaskService } from "../../src/control/tasks/service.js";
+import { TaskService } from "../../src/control/tasks/taskService/index.js";
 import { executorQuestion } from "../../src/control/tasks/executorQuestion.js";
 import { JsonRpcResponseError } from "../../src/control/codex/jsonrpc.js";
 import { parsePlan, planningPrompt, resourcesConflict } from "../../src/control/tasks/planning.js";

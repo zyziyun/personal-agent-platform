@@ -15,7 +15,7 @@ import type { DocumentService } from "./documents/service.js";
 import type { BrowserService } from "./browser/service.js";
 import type { BrowserRuntimeLike } from "./browser/lifecycle.js";
 
-import type { TaskService } from "./tasks/service.js";
+import type { TaskService } from "./tasks/taskService/index.js";
 import type { SandboxIdle } from "./sandbox/idle.js";
 import type { OnDemandPrograms } from "./sandbox/programs.js";
 import type { PushService } from "./push.js";

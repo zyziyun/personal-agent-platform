@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../../src/control/db.js";
 import { AgentManager } from "../../src/control/codex/manager.js";
-import { ScheduleNotFoundError, TaskService } from "../../src/control/tasks/service.js";
+import { ScheduleNotFoundError, TaskService } from "../../src/control/tasks/taskService/index.js";
 import { runInLocale } from "../../src/control/i18n/index.js";
 import { Logger } from "../../src/common/logger.js";
 import { FakeCodex, testConfig } from "../helpers/harness.js";

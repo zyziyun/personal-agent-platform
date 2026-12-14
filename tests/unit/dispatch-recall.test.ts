@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { openDb, type Db } from "../../src/control/db.js";
 import { AgentManager } from "../../src/control/codex/manager.js";
-import { TaskService } from "../../src/control/tasks/service.js";
+import { TaskService } from "../../src/control/tasks/taskService/index.js";
 import { recallStats } from "../../src/control/tasks/recall.js";
 import { Logger } from "../../src/common/logger.js";
 import { FakeCodex, testConfig } from "../helpers/harness.js";

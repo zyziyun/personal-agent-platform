@@ -1,7 +1,7 @@
 import type { Router } from "express";
 import { TASK_FILTERS, type TaskFilter } from "../../../common/taskList.js";
 import { DailyLimitError } from "../../quota.js";
-import { TaskCursorError } from "../../tasks/service.js";
+import { TaskCursorError } from "../../tasks/taskService/index.js";
 import { TurnConflictError } from "../../codex/manager.js";
 import { t } from "../../i18n/index.js";
 import { requireWorkspaceFilePath } from "../../documents/paths.js";

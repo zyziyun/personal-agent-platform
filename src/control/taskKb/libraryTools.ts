@@ -1,7 +1,7 @@
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
 import type { Analytics } from "../analytics.js";
-import type { TaskService } from "../tasks/service.js";
+import type { TaskService } from "../tasks/taskService/index.js";
 import { t } from "../i18n/index.js";
 import { KB_KINDS } from "./kernel.js";
 import { listChanges, nodeChanges, restoreNode, undoChange } from "./ledger.js";

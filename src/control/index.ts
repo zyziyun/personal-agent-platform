@@ -63,7 +63,7 @@ import { ClaudeCodeSession } from "./codex/claudeSession.js";
 import { HarnessSession } from "./codex/harnessSession.js";
 import { PaClient } from "./pa/client.js";
 import { createApp, handleUpgrade } from "./http/server.js";
-import { TaskService } from "./tasks/service.js";
+import { TaskService } from "./tasks/taskService/index.js";
 import type { AppContext } from "./context.js";
 import { ACTIVE_TASKS, SandboxIdle } from "./sandbox/idle.js";
 import { OnDemandPrograms } from "./sandbox/programs.js";

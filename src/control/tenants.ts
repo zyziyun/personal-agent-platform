@@ -16,7 +16,7 @@ import { randomId } from "./auth/passwords.js";
 import { MEMBER_EFFORTS, MEMBER_GPT_MODEL, MEMBER_MODEL, MEMBER_MODELS, SCHEDULE_MODEL } from "./auth/policy.js";
 import type { SandboxNodes } from "./sandbox/nodes.js";
 import type { ContainerState } from "./sandbox/container.js";
-import { feedTimeFor } from "./tasks/service.js";
+import { feedTimeFor } from "./tasks/taskService/index.js";
 import { syncProfileMemory } from "./profile.js";
 
 /** A stable opaque namespace: no user-controlled paths, names, ports or backends. */

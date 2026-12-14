@@ -5,7 +5,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { openDb, type Db } from "../../src/control/db.js";
 import { AgentManager } from "../../src/control/codex/manager.js";
-import { TaskService } from "../../src/control/tasks/service.js";
+import { TaskService } from "../../src/control/tasks/taskService/index.js";
 import type { Jev } from "../../src/control/jev.js";
 import type { ResourceSandbox } from "../../src/control/tasks/resources.js";
 import { checkCondition, MAX_CONDITION_OUTPUT, validateCondition } from "../../src/control/tasks/scheduleCondition.js";
