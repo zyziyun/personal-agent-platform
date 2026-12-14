@@ -5,7 +5,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import type { Config } from "./config.js";
 import type { Logger } from "../common/logger.js";
-import { GATEWAY_MARK_HEADER } from "../common/protocol.js";
+import { GATEWAY_MARK_HEADER, GATEWAY_MAX_REQUEST_BYTES } from "../common/protocol.js";
 import { ClaudeCodeHarness, MEMBER_GATEWAY_TOKEN_KEY } from "./claudeCode.js";
 import { MEMBER_CLAUDE_MODEL, MEMBER_EFFORT, MEMBER_EFFORTS, MEMBER_GPT_MODEL, SCHEDULE_MODEL } from "./auth/policy.js";
 import type { ShareStore } from "./share/share.js";
@@ -31,7 +31,7 @@ const OAUTH_BETA = "oauth-2025-04-20";
 const CODEX_HEADERS =
   /^(accept|user-agent|originator|version|session-id|thread-id|x-client-request-id|x-codex-[a-z0-9-]+|x-openai-internal-codex-[a-z0-9-]+)$/;
 /** Read limit for one request; images from earlier turns are dropped before it is forwarded. */
-const MAX_REQUEST_BYTES = 128 * 1024 * 1024;
+const MAX_REQUEST_BYTES = GATEWAY_MAX_REQUEST_BYTES;
 /**
  * ChatGPT now and then answers 429 for a minute; the member's Codex retried within two seconds and failed the
  * task. A brief limit is waited out here instead, before anything has gone back (so asking again is safe):

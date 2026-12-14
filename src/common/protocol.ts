@@ -16,6 +16,8 @@ export const PROTOCOL_HEADER = "x-pa-protocol";
 export const SANDBOX_HEADER = "x-pa-sandbox";
 /** Set on every answer the control plane's gateway gives; a 502-504 without it comes from a proxy in front of it. */
 export const GATEWAY_MARK_HEADER = "x-pa-gateway";
+/** The most the control plane's gateway reads of one request; the node relay holds at least this much. */
+export const GATEWAY_MAX_REQUEST_BYTES = 128 * 1024 * 1024;
 
 /** Everything a node needs to create (or adopt) one account's sandbox container. */
 export interface SandboxSpec {

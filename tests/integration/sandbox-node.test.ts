@@ -323,6 +323,33 @@ describe("gateway relay on a remote sandbox node", () => {
     }
   });
 
+  it("passes on a request body larger than the old 64 MB cap, up to what the gateway reads", async () => {
+    const { createGatewayRelay } = await import("../../src/sandbox/relay.js");
+    let received = 0;
+    const gateway = http.createServer((req, res) => {
+      req.on("data", (c: Buffer) => (received += c.length));
+      req.on("end", () => res.end("ok"));
+    });
+    await new Promise<void>((resolve) => gateway.listen(0, "127.0.0.1", resolve));
+    const relay = createGatewayRelay(
+      `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`,
+      new Logger("error", undefined, false),
+    );
+    await new Promise<void>((resolve) => relay.listen(0, "127.0.0.1", resolve));
+    const size = 65 * 1024 * 1024;
+    try {
+      const res = await fetch(`http://127.0.0.1:${(relay.address() as AddressInfo).port}/u/user_x/v1/responses`, {
+        method: "POST",
+        body: Buffer.alloc(size, 97),
+      });
+      expect(res.status).toBe(200);
+      expect(received).toBe(size);
+    } finally {
+      relay.close();
+      gateway.close();
+    }
+  });
+
   it("holds a call while the control plane restarts, and sends it once the gateway is back", async () => {
     const { createGatewayRelay } = await import("../../src/sandbox/relay.js");
     // A port with nothing on it yet: the gateway comes up there a moment after the call.

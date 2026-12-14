@@ -1,13 +1,13 @@
 import http from "node:http";
 import https from "node:https";
 import type { Logger } from "../common/logger.js";
-import { GATEWAY_MARK_HEADER } from "../common/protocol.js";
+import { GATEWAY_MARK_HEADER, GATEWAY_MAX_REQUEST_BYTES } from "../common/protocol.js";
 
 /** While the control plane restarts its gateway refuses connections: requests wait this long for it. */
 const RETRY_FOR_MS = 60_000;
 const RETRY_EVERY_MS = 500;
-/** Request bodies are held so a request can be sent again; nothing the gateway takes comes near this. */
-const MAX_BODY = 64 * 1024 * 1024;
+/** Request bodies are held so a request can be sent again; anything the gateway would read fits. */
+const MAX_BODY = GATEWAY_MAX_REQUEST_BYTES;
 /** Errors that mean the request never reached the gateway, so sending it again is safe. */
 const NOT_DELIVERED = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "EAI_AGAIN"]);
 /** Model calls (`/u/<account>/…`) are safe to send again; a tool call answered by a proxy may have reached the gateway. */
