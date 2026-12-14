@@ -104,6 +104,13 @@ export class SharepageAi {
     return { claude: !!this.#claude?.owns(model), model, maxEffort: null };
   }
 
+  /** When a member's daily tokens are used up, the time they come back; null while they last, and for the owner. */
+  async overQuota(userId: string): Promise<number | null> {
+    if (getUser(this.#db, userId)?.role !== "member") return null;
+    const quota = quotaStatus(await this.#usageDb(userId));
+    return quota.exceeded ? quota.resetsAt : null;
+  }
+
   async answer(userId: string, req: AiRequest): Promise<AiAnswer> {
     const account = this.#model(userId);
     // A member's daily tokens (src/control/quota.ts) cover a page's answers too.

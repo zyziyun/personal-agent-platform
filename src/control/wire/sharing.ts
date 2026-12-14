@@ -39,6 +39,7 @@ export function wireSharing(ctx: AppContext) {
     kbs,
     log: ctx.log,
     ask: (id, system, prompt) => ai.maintain(id, system, prompt),
+    overQuota: (id) => ai.overQuota(id),
   });
   kbs.onPacket = (library, urgent) => sharedMaintainer.nudge(library, urgent);
   ctx.tasks.setSharedLibraries((id) => kbs.librariesOf(id).map((l) => ({ db: kbs.db(l.id), id: l.id, name: l.name })));

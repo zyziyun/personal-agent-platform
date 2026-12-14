@@ -377,3 +377,55 @@ it("reads shared libraries beside the personal one, and sends what fits to the l
     await h.shutdown();
   }
 });
+
+it("lets a contributor whose daily tokens are used up wait, while the library's other contributors go on", async () => {
+  const h = await startHarness();
+  try {
+    await createMember(h.ctx.db, "cora", "member-secret-123");
+    const cora = (h.ctx.db.prepare("SELECT id FROM owners WHERE username='cora'").get() as { id: string }).id;
+    const kbs = new SharedKbs({ db: h.ctx.db, dataDir: h.dataDir, log: h.ctx.log });
+    const lib = kbs.create(cora, "张家", "");
+    kbs.join(kbs.createInvite(lib, cora).token, "owner_1");
+    const packet = (from: string, text: string) =>
+      kbs.enqueue(lib, { from, type: "add", task: null, target: null, title: text, text, evidence: [] });
+    const fromCora = packet(cora, "Ada 午睡");
+    const fromOwner = packet("owner_1", "Ada 早饭");
+    const out = new Set<string>([cora]);
+    const asks: string[] = [];
+    const sm = new SharedKbMaintainer({
+      kbs,
+      log: h.ctx.log,
+      overQuota: async (id) => (out.has(id) ? Date.now() + 3_600_000 : null),
+      ask: async (user, _system, prompt) => {
+        asks.push(user);
+        const id = prompt.includes(fromCora) ? fromCora : fromOwner;
+        return JSON.stringify({ decisions: [{ packet: id, status: "rejected", note: "not worth keeping" }], ops: [] });
+      },
+    });
+    const row = (id: string) =>
+      kbs.db(lib).prepare("SELECT status, attempts FROM kb_packets WHERE id=?").get(id) as {
+        status: string;
+        attempts: number;
+      };
+    try {
+      // Cora is out of tokens: her packet waits untouched, and the owner's batch goes ahead of it.
+      expect(await sm.run(lib)).toBe(1);
+      expect(asks).toEqual(["owner_1"]);
+      expect(row(fromOwner).status).toBe("rejected");
+      expect(row(fromCora)).toEqual({ status: "pending", attempts: 0 });
+      // Only she is left: nobody is asked, nothing is spent.
+      expect(await sm.run(lib)).toBe(0);
+      expect(asks).toEqual(["owner_1"]);
+      expect(row(fromCora)).toEqual({ status: "pending", attempts: 0 });
+      // Her tokens are back.
+      out.clear();
+      expect(await sm.run(lib)).toBe(1);
+      expect(asks).toEqual(["owner_1", cora]);
+      expect(row(fromCora).status).toBe("rejected");
+    } finally {
+      sm.stop();
+    }
+  } finally {
+    await h.shutdown();
+  }
+});

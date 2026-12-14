@@ -77,6 +77,11 @@ export interface SharedMaintainerDeps {
   log: Logger;
   /** One model answer for `userId`'s account (counted in its usage). */
   ask: (userId: string, instructions: string, prompt: string) => Promise<string>;
+  /**
+   * When `userId`'s daily tokens are used up, the time they come back; null while they last. A
+   * contributor out of tokens waits for them (the batch would be counted to it); the others go on.
+   */
+  overQuota?: (userId: string) => Promise<number | null>;
 }
 
 export class SharedKbMaintainer {
@@ -148,10 +153,25 @@ export class SharedKbMaintainer {
     if (!pending.length) return 0;
     this.#running.add(library);
     let settled = 0;
+    // Every contributor waiting is out of tokens: look again when the first of them gets its tokens back.
+    let held: number | null = null;
     try {
       const db = kbs.db(library);
-      // One contributor per batch: its use is counted to them.
-      const from = (JSON.parse(pending[0]!.payload_json) as LibraryPacket).from;
+      // One contributor per batch: its use is counted to them, so one whose daily tokens are used up is skipped.
+      let from: string | undefined;
+      let soonest: number | null = null;
+      for (const id of new Set(pending.map((p) => (JSON.parse(p.payload_json) as LibraryPacket).from))) {
+        const resetsAt = kbs.isMember(library, id) ? ((await this.#d.overQuota?.(id)) ?? null) : null;
+        if (resetsAt === null) {
+          from = id;
+          break;
+        }
+        soonest = soonest === null ? resetsAt : Math.min(soonest, resetsAt);
+      }
+      if (from === undefined) {
+        held = soonest;
+        return 0;
+      }
       const packets = pending
         .filter((p) => (JSON.parse(p.payload_json) as LibraryPacket).from === from)
         .slice(0, BATCH_PACKETS);
@@ -174,8 +194,12 @@ export class SharedKbMaintainer {
       });
     } finally {
       this.#running.delete(library);
+      if (this.#pending(library).length)
+        this.#schedule(
+          library,
+          settled ? NEXT_BATCH_MS : held === null ? RETRY_MS : Math.max(RETRY_MS, held - Date.now()),
+        );
     }
-    if (this.#pending(library).length) this.#schedule(library, settled ? NEXT_BATCH_MS : RETRY_MS);
     return settled;
   }
 
