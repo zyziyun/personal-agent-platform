@@ -171,7 +171,7 @@ export class UserRuntimes {
     const recoveries: Array<{ stop(): void }> = [];
     this.stopRecoveries(user.id);
     this.recoveries.set(user.id, recoveries);
-    // Stored allocation survives account deletion/recreation and service restarts.
+    // Allocations are never deleted: a port is never handed to another account, and a re-created account gets a new id and port.
     const key = `sandbox_port:${user.id}`;
     const row = this.root.db.prepare("SELECT value FROM meta WHERE key=?").get(key) as { value: string } | undefined;
     let port = row ? Number(row.value) : 0;
