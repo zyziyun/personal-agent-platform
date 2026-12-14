@@ -5,6 +5,8 @@ import { randomId, generateSecret, hashPassword, verifyPassword, dummyVerify } f
 import type { Logger } from "../../common/logger.js";
 
 export const BOOTSTRAP_USERNAME = "owner";
+/** The id of the bootstrap owner account, the one the single-account runtime serves. */
+export const OWNER_USER_ID = "owner_1";
 
 export interface BootstrapResult {
   created: boolean;
@@ -92,7 +94,7 @@ export async function ensureOwner(
   try {
     db.prepare(
       "INSERT INTO owners (id, username, password_hash, password_salt, password_params, created_at, role) VALUES (?, ?, ?, ?, ?, ?, 'owner')",
-    ).run("owner_1", BOOTSTRAP_USERNAME, rec.hash, rec.salt, rec.params, Date.now());
+    ).run(OWNER_USER_ID, BOOTSTRAP_USERNAME, rec.hash, rec.salt, rec.params, Date.now());
     db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
       OWNER_SOURCE_META_KEY,
       generatedSecretPath ? "generated" : "env",

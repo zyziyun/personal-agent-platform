@@ -8,6 +8,7 @@ import type { Db } from "./db.js";
 import type { Logger } from "../common/logger.js";
 import type { Locale } from "./locale.js";
 import { runInLocale, t } from "./i18n/index.js";
+import { OWNER_USER_ID } from "./auth/owner.js";
 
 /**
  * Notifications on the person's phone through the standard Web Push protocol:
@@ -437,7 +438,7 @@ export function taskNotification(task: TaskView, locale: Locale): PushPayload | 
 const VAULT_GRACE_MS = 10_000;
 
 export function startTaskNotifications(ctx: AppContext, push: PushService, intervalMs = 20_000): { stop(): void } {
-  const ownerId = ctx.cfg.runtimeUserId ?? "owner_1";
+  const ownerId = ctx.cfg.runtimeUserId ?? OWNER_USER_ID;
   const send = (payload: PushPayload | null) => {
     if (payload) void push.notify(ownerId, payload).catch(() => undefined);
   };

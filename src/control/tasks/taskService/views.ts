@@ -28,6 +28,7 @@ import {
 } from "./shared.js";
 import type { TaskStore } from "./store.js";
 import type { ScheduleBook } from "./scheduleBook.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /** What the console reads about tasks: one task's card, the feed, the files page and the task list. */
 export class TaskViews {
@@ -140,7 +141,7 @@ export class TaskViews {
     };
   }
   /** One page of the main feed: the latest `limit` tasks (the first screen shows only these), older ones by `before`. */
-  list(before = Number.MAX_SAFE_INTEGER, userId = "owner_1", limit = 20) {
+  list(before = Number.MAX_SAFE_INTEGER, userId = OWNER_USER_ID, limit = 20) {
     const rows = this.store.db
       .prepare(
         "SELECT * FROM tasks WHERE conversation_id IN (SELECT id FROM conversations WHERE owner_id=?) AND created_at < ? ORDER BY created_at DESC LIMIT ?",

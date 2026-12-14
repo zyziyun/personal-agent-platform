@@ -8,6 +8,7 @@ import type { QuotaStatus, TokenCounts, UsageReport, UsageDay } from "../common/
 import { quotaStatus } from "./quota.js";
 import { readAgentSettings } from "./settings.js";
 import { MEMBER_MODEL, MEMBER_MODELS } from "./auth/policy.js";
+import { OWNER_USER_ID } from "./auth/owner.js";
 
 /** A provider's token counters as reported: Codex's camelCase or Claude's snake_case, each field checked before use. */
 interface RawCounts {
@@ -77,7 +78,7 @@ function counts(value: unknown, claude: boolean): TokenCounts | null {
 export class UsageLedger {
   constructor(
     private db: Db,
-    private userId = "owner_1",
+    private userId = OWNER_USER_ID,
   ) {
     db.exec(`CREATE TABLE IF NOT EXISTS token_usage (
       id INTEGER PRIMARY KEY, source_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,

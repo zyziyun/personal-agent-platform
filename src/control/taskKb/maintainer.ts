@@ -21,6 +21,7 @@ import type { SharedKbs } from "./shared.js";
 import { getKbNode, kbEnabled, searchKb } from "./read.js";
 import { sandboxKbFiles } from "./gateway.js";
 import { renderKbProjection } from "./projection.js";
+import { OWNER_USER_ID } from "../auth/owner.js";
 
 /**
  * The account's knowledge maintainer (docs/TASK-KB.md §3.3): a role, not a standing
@@ -136,7 +137,7 @@ export class TaskKbMaintainer {
   }
 
   get #owner(): string {
-    return this.#d.cfg.runtimeUserId ?? "owner_1";
+    return this.#d.cfg.runtimeUserId ?? OWNER_USER_ID;
   }
   /** The account's name, as the knowledge it keeps calls this person. */
   #username(): string {

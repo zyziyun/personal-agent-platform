@@ -3,6 +3,7 @@ import { normalizeSite, VaultError, type Vault } from "../../vault.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, ctxOf, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /** The password vault: saved sign-ins and site scripts. */
 export function mountVaultRoutes(router: Router, scope: ApiScope): void {
@@ -12,7 +13,7 @@ export function mountVaultRoutes(router: Router, scope: ApiScope): void {
   const vault = (req: Request, res: Response): Vault | null => {
     res.setHeader("Cache-Control", "no-store");
     const own =
-      context.vault && ctxOf(req).session!.ownerId === (cfg.runtimeUserId ?? "owner_1") ? context.vault : null;
+      context.vault && ctxOf(req).session!.ownerId === (cfg.runtimeUserId ?? OWNER_USER_ID) ? context.vault : null;
     if (!own) res.status(404).json({ error: "not_found" });
     return own;
   };

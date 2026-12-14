@@ -7,7 +7,7 @@ import { readFirmware } from "../../gadgetFirmware.js";
 import { DictationError, DICTATION_MAX_CHARS } from "../../dictation.js";
 import type { AppContext } from "../../context.js";
 import { TurnConflictError } from "../../codex/manager.js";
-import { getUser, getUserByName } from "../../auth/owner.js";
+import { getUser, getUserByName, OWNER_USER_ID } from "../../auth/owner.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
@@ -23,7 +23,7 @@ export function mountGadgetRoutes(router: Router, scope: ApiScope): void {
   const gadgetUser = (): { id: string; username: string; role: string } | undefined => {
     const named = readSecretFile(cfg.gadgetTokenPath, "PA_GADGET_USER");
     if (named.ok) return getUserByName(db, named.value) ?? undefined;
-    const owner = getUser(db, cfg.runtimeUserId ?? "owner_1");
+    const owner = getUser(db, cfg.runtimeUserId ?? OWNER_USER_ID);
     return owner?.role === "owner" ? owner : undefined;
   };
   /** The account the request's gadget token speaks for, or null after answering 401. */

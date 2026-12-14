@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { OWNER_USER_ID } from "./auth/owner.js";
 
 export type Db = DatabaseSync;
 
@@ -605,7 +606,7 @@ function migrate(db: Db): void {
   const users = db.prepare("PRAGMA table_info(owners)").all() as Array<{ name: string }>;
   if (!users.some((c) => c.name === "role")) {
     db.exec("ALTER TABLE owners ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner','member'))");
-    db.exec("UPDATE owners SET role='owner' WHERE id='owner_1'");
+    db.prepare("UPDATE owners SET role='owner' WHERE id=?").run(OWNER_USER_ID);
   }
   // Accounts are identified by email. Accounts from before email (and those an administrator
   // creates by name) get `<username>@personalagent.example`, flagged as a placeholder the person never sees;

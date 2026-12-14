@@ -6,7 +6,7 @@ import { endSocket, handleProxyHttp, handleProxyUpgrade } from "./proxy.js";
 import { resolveRequest, type RequestContext } from "./security.js";
 import { COOKIE_NAMES, sessionCookies } from "../auth/sessions.js";
 import { safeRedirectPath } from "../auth/tickets.js";
-import { listUsers } from "../auth/owner.js";
+import { listUsers, OWNER_USER_ID } from "../auth/owner.js";
 import { audit } from "../db.js";
 import { currentLocale, requestLocale, runInLocale, t } from "../i18n/index.js";
 
@@ -53,7 +53,10 @@ function resolveAppRequest(ctx: AppContext, req: import("node:http").IncomingMes
       users.find((u) => u.role === "member" && userNamespace(u.id) === match[1]))
     : undefined;
   if (!match || !account) {
-    rec.workspaceUserId = rec.session?.ownerId ?? "owner_1";
+    // Without a session the owner id here is only a placeholder, never an authorization: the
+    // sandbox proxy answers 401 and picks the runtime by session.ownerId, widgets compare it with
+    // the session, and the API routes check the session themselves.
+    rec.workspaceUserId = rec.session?.ownerId ?? OWNER_USER_ID;
     return rec;
   }
   const rest = (req.url ?? "").slice(match[0].length);
@@ -214,7 +217,7 @@ export function createApp(ctx: AppContext): express.Express {
       ctx.runtimeForUser &&
       req.paCtx?.kind === "workspace" &&
       req.paCtx.workspaceUserId &&
-      req.paCtx.workspaceUserId !== "owner_1" &&
+      req.paCtx.workspaceUserId !== OWNER_USER_ID &&
       /^\/workspace(\/|$)/.test(req.path)
     ) {
       const account = req.paCtx.workspaceUserId;

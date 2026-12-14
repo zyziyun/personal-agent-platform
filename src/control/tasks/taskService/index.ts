@@ -35,6 +35,7 @@ export {
   TaskCursorError,
   type TaskInput,
 } from "./shared.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /**
  * The task service: the one object the rest of the control plane holds. It builds
@@ -268,7 +269,7 @@ export class TaskService {
     return this.views.view(row);
   }
   /** One page of the main feed: the latest `limit` tasks (the first screen shows only these), older ones by `before`. */
-  list(before = Number.MAX_SAFE_INTEGER, userId = "owner_1", limit = 20) {
+  list(before = Number.MAX_SAFE_INTEGER, userId = OWNER_USER_ID, limit = 20) {
     return this.views.list(before, userId, limit);
   }
   /** The files page: the main session's replies that name a path in the workspace, newest first. */

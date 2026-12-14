@@ -4,6 +4,7 @@ import { audit } from "../../db.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, ctxOf, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /** The account's phone, linked devices and the iOS device bridge. */
 export function mountDevicesRoutes(router: Router, scope: ApiScope): void {
@@ -56,7 +57,7 @@ export function mountDevicesRoutes(router: Router, scope: ApiScope): void {
     // `envs`: this account's agent has the execution environments (docs/EXEC-ENVS.md), so a phone's own browser is worth a switch.
     const envs =
       context.cfg.execEnvs === true &&
-      (!context.cfg.execEnvsOwnerOnly || ownerId === (context.cfg.runtimeUserId ?? "owner_1"));
+      (!context.cfg.execEnvsOwnerOnly || ownerId === (context.cfg.runtimeUserId ?? OWNER_USER_ID));
     res.json({ links: context.deviceLinks?.list(ownerId, kind) ?? [], envs });
   });
   router.post("/device-links", requireKind("primary"), requireSession, (req, res) => {

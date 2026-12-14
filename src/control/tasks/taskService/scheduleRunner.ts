@@ -19,6 +19,7 @@ import type { ScheduleBook } from "./scheduleBook.js";
 import type { DailyFeed } from "./dailyFeed.js";
 import type { TaskViews } from "./views.js";
 import type { AskEffort } from "./effortAsk.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /**
  * Firing schedules: every tick it starts the runs that are due, checks a schedule's
@@ -58,7 +59,7 @@ export class ScheduleRunner {
   runDueSchedules(): void {
     if (this.store.closed) return;
     const now = Date.now();
-    const ownerId = this.store.cfg.runtimeUserId ?? "owner_1";
+    const ownerId = this.store.cfg.runtimeUserId ?? OWNER_USER_ID;
     const due = this.store.db
       .prepare(
         "SELECT * FROM schedules WHERE owner_id=? AND status='active' AND next_run_at IS NOT NULL AND next_run_at<=? ORDER BY next_run_at",

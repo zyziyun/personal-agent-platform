@@ -7,6 +7,7 @@ import { t } from "../../i18n/index.js";
 import type { BrowserStatusView } from "../../browser/service.js";
 import { asyncHandler, ctxOf, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /**
  * Public, secret-free view of the browser lifecycle for the control-plane UI.
@@ -504,7 +505,7 @@ export function mountBrowserRoutes(router: Router, scope: ApiScope): void {
         key && context.tabs
           ? (await context.tabs.list(key)).find((t) => t.id === String(req.body?.tab ?? ""))
           : undefined;
-      if (!tab || ctxOf(req).session!.ownerId !== (cfg.runtimeUserId ?? "owner_1")) {
+      if (!tab || ctxOf(req).session!.ownerId !== (cfg.runtimeUserId ?? OWNER_USER_ID)) {
         res.status(404).json({ error: "tab_not_found", message: t().http.browser.tabGone });
         return;
       }

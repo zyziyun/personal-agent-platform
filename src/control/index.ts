@@ -17,7 +17,7 @@ import { UsageLedger } from "./usage.js";
 import { SessionStore } from "./auth/sessions.js";
 import { TicketStore } from "./auth/tickets.js";
 import { LoginRateLimiter } from "./auth/ratelimit.js";
-import { ensureOwner } from "./auth/owner.js";
+import { ensureOwner, OWNER_USER_ID } from "./auth/owner.js";
 import { activeMembers } from "./auth/suspension.js";
 import { SandboxContainer, type ContainerState } from "./sandbox/container.js";
 import type { SandboxNode } from "./sandbox/node.js";
@@ -141,7 +141,7 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
   // the member gateway (holding the member's token in memory only); off for the owner.
   const bridge = new BridgeModel(cfg, log);
   const claudeCode = new ClaudeCodeHarness(cfg, log);
-  const usage = new UsageLedger(db, cfg.runtimeUserId ?? "owner_1");
+  const usage = new UsageLedger(db, cfg.runtimeUserId ?? OWNER_USER_ID);
   usage.backfill();
   const sandboxCodex = new SandboxCodexSession(cfg, log, container, hostTokens, bridge, 90_000, usage);
   // Without a Claude Code credential the session is the plain Codex one, exactly as before.
@@ -171,7 +171,7 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
     onEvent: (event) => {
       if (event.type === "wake.failed")
         ctx.analytics?.track("browser_restore_failed", {
-          userId: cfg.runtimeUserId ?? "owner_1",
+          userId: cfg.runtimeUserId ?? OWNER_USER_ID,
           props: { reason: event.reason ?? "other" },
         });
     },
@@ -190,7 +190,7 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
     log.warn("no Resend API key: password registration does not verify the email (PA_RESEND_SECRETS_FILE)");
   const tasks = new TaskService(db, cfg, agent, codex, container, jev);
   // A member's runtime is told this from the main database (tenants.ts); here it is the main one.
-  if (!cfg.memberRuntime) tasks.setLastOpened(() => SessionStore.lastSeen(db, cfg.runtimeUserId ?? "owner_1"));
+  if (!cfg.memberRuntime) tasks.setLastOpened(() => SessionStore.lastSeen(db, cfg.runtimeUserId ?? OWNER_USER_ID));
   tasks.setHumanTabRelease((key) =>
     handBackToAgent(
       key,
@@ -214,7 +214,7 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
     tasks,
     // Member runtimes record into the central database instead (UserRuntimes hands them the root's).
     ...(opts.skipOwner ? {} : { analytics: new Analytics(db, log) }),
-    vault: new Vault(db, cfg.dataDir, cfg.runtimeUserId ?? "owner_1"),
+    vault: new Vault(db, cfg.dataDir, cfg.runtimeUserId ?? OWNER_USER_ID),
     cfg,
     db,
     log,
@@ -293,7 +293,7 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
 
 /** The owner's sandbox stays on the first node unless the database records another. */
 async function ownerNode(cfg: Config, db: Db, nodes = new SandboxNodes(cfg)): Promise<SandboxNode> {
-  return cfg.memberRuntime ? nodes.nodes[0]! : await nodes.assign(db, cfg.runtimeUserId ?? "owner_1", true);
+  return cfg.memberRuntime ? nodes.nodes[0]! : await nodes.assign(db, cfg.runtimeUserId ?? OWNER_USER_ID, true);
 }
 
 /** Best-effort browser and program setup after every container start; never throws. */
@@ -591,7 +591,7 @@ export async function initOwnerRuntime(ctx: AppContext): Promise<SandboxIdle | n
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  config.runtimeUserId = "owner_1";
+  config.runtimeUserId = OWNER_USER_ID;
   const nodes = new SandboxNodes(config);
   const { ctx, shutdown } = await bootstrap({ config, nodes, deferAgentInit: true });
   const parked = await initOwnerRuntime(ctx);

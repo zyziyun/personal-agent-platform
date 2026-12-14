@@ -9,6 +9,7 @@ import { DailyLimitError } from "../../quota.js";
 import { TaskRow, TaskInput, PLATFORMS, TERMINAL, GADGET_PREFIX, HANDBACK_PREFIX } from "./shared.js";
 import type { TaskStore } from "./store.js";
 import type { TaskViews } from "./views.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /**
  * How a message becomes a task: typed in the console or said to the voice gadget,
@@ -44,7 +45,7 @@ export class Submitter {
     }).task;
   }
   submit(input: TaskInput) {
-    const userId = input.userId ?? "owner_1";
+    const userId = input.userId ?? OWNER_USER_ID;
     const text = input.text.trim();
     const attachments = input.attachments ?? [];
     const requestedRelated = input.relatedTaskId ? this.store.get(input.relatedTaskId) : null;

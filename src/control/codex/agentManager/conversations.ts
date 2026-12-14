@@ -3,6 +3,7 @@ import { DEFAULT_CONVERSATION_TITLE, TITLE_UPDATED_EVENT } from "../conversation
 import { normalizeConversationTitle, type ConversationRow, type TurnRow } from "./shared.js";
 import type { AgentStore } from "./store.js";
 import type { EventLog } from "./eventLog.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /** Conversation rows: the sidebar list, create, rename, archive and restore, and a conversation's turns. */
 export class Conversations {
@@ -63,7 +64,7 @@ export class Conversations {
       )
       .run(
         id,
-        opts.ownerId ?? "owner_1",
+        opts.ownerId ?? OWNER_USER_ID,
         title,
         opts.model ?? null,
         opts.cwd ?? this.store.cfg.sandbox.containerWorkspaceDir,

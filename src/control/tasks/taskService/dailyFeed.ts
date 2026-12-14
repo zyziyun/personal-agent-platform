@@ -33,6 +33,7 @@ import {
 import type { TaskStore } from "./store.js";
 import type { ScheduleBook } from "./scheduleBook.js";
 import type { TaskViews } from "./views.js";
+import { OWNER_USER_ID } from "../../auth/owner.js";
 
 /**
  * The built-in daily feed: every account gets it once, it runs twice a day on the
@@ -50,7 +51,7 @@ export class DailyFeed {
   /** Every account gets the daily feed once; afterwards it is the person's to pause or resume. */
   ensureDailyFeed(): void {
     if (!this.store.cfg.agent.dailyFeed) return;
-    const ownerId = this.store.cfg.runtimeUserId ?? "owner_1";
+    const ownerId = this.store.cfg.runtimeUserId ?? OWNER_USER_ID;
     if (!this.store.db.prepare("SELECT 1 FROM owners WHERE id=?").get(ownerId)) return;
     const at = this.store.cfg.agent.dailyFeedAt ?? FEED_AT;
     const existing = this.store.db
