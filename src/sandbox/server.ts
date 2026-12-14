@@ -19,23 +19,16 @@ import {
 } from "../common/protocol.js";
 import { SANDBOX_PROTOCOL } from "../common/version.js";
 import { SandboxRefusal, type SandboxDriver } from "./driver.js";
+import { HttpError } from "./errors.js";
 import { DEFAULT_SANDBOX_MEMORY, memoryBytes } from "./config.js";
 
 const OUR_HEADERS = new Set([NODE_TOKEN_HEADER, PROTOCOL_HEADER, SANDBOX_HEADER]);
 const MAX_BODY = 64 * 1024 * 1024;
 const ROUTE = /^\/v1\/sandboxes\/([A-Za-z0-9][A-Za-z0-9_.-]{0,127})(?:\/(ensure|stop|restart|peer-ports|exec|spawn))?$/;
 
-/** `code` (and `details`) are what the control plane words for people; the message is English, for logs. */
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details: Record<string, string> = {},
-  ) {
-    super(message);
-  }
-}
+/** Bad requests answer 4xx with their own status; a refusal to touch a container is a conflict, 409. */
+const statusOf = (err: unknown): number =>
+  err instanceof HttpError ? err.status : err instanceof SandboxRefusal ? 409 : 500;
 
 export interface SandboxdOptions {
   driver: SandboxDriver;
@@ -119,7 +112,7 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
           res.destroy();
           return;
         }
-        const status = err instanceof HttpError ? err.status : 500;
+        const status = statusOf(err);
         const coded = err instanceof HttpError || err instanceof SandboxRefusal ? err : null;
         const message = err instanceof Error ? err.message : String(err);
         if (status >= 500) log.warn("request failed", { url: req.url, error: message });
@@ -142,7 +135,7 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         if (!route || route[2] !== "spawn") throw new HttpError(404, "not_found", "no such endpoint");
         wss.handleUpgrade(req, socket, head, (ws) => spawnSession(driver, log, route[1]!, ws));
       } catch (err) {
-        const status = err instanceof HttpError ? err.status : 500;
+        const status = statusOf(err);
         socket.end(
           `HTTP/1.1 ${status} ${http.STATUS_CODES[status] ?? "Error"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
         );

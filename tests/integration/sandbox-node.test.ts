@@ -171,6 +171,40 @@ describe("control plane <-> sandbox node", () => {
     ).rejects.toThrow("not in this node's allowed list");
   });
 
+  it("answers an invalid spec with 400 invalid_spec, not a server failure", async () => {
+    const res = await fetch(`${base}/v1/sandboxes/${NAME}/ensure`, {
+      method: "POST",
+      headers: { "x-pa-node-token": TOKEN, "x-pa-protocol": "1-1", "content-type": "application/json" },
+      body: JSON.stringify({
+        spec: {
+          name: NAME,
+          image: "alpine:latest",
+          hostPort: 18099,
+          workspaceVolume: "w",
+          codexVolume: "c",
+          browserVolume: "b",
+          containerWorkspaceDir: "/w",
+          containerCodexHome: "/c",
+          containerUser: "gem",
+          extraEnv: [],
+        },
+        readyTimeoutMs: 1000,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_spec" });
+  });
+
+  it("answers a refusal to touch a container with 409 and its code, not a server failure", async () => {
+    const res = await fetch(`${base}/v1/sandboxes/someone-else/exec`, {
+      method: "POST",
+      headers: { "x-pa-node-token": TOKEN, "x-pa-protocol": "1-1", "content-type": "application/json" },
+      body: JSON.stringify({ argv: ["id"], user: "gem" }),
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "sandbox_missing", details: { name: "someone-else" } });
+  });
+
   it("words a refusal the node sends by code in the language of whoever asked", async () => {
     await expect(runInLocale("zh-CN", () => node.exec("someone-else", { argv: ["id"], user: "gem" }))).rejects.toThrow(
       "沙箱 someone-else 不存在",

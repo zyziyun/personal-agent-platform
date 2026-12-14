@@ -4,6 +4,7 @@ import type { Logger } from "../common/logger.js";
 import type { ContainerState, ExecRequest, ExecResult, SandboxSpec } from "../common/protocol.js";
 import type { SandboxdConfig } from "./config.js";
 import type { DockerCli } from "./docker.js";
+import { HttpError } from "./errors.js";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 /** Member networks are /24s of this /16: it routes nowhere on the node (not the LAN, not the tailnet). */
@@ -197,7 +198,7 @@ export class SandboxDriver {
   /** Create or start the container and bring it to the point where the control plane can provision it. */
   async ensure(spec: SandboxSpec, readyTimeoutMs: number): Promise<ContainerState> {
     const refused = specError(spec, this.#cfg.images);
-    if (refused) throw new Error(refused);
+    if (refused) throw new HttpError(400, "invalid_spec", refused);
     const state = await this.inspect(spec.name);
     this.assertOwned(state, spec);
     this.#specs.set(spec.name, spec);
@@ -244,7 +245,7 @@ export class SandboxDriver {
 
   async exec(name: string, req: ExecRequest): Promise<ExecResult> {
     const refused = execError(req);
-    if (refused) throw new Error(refused);
+    if (refused) throw new HttpError(400, "invalid_exec", refused);
     await this.#assertManaged(name);
     const flags = [
       ...(req.detached ? ["-d"] : ["-i"]),
@@ -262,7 +263,7 @@ export class SandboxDriver {
 
   async spawn(name: string, req: Omit<ExecRequest, "stdin" | "timeoutMs" | "detached">): Promise<ChildProcess> {
     const refused = execError(req);
-    if (refused) throw new Error(refused);
+    if (refused) throw new HttpError(400, "invalid_exec", refused);
     await this.#assertManaged(name);
     return this.#docker.spawn(
       [
