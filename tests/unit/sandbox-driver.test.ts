@@ -111,6 +111,8 @@ describe("sandbox node driver", () => {
       expect.arrayContaining([
         "--network",
         "pa-user-abc",
+        "--cap-drop",
+        "NET_RAW",
         "--cpus",
         "2",
         "--pids-limit",
