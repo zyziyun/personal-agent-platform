@@ -40,6 +40,12 @@ export interface KbMaintainerDeps {
   /** Whether the account's own tasks are running or queued: the maintainer gives way. */
   busy: () => Promise<boolean>;
   idleState: () => SandboxIdleState | undefined;
+  /**
+   * When the account's daily tokens are used up, when they come back (null while they last, or for an
+   * account without a limit). The maintainer's own run goes through the account's model gateway, which
+   * refuses it then; waiting keeps that refusal from spending a packet's attempts.
+   */
+  overQuota?: () => number | null;
   /** The shared libraries (docs/SHARED-KB.md): what fits one of the account's is passed on there. */
   shared?: () => SharedKbs | undefined;
 }
@@ -268,9 +274,11 @@ export class TaskKbMaintainer {
    * Whether a run may start now: a running container (never started for this) and none of the account's
    * tasks at work. Dozing counts: the container is up and only the browser, which the maintainer never
    * touches, is released; an idle sandbox dozes within minutes, so "running" alone almost never holds.
+   * Not while the daily tokens are used up: the packets stay pending until the day turns over.
    */
   async #canRun(): Promise<boolean> {
     if (!awake(this.#d.idleState())) return false;
+    if ((this.#d.overQuota?.() ?? null) !== null) return false;
     return !(await this.#d.busy());
   }
 

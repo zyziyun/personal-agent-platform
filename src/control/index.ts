@@ -245,6 +245,10 @@ async function bootstrapRuntime(opts: BootstrapOptions, cfg: Config, log: Logger
     codex,
     container,
     idleState: () => ctx.idle?.state,
+    overQuota: () => {
+      const q = tasks.quota();
+      return q?.exceeded ? q.resetsAt : null;
+    },
     shared: () => ctx.sharedKb,
     busy: async () => {
       const s = await agent.status();

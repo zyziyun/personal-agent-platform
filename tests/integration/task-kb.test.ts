@@ -473,6 +473,44 @@ it("reads finished tasks in batches when the sandbox is awake and nothing else r
   }
 });
 
+it("waits while the daily tokens are used up, so a refused run does not spend a packet's attempts", async () => {
+  const { h, gateway, owner, container, task } = await setup();
+  try {
+    const work = await task("帮我查 Ada 的儿科诊所电话", "Bay Pediatrics 的电话是 650-555-0100。", {
+      url: "https://baypeds.example/contact",
+      content: "Call us: 650-555-0100. Open Mon-Fri.",
+    });
+    let resetsAt: number | null = Date.now() + 3_600_000;
+    const codex = { maintainKb: vi.fn(async () => ({ text: "not json", error: null })) };
+    const m = new TaskKbMaintainer({
+      db: h.ctx.db,
+      cfg: owner,
+      log: h.ctx.log,
+      codex,
+      container,
+      busy: async () => false,
+      idleState: () => "running",
+      overQuota: () => resetsAt,
+    });
+    m.taskCompleted(work);
+    const packet = h.ctx.db.prepare("SELECT id FROM kb_packets WHERE task_id=?").get(work) as { id: string };
+    for (let i = 0; i < 5; i++) expect(await m.run()).toBe(0);
+    expect(codex.maintainKb).not.toHaveBeenCalled();
+    expect(h.ctx.db.prepare("SELECT status, attempts FROM kb_packets WHERE id=?").get(packet.id)).toEqual({
+      status: "pending",
+      attempts: 0,
+    });
+    // The day turned over: the run goes ahead.
+    resetsAt = null;
+    await m.run();
+    expect(codex.maintainKb).toHaveBeenCalled();
+    m.stop();
+  } finally {
+    gateway.close();
+    await h.shutdown();
+  }
+});
+
 it("looks back fourteen days for the owner only, and gives a node a wiki page only after it is used and checked", async () => {
   const { h, gateway, owner, container, task, kernel } = await setup();
   try {
