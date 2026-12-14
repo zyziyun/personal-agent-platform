@@ -100,7 +100,7 @@ export class ScheduleRunner {
     if (due.length) this.wake();
   }
   /** Start one run of a schedule (unless the previous one is still going) and move it on. */
-  fireSchedule(s: ScheduleRow, now: number, manual = false): string | null {
+  private fireSchedule(s: ScheduleRow, now: number, manual = false): string | null {
     const spec = JSON.parse(s.spec_json) as ScheduleSpec;
     const previous = s.last_task_id ? this.store.get(s.last_task_id) : null;
     // The daily feed stays quiet unless the person sent something in the past day.
@@ -132,7 +132,7 @@ export class ScheduleRunner {
    * error is recorded and nothing reaches a model. A previous run still going skips the
    * check itself. Manual runs ("run now") do not check.
    */
-  checkThenFire(s: ScheduleRow, now: number): void {
+  private checkThenFire(s: ScheduleRow, now: number): void {
     const spec = JSON.parse(s.spec_json) as ScheduleSpec;
     const previous = s.last_task_id ? this.store.get(s.last_task_id) : null;
     const next = nextRun(spec, now, s.timezone);
@@ -194,7 +194,12 @@ export class ScheduleRunner {
       .finally(() => this.checking.delete(s.id));
   }
   /** A scheduled run is already planned: the schedule's instruction, resources and the previous run as background. */
-  startScheduledRun(s: ScheduleRow, previous: TaskRow | null, key: string, conditionOutput?: string): string | null {
+  private startScheduledRun(
+    s: ScheduleRow,
+    previous: TaskRow | null,
+    key: string,
+    conditionOutput?: string,
+  ): string | null {
     const clientMessageId = `schedule:${s.id}:${key}`;
     if (this.store.db.prepare("SELECT 1 FROM tasks WHERE client_message_id=?").get(clientMessageId)) return null;
     // With the day's tokens used up a run is skipped, as a run whose condition is not met is: no task, no notification.
