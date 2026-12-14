@@ -14,7 +14,12 @@ const sockets = [];
 const server = net.createServer((socket) => sockets.push(socket));
 process.on("SIGTERM", () => undefined);
 server.listen(0, "127.0.0.1", () => {
-  fs.rmSync(path.join(profile, "SingletonLock"), { force: true });
+  // unlinkSync, not rmSync: rmSync follows the link, and a lock naming a dead process is a dangling link it then leaves behind.
+  try {
+    fs.unlinkSync(path.join(profile, "SingletonLock"));
+  } catch {
+    // no lock yet
+  }
   fs.symlinkSync(`fakehost-${process.pid}`, path.join(profile, "SingletonLock"));
   fs.writeFileSync(path.join(profile, "DevToolsActivePort"), `${server.address().port}\n/devtools/browser/hung\n`);
 });

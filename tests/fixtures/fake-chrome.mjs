@@ -15,7 +15,12 @@ if (!profile) process.exit(2);
 fs.writeFileSync(path.join(profile, "args.json"), JSON.stringify(process.argv.slice(2)));
 fs.writeFileSync(path.join(profile, "pid"), String(process.pid));
 // As Chrome does: the profile names the process that holds it.
-fs.rmSync(path.join(profile, "SingletonLock"), { force: true });
+// unlinkSync, not rmSync: rmSync follows the link, and a lock naming a dead process is a dangling link it then leaves behind.
+try {
+  fs.unlinkSync(path.join(profile, "SingletonLock"));
+} catch {
+  // no lock yet
+}
 fs.symlinkSync(`fakehost-${process.pid}`, path.join(profile, "SingletonLock"));
 const targets = [{ targetId: "T0", url: "about:blank", mark: null }];
 let created = 0;
