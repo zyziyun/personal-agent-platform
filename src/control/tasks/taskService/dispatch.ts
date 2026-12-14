@@ -9,17 +9,39 @@ import { t } from "../../i18n/index.js";
 import { kbAboutPerson, kbEnabled } from "../../taskKb/read.js";
 import { limitMessage } from "../../quota.js";
 import { TaskRow, TERMINAL, GADGET_PREFIX, DISPATCHED, STALE_SESSION_HOURS } from "./shared.js";
-import { TaskPlanner } from "./planner.js";
+import type { TaskStore } from "./store.js";
+import type { ExecutorBriefs } from "./briefs.js";
+import type { TaskNotifier } from "./notifier.js";
 
 /**
  * Dispatch: starts the waiting tasks whose resource claims do not conflict with a
  * running one, in a new executor turn or the session the task carries on.
  */
-export abstract class TaskDispatch extends TaskPlanner {
+export class Dispatcher {
+  private readonly scheduledRunNote: (row: TaskRow) => string;
+  private readonly handBackTabs: (key: string) => Promise<number>;
+  private readonly wake: () => void;
+  constructor(
+    private readonly store: TaskStore,
+    private readonly briefs: ExecutorBriefs,
+    private readonly notifier: TaskNotifier,
+    deps: {
+      /** The note a scheduled run's executor starts from (ScheduleRunner's). */
+      scheduledRunNote: (row: TaskRow) => string;
+      /** Hands the browser tabs the person took over back to the task's agent; how many. */
+      handBackTabs: (key: string) => Promise<number>;
+      /** Wakes the task loop: a message that became a steer is delivered as a supplement. */
+      wake: () => void;
+    },
+  ) {
+    this.scheduledRunNote = deps.scheduledRunNote;
+    this.handBackTabs = deps.handBackTabs;
+    this.wake = deps.wake;
+  }
   /** The fixed rules every delegated executor turn runs under; `taskId` names its own directory. */
-  protected executorRules(taskId: string): string[] {
-    const dir = `${this.cfg.sandbox.containerWorkspaceDir}/tasks/${taskId}`;
-    const tz = this.cfg.browser.timezone;
+  private executorRules(taskId: string): string[] {
+    const dir = `${this.store.cfg.sandbox.containerWorkspaceDir}/tasks/${taskId}`;
+    const tz = this.store.cfg.browser.timezone;
     return [
       "[How to work]",
       "Match the effort to what the request actually needs: ordinary chat, greetings, introducing yourself, explaining concepts and questions you can answer directly are answered right in the message, with no directories, no files, no environment checks and no screenshot checks. Use tools only when the answer needs outside facts, attachments or existing material; when you need the user's past information, look up the relevant records specifically. Identity and style follow the injected SOUL.md; do not search memory or look for SOUL.md to introduce yourself. When the user asks for a real action or a file deliverable, actually carry it out and verify it in proportion to the risk; a verbal answer is no substitute.",
@@ -45,51 +67,51 @@ export abstract class TaskDispatch extends TaskPlanner {
       'First look things up yourself with the known context, memory and the tools you need; if a reasonable default exists, just go ahead and state the assumption in half a sentence. Then pick one of three:\n1. The task is done and you only offer optional follow-ups: ask at the end of the answer, followed immediately by a choices code block\n```choices\n["Option one", "Option two"]\n```\nGive 2–5 options, each a complete phrase that can serve directly as the reply (at most 30 characters), and no "Other" (the user can always type their own).\n2. The task is done and an optional follow-up needs the user to fill in several items at once (date, number of people, place, preferences, etc.): use a form code block\n```form\n{"title": "Form title", "fields": [{"name": "date", "label": "Date", "type": "date", "required": true}, {"name": "people", "label": "People", "type": "number", "min": 1, "default": 2}, {"name": "area", "label": "Area", "type": "select", "options": ["Option one", "Option two"]}], "submit": "Submit"}\n```\ntype may be text, textarea, number, date, time, select, radio (single choice) or checkbox (multiple choice); select, radio and checkbox carry 2–10 options; at most 8 fields, each label at most 30 characters. Do not use a form to ask just one thing.\n3. Information only the user has, with no reasonable default, is missing and you really cannot continue: first summarize what is done, then end the reply with a separate ask_user code block\n```ask_user\n{"question": "One specific question for the user to answer", "options": ["Option one", "Option two"]}\n```\nOmit options when none fit. When the user needs to supply several items at once, use fields instead (the same format as the form fields above, optionally with submit), with question as one sentence of explanation; the main session shows it as a form. The system marks the task as waiting for the user, and the user\'s reply resumes this execution session. Do not perform operations that depend on the answer before you have it; do not end with only a plain question, and do not claim the task is complete.\nWhatever the user taps or submits resumes this task as a reply. When you can already complete the task, give the result directly without ask_user.\nA step the user must do by hand in a browser page (a CAPTCHA you could not pass, a QR-code sign-in, a password not saved in Passwords) is not a question: wait for it with the browser\'s request_human (browser_request_human in pa_tabs) instead of ending the turn. A step that only needs their go-ahead (paying, sending, granting access, a code they can tell you) is a question in the conversation, and what they authorize in writing you then do yourself.',
     ];
   }
-  protected executorRulesVersion(): string {
+  private executorRulesVersion(): string {
     return createHash("sha256").update(this.executorRules("<task ID>").join("\n\n")).digest("hex").slice(0, 8);
   }
   /** The voice gadget's executor prompt: spoken, brief and plain; the account's other tasks are looked up on demand. */
-  protected gadgetPrompt(row: TaskRow): string {
+  private gadgetPrompt(row: TaskRow): string {
     return [
       `You are Personal Agent's voice gadget session. Task ID: ${row.id}. The user is speaking to the voice gadget on their desk (a small screen and a speaker): this sentence was transcribed by speech recognition and may contain homophone errors, so take the most plausible meaning; your answer is shown on the small screen and read aloud. Identity and tone follow the SOUL.md injected at the system level. Do not delegate recursively.`,
       'This is an ongoing gadget session that keeps the earlier gadget conversation; when the user says "just now" or "that one", look for what they mean here first. The user\'s other tasks in the main session are not here: when asked about something earlier, a task\'s progress or result, or what was done recently, find it with pa_task_kb\'s history_search (a few keywords), then read the full content with history_get, instead of answering from impression; skip the lookup when it is not needed.',
       "Answer in plain spoken text: no Markdown, bullets, tables, code blocks, links or emoji, and none of the cards or code blocks such as cards, products, map, choices, form or ask_user. By default one to three sentences, within about 100 Chinese characters or 60 English words, conclusion first; expand only when the user asks for detail, and even then stay within about 300 Chinese characters or 180 English words. Write numbers, times and units so they read aloud naturally.",
-      `Do not ask follow-up questions: when information is missing, go with the most reasonable default and state the assumption in half a sentence. Use tools as usual when you need to look things up, use the browser or work with files, without describing the process in the answer; files you need to write go in ${this.cfg.sandbox.containerWorkspaceDir}/tasks/${row.id}/.`,
-      `It is now ${describeNow(row.created_at, this.cfg.browser.timezone)}. This time the user says: ${this.taskContext(row)}`,
-      answerLanguage(this.locale(), true),
+      `Do not ask follow-up questions: when information is missing, go with the most reasonable default and state the assumption in half a sentence. Use tools as usual when you need to look things up, use the browser or work with files, without describing the process in the answer; files you need to write go in ${this.store.cfg.sandbox.containerWorkspaceDir}/tasks/${row.id}/.`,
+      `It is now ${describeNow(row.created_at, this.store.cfg.browser.timezone)}. This time the user says: ${this.store.taskContext(row)}`,
+      answerLanguage(this.store.locale(), true),
     ].join("\n\n");
   }
-  protected dispatch() {
-    const rows = this.rowsWithStatus("waiting", ...DISPATCHED);
+  dispatch() {
+    const rows = this.store.rowsWithStatus("waiting", ...DISPATCHED);
     const active = rows.filter((t) => DISPATCHED.has(t.status));
     for (const row of rows.filter((t) => t.status === "waiting")) {
-      const reference = this.referenceTarget(row);
+      const reference = this.store.referenceTarget(row);
       if (reference?.status === "stopping") continue;
       // Work still under way on the referenced session takes the message as a steer.
       if (reference && ["planning", "waiting", "queued", "running"].includes(reference.status)) {
         const supplement = JSON.parse(row.plan_json!) as TaskPlan;
         applyTaskReference(supplement, reference);
-        this.db
+        this.store.db
           .prepare("UPDATE tasks SET merged_into=?,plan_json=?,status='merging' WHERE id=?")
           .run(reference.id, JSON.stringify(supplement), row.id);
-        this.schedule();
+        this.wake();
         continue;
       }
-      if (active.length >= this.cfg.agent.maxConcurrentTurns) break;
+      if (active.length >= this.store.cfg.agent.maxConcurrentTurns) break;
       // Queued before the day's tokens ran out (a scheduled run, a task waiting its turn): it does not start.
-      const resetsAt = this.overQuota();
+      const resetsAt = this.store.overQuota();
       if (resetsAt !== null) {
-        this.db
+        this.store.db
           .prepare("UPDATE tasks SET status='failed',error=?,completed_at=? WHERE id=?")
-          .run(limitMessage(resetsAt, this.accountZone()), Date.now(), row.id);
-        this.notifyChange(row.id, row.status);
+          .run(limitMessage(resetsAt, this.store.accountZone()), Date.now(), row.id);
+        this.notifier.notifyChange(row.id, row.status);
         continue;
       }
       const plan = JSON.parse(row.plan_json!) as TaskPlan;
       // Jev's effort pick for a scheduled run is never waited on past its timeout (or across a restart).
-      if (plan.awaitingEffort && Date.now() - row.created_at < this.cfg.jev.dispatchTimeoutMs + 5_000) continue;
-      if (row.related_task_id && this.get(row.related_task_id)?.status === "stopping") continue;
-      const deps = plan.dependencies.map((id) => this.get(id));
+      if (plan.awaitingEffort && Date.now() - row.created_at < this.store.cfg.jev.dispatchTimeoutMs + 5_000) continue;
+      if (row.related_task_id && this.store.get(row.related_task_id)?.status === "stopping") continue;
+      const deps = plan.dependencies.map((id) => this.store.get(id));
       if (
         deps.some(
           (d) =>
@@ -98,15 +120,15 @@ export abstract class TaskDispatch extends TaskPlanner {
             (TERMINAL.has(d.status) && d.status !== "completed"),
         )
       ) {
-        this.db
+        this.store.db
           .prepare("UPDATE tasks SET status='blocked',error=? WHERE id=?")
           .run(t().tasks.errors.dependencyFailed, row.id);
         continue;
       }
       if (deps.some((d) => d!.status !== "completed")) continue;
-      if (active.some((t) => claimsConflict(this.held(row, plan), this.held(t)))) continue;
-      if (active.some((t) => this.executor(t) === this.executor(row))) continue;
-      const related = plan.related.map((id) => this.get(id)).filter((t): t is TaskRow => !!t);
+      if (active.some((t) => claimsConflict(this.store.held(row, plan), this.store.held(t)))) continue;
+      if (active.some((t) => this.store.executor(t) === this.store.executor(row))) continue;
+      const related = plan.related.map((id) => this.store.get(id)).filter((t): t is TaskRow => !!t);
       const clock = (ts: number) =>
         new Date(ts).toLocaleString("sv-SE", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
       // A pointer and the gist, not the whole record: the executor reads the rest with history_get when it needs it.
@@ -128,12 +150,18 @@ export abstract class TaskDispatch extends TaskPlanner {
       // A resumed thread already holds what earlier turns in it were given or
       // answered: name those tasks instead of repeating them, unless they changed.
       const inThread = row.execution_conversation_id
-        ? this.agent.turnsInThread(this.executor(row), row.model)
+        ? this.store.agent.turnsInThread(this.store.executor(row), row.model)
         : new Set<string>();
       const earlier = inThread.size
-        ? this.rows().filter(
-            (t) => t.id !== row.id && t.turn_id && inThread.has(t.turn_id) && this.executor(t) === this.executor(row),
-          )
+        ? this.store
+            .rows()
+            .filter(
+              (t) =>
+                t.id !== row.id &&
+                t.turn_id &&
+                inThread.has(t.turn_id) &&
+                this.store.executor(t) === this.store.executor(row),
+            )
         : [];
       const seen = (id: string) =>
         earlier.some(
@@ -144,7 +172,8 @@ export abstract class TaskDispatch extends TaskPlanner {
       const repeated = context.filter((c) => seen(c.id)).map((c) => c.id);
       const fresh = context.filter((c) => !repeated.includes(c.id));
       // What this message answers: the session it continues and the question that session left open.
-      const continued = row.related_task_id && row.execution_conversation_id ? this.get(row.related_task_id) : null;
+      const continued =
+        row.related_task_id && row.execution_conversation_id ? this.store.get(row.related_task_id) : null;
       const ask = continued
         ? (lastQuestion(continued) ??
           (continued.plan_json ? (JSON.parse(continued.plan_json) as TaskPlan).clarification : null))
@@ -154,7 +183,7 @@ export abstract class TaskDispatch extends TaskPlanner {
           ? `This message continues task ${continued.id} (created ${clock(continued.created_at)}); that task last asked the user: "${ask}", and the user's reply this time answers that question.`
           : `This message continues the work of task ${continued.id} (created ${clock(continued.created_at)}).`
         : null;
-      const relevance = plan.jev ? formatRelevance(plan.jev, (id) => this.get(id)) : null;
+      const relevance = plan.jev ? formatRelevance(plan.jev, (id) => this.store.get(id)) : null;
       const gadget = row.client_message_id.startsWith(GADGET_PREFIX);
       // The fixed executor rules go into a thread once: a resumed turn whose thread
       // already holds this version of them only names the version.
@@ -164,7 +193,7 @@ export abstract class TaskDispatch extends TaskPlanner {
         t.plan_json ? (JSON.parse(t.plan_json) as TaskPlan).rulesVersion === rulesVersion : false,
       );
       // The person's standing agreements, likewise given to a thread once per version.
-      const agreements = gadget ? null : standingAgreements(this.db, this.ownerId(row));
+      const agreements = gadget ? null : standingAgreements(this.store.db, this.store.ownerId(row));
       const agreementsKnown =
         !!agreements &&
         earlier.some((t) =>
@@ -172,7 +201,9 @@ export abstract class TaskDispatch extends TaskPlanner {
         );
       // What is known about the person themselves (their profile and what the maintainer keeps about them), likewise once per version.
       const about =
-        gadget || !this.cfg.taskKb || !kbEnabled(this.db) ? null : kbAboutPerson(this.db, this.ownerId(row));
+        gadget || !this.store.cfg.taskKb || !kbEnabled(this.store.db)
+          ? null
+          : kbAboutPerson(this.store.db, this.store.ownerId(row));
       const aboutKnown =
         !!about &&
         earlier.some((t) =>
@@ -180,11 +211,11 @@ export abstract class TaskDispatch extends TaskPlanner {
         );
       // A few notes from the personal knowledge base that match this message, likewise once per version.
       const knowledge =
-        gadget || !this.cfg.taskKb || !kbEnabled(this.db)
+        gadget || !this.store.cfg.taskKb || !kbEnabled(this.store.db)
           ? null
-          : this.knowledgeBrief(
-              this.ownerId(row),
-              [row.input_text, ...this.mergedRows(row.id).map((m) => m.input_text)].join("\n"),
+          : this.briefs.knowledgeBrief(
+              this.store.ownerId(row),
+              [row.input_text, ...this.store.mergedRows(row.id).map((m) => m.input_text)].join("\n"),
             );
       const knowledgeKnown =
         !!knowledge &&
@@ -195,15 +226,16 @@ export abstract class TaskDispatch extends TaskPlanner {
       const lastAt = row.execution_conversation_id
         ? Math.max(
             0,
-            ...this.rows()
-              .filter((t) => t.id !== row.id && this.executor(t) === this.executor(row))
+            ...this.store
+              .rows()
+              .filter((t) => t.id !== row.id && this.store.executor(t) === this.store.executor(row))
               .map((t) => t.completed_at ?? t.created_at),
           )
         : 0;
       const idleHours = lastAt ? (Date.now() - lastAt) / 3_600_000 : 0;
       const staleness =
         idleHours >= STALE_SESSION_HOURS
-          ? `This session last did work at ${formatWhen(lastAt, this.cfg.browser.timezone)} (${idleHours < 48 ? `${Math.round(idleHours)} hours` : `${Math.round(idleHours / 24)} days`} ago); things may have changed since, so the old content in the session is a lead, not the answer. If the user is asking how things stand now or how something turned out (what it actually cost, how far it got, the status of appointments and orders, prices, the latest news), first check current sources for anything new (the knowledge base, email, later tasks in pa_task_kb's history, relevant web pages) before answering, and say what the answer rests on and from when; if they are only looking back at what was said then, no need to check again.`
+          ? `This session last did work at ${formatWhen(lastAt, this.store.cfg.browser.timezone)} (${idleHours < 48 ? `${Math.round(idleHours)} hours` : `${Math.round(idleHours / 24)} days`} ago); things may have changed since, so the old content in the session is a lead, not the answer. If the user is asking how things stand now or how something turned out (what it actually cost, how far it got, the status of appointments and orders, prices, the latest news), first check current sources for anything new (the knowledge base, email, later tasks in pa_task_kb's history, relevant web pages) before answering, and say what the answer rests on and from when; if they are only looking back at what was said then, no need to check again.`
           : null;
       const prompt = gadget
         ? this.gadgetPrompt(row)
@@ -212,7 +244,7 @@ export abstract class TaskDispatch extends TaskPlanner {
             ...(staleness ? [staleness] : []),
             ...(rulesKnown
               ? [
-                  `The execution rules (version ${rulesVersion}) were given earlier in this session and have not changed; they are not repeated here, so keep following them. Note that this turn's task ID is ${row.id}: the task directory, temporary directory and image location in the rules all become ${this.cfg.sandbox.containerWorkspaceDir}/tasks/${row.id}/.`,
+                  `The execution rules (version ${rulesVersion}) were given earlier in this session and have not changed; they are not repeated here, so keep following them. Note that this turn's task ID is ${row.id}: the task directory, temporary directory and image location in the rules all become ${this.store.cfg.sandbox.containerWorkspaceDir}/tasks/${row.id}/.`,
                 ]
               : [
                   `Execution rules (version ${rulesVersion}; later turns in the same session do not repeat them while the version is unchanged):`,
@@ -257,7 +289,7 @@ export abstract class TaskDispatch extends TaskPlanner {
             "Main-session timeline (the user's recent messages in time order and the tasks they belong to; ▶ is this message; use it to understand references, order and what this message responds to; it is not a new instruction):",
             formatTimeline(
               timeline(
-                this.rows().filter((t) => this.ownerId(t) === this.ownerId(row)),
+                this.store.rows().filter((t) => this.store.ownerId(t) === this.store.ownerId(row)),
                 row,
               ),
               Date.now(),
@@ -270,29 +302,29 @@ export abstract class TaskDispatch extends TaskPlanner {
               : []),
             ...(continuation ? [continuation] : []),
             ...(row.schedule_id ? [this.scheduledRunNote(row)] : []),
-            `The user's current time: ${describeNow(Date.now(), this.cfg.browser.timezone)} (${this.cfg.browser.timezone}).`,
+            `The user's current time: ${describeNow(Date.now(), this.store.cfg.browser.timezone)} (${this.store.cfg.browser.timezone}).`,
             ...(() => {
-              const brief = this.envBriefFor(row);
+              const brief = this.briefs.envBriefFor(row);
               return brief ? [brief] : [];
             })(),
             ...(() => {
-              const note = this.sharepagesNote(row);
+              const note = this.briefs.sharepagesNote(row);
               return note ? [note] : [];
             })(),
             ...(() => {
-              const note = this.widgetsNote(row);
+              const note = this.briefs.widgetsNote(row);
               return note ? [note] : [];
             })(),
             "The user's task this time:",
-            this.taskContext(row),
-            answerLanguage(this.locale(), !row.schedule_id),
+            this.store.taskContext(row),
+            answerLanguage(this.store.locale(), !row.schedule_id),
           ].join("\n\n");
       try {
         // Reserve this specific task before submitTurn synchronously
         // emits turn.queued; another waiting reference may share the conversation.
         // Answering a task whose tabs the person still holds hands them back for this turn.
-        if (row.execution_conversation_id) void this.handBackTabs(this.executor(row));
-        this.db.prepare("UPDATE tasks SET status='queued',plan_json=? WHERE id=?").run(
+        if (row.execution_conversation_id) void this.handBackTabs(this.store.executor(row));
+        this.store.db.prepare("UPDATE tasks SET status='queued',plan_json=? WHERE id=?").run(
           JSON.stringify({
             ...plan,
             injectedContext: gadget ? {} : Object.fromEntries(fresh.map((c) => [c.id, injected[c.id]])),
@@ -303,21 +335,21 @@ export abstract class TaskDispatch extends TaskPlanner {
           }),
           row.id,
         );
-        const { turn } = this.agent.submitTurn({
-          conversationId: this.executor(row),
+        const { turn } = this.store.agent.submitTurn({
+          conversationId: this.store.executor(row),
           clientMessageId: `task:${row.id}`,
           text: prompt,
           attachments: [
             ...JSON.parse(row.attachments_json),
-            ...this.mergedRows(row.id).flatMap((t) => JSON.parse(t.attachments_json)),
+            ...this.store.mergedRows(row.id).flatMap((t) => JSON.parse(t.attachments_json)),
           ],
           requiresBrowser: plan.resources.includes("browser"),
           frozenSettings: { model: row.model!, effort: row.effort },
         });
-        this.db.prepare("UPDATE tasks SET turn_id=? WHERE id=?").run(turn.id, row.id);
-        active.push(this.get(row.id)!);
+        this.store.db.prepare("UPDATE tasks SET turn_id=? WHERE id=?").run(turn.id, row.id);
+        active.push(this.store.get(row.id)!);
       } catch (err) {
-        this.db
+        this.store.db
           .prepare("UPDATE tasks SET status='failed',error=?,completed_at=? WHERE id=?")
           .run(err instanceof Error ? err.message : t().tasks.errors.runFailed, Date.now(), row.id);
       }

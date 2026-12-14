@@ -1,7 +1,8 @@
 import { isMember } from "../../auth/policy.js";
 import { readSoul } from "../../soul.js";
-import type { TurnAttachment } from "../../codex/manager.js";
-import { resolveResources } from "../resources.js";
+import type { Jev } from "../../jev.js";
+import type { CodexSessionLike, TurnAttachment } from "../../codex/manager.js";
+import { resolveResources, type ResourceSandbox } from "../resources.js";
 import {
   applyTaskReference,
   cleanTitle,
@@ -33,7 +34,7 @@ import {
 import { decideEffort, EFFORT_QUESTION, effortQuestion, type EffortDecision } from "../effort.js";
 import { describeNow } from "../schedules.js";
 import { messageLocale } from "../../locale.js";
-import { runInLocaleOr, t } from "../../i18n/index.js";
+import { t } from "../../i18n/index.js";
 import { limitMessage } from "../../quota.js";
 import {
   ACTIVE_CANDIDATES,
@@ -46,40 +47,55 @@ import {
   MAX_RELATED_TURNS,
   DISPATCHED,
 } from "./shared.js";
-import { TaskSupplements } from "./supplements.js";
+import type { TaskRecall } from "../recall.js";
+import type { TaskStore } from "./store.js";
+import type { ScheduleBook } from "./scheduleBook.js";
+import type { TaskNotifier } from "./notifier.js";
+import type { AskEffort } from "./effortAsk.js";
 
 /**
  * Planning: Jev decides whether a new message is its own task, a supplement to one
  * or a schedule change, and the plan is admitted.
  */
-export abstract class TaskPlanner extends TaskSupplements {
-  protected schedule() {
-    if (this.closed || this.scheduled) return;
-    this.scheduled = true;
-    // Started from a timer (no request), tasks run and write their errors in the account's language.
-    queueMicrotask(() =>
-      runInLocaleOr(
-        () => this.locale(),
-        () => {
-          this.scheduled = false;
-          if (this.closed) return;
-          void this.deliverSupplements();
-          this.dispatch();
-          void this.planNext();
-        },
-      ),
-    );
+export class Planner {
+  private planning = false;
+  private readonly codex: CodexSessionLike;
+  private readonly jev?: Jev;
+  private readonly resourceSandbox?: ResourceSandbox;
+  private readonly recall: TaskRecall;
+  private readonly askEffort: AskEffort;
+  private readonly wake: () => void;
+  constructor(
+    private readonly store: TaskStore,
+    private readonly book: ScheduleBook,
+    private readonly notifier: TaskNotifier,
+    deps: {
+      codex: CodexSessionLike;
+      jev?: Jev;
+      resourceSandbox?: ResourceSandbox;
+      recall: TaskRecall;
+      askEffort: AskEffort;
+      /** Wakes the task loop once a plan is admitted or has failed. */
+      wake: () => void;
+    },
+  ) {
+    this.codex = deps.codex;
+    this.jev = deps.jev;
+    this.resourceSandbox = deps.resourceSandbox;
+    this.recall = deps.recall;
+    this.askEffort = deps.askEffort;
+    this.wake = deps.wake;
   }
-  protected async planNext() {
-    if (this.closed || this.planning) return;
-    const row = this.rowsWithStatus("planning")[0];
+  async planNext() {
+    if (this.store.closed || this.planning) return;
+    const row = this.store.rowsWithStatus("planning")[0];
     if (!row) return;
     this.planning = true;
     const started = Date.now();
     let measured = false;
     const trace: RecallEvent = {
       taskId: row.id,
-      ownerId: this.ownerId(row),
+      ownerId: this.store.ownerId(row),
       candidates: [],
       searches: [],
       rounds: 0,
@@ -92,21 +108,21 @@ export abstract class TaskPlanner extends TaskSupplements {
     };
     const steps = trace.steps!;
     try {
-      const owner = this.ownerId(row);
-      const everything = this.rows().filter((t) => this.ownerId(t) === owner);
+      const owner = this.store.ownerId(row);
+      const everything = this.store.rows().filter((t) => this.store.ownerId(t) === owner);
       // Auto effort: Jev also says how much reasoning this message needs (see effort.ts).
-      const auto = this.jev?.enabled ? this.agent.autoEffort(owner, row.model) : null;
+      const auto = this.jev?.enabled ? this.store.agent.autoEffort(owner, row.model) : null;
       const all = everything
         .filter((t) => !t.merged_into && t.created_at < row.created_at)
         .map((t) => ({
           ...t,
-          input_text: this.taskContext(t),
+          input_text: this.store.taskContext(t),
           clarification:
             t.status === "needs_input" && t.plan_json
               ? ((JSON.parse(t.plan_json) as TaskPlan).clarification ?? null)
               : null,
           latestMessage:
-            t.result ?? (t.turn_id && DISPATCHED.has(t.status) ? this.latestAgentMessage(t.turn_id) : null),
+            t.result ?? (t.turn_id && DISPATCHED.has(t.status) ? this.store.latestAgentMessage(t.turn_id) : null),
         }));
       const byId = new Map(all.map((t) => [t.id, t]));
       // Dispatch is per session: a task and the tasks that resumed it share one execution session,
@@ -114,11 +130,11 @@ export abstract class TaskPlanner extends TaskSupplements {
       // reaches), with how the session began. Otherwise Jev and the dispatcher split one continuation
       // between a session's turns.
       const sessions = new Map<string, Array<(typeof all)[number]>>();
-      for (const t of all) sessions.set(this.executor(t), [...(sessions.get(this.executor(t)) ?? []), t]);
+      for (const t of all) sessions.set(this.store.executor(t), [...(sessions.get(this.store.executor(t)) ?? []), t]);
       const covered = new Set<string>();
       const candidates = new Map<string, PlanningTask & { source: RecallSource; rank?: number; score?: number }>();
       const add = (t: PlanningTask, source: RecallSource, hit?: { rank: number; score: number }): boolean => {
-        const turns = sessions.get(this.executor(byId.get(t.id) ?? (t as TaskRow))) ?? [];
+        const turns = sessions.get(this.store.executor(byId.get(t.id) ?? (t as TaskRow))) ?? [];
         const lead = turns.at(-1) ?? t,
           first = turns[0];
         for (const turn of turns) covered.add(turn.id);
@@ -151,8 +167,8 @@ export abstract class TaskPlanner extends TaskSupplements {
         if (add(t, "recent")) recent += 1;
       }
       const windowIds = new Set(candidates.keys());
-      const explicit = row.related_task_id ? this.get(row.related_task_id) : null;
-      const inputContext = this.taskContext(row);
+      const explicit = row.related_task_id ? this.store.get(row.related_task_id) : null;
+      const inputContext = this.store.taskContext(row);
       this.recall.forget(everything.filter((t) => t.merged_into).map((t) => t.id));
       this.recall.sync(
         all.map((t) => ({
@@ -189,13 +205,13 @@ export abstract class TaskPlanner extends TaskSupplements {
           resources: [],
           clarification: null,
         };
-        applyTaskReference(plan, this.referenceTarget(row)!);
+        applyTaskReference(plan, this.store.referenceTarget(row)!);
         // A steer joins a turn already running at its own effort; a resume starts a new turn.
         const effort =
           auto && !plan.appendTo
             ? await this.askEffort(auto, inputContext, timeline(everything, row), row.created_at)
             : undefined;
-        if (this.closed || this.get(row.id)?.status !== "planning") return;
+        if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
         if (effort) steps.push({ kind: "effort", at: Date.now(), decision: effort });
         trace.candidates = [{ id: explicit.id, source: "explicit" }];
         trace.repairs = [];
@@ -218,7 +234,7 @@ export abstract class TaskPlanner extends TaskSupplements {
             .join("\n")}`,
           "context",
         );
-      const files = [row, ...this.mergedRows(row.id)].flatMap(
+      const files = [row, ...this.store.mergedRows(row.id)].flatMap(
         (t) => JSON.parse(t.attachments_json) as TurnAttachment[],
       );
       const planningInput = [
@@ -227,11 +243,11 @@ export abstract class TaskPlanner extends TaskSupplements {
       ]
         .filter(Boolean)
         .join("\n\n");
-      const soul = readSoul(this.cfg).content;
+      const soul = readSoul(this.store.cfg).content;
       // A member's dispatcher runs on its assigned model; the owner's on the default dispatch model.
       const ask = (prompt: string, onTiming: DispatchTimingSink) =>
-        isMember(this.db, this.ownerId(row))
-          ? this.codex.planTask?.(prompt, soul, this.agent.memberSettings().model, onTiming)
+        isMember(this.store.db, this.store.ownerId(row))
+          ? this.codex.planTask?.(prompt, soul, this.store.agent.memberSettings().model, onTiming)
           : this.codex.planTask?.(prompt, soul, undefined, onTiming);
       const askWithTiming = async (prompt: string, round: number) => {
         const phaseStarted = Date.now();
@@ -250,7 +266,7 @@ export abstract class TaskPlanner extends TaskSupplements {
         steps.push(step);
         try {
           // A parked sandbox must wake before the classifier starts.
-          await this.agent.ensureSandbox();
+          await this.store.agent.ensureSandbox();
           step.timing.sandboxMs = Date.now() - phaseStarted;
           return await ask(prompt, (timing) => Object.assign(step.timing, timing));
         } finally {
@@ -261,7 +277,7 @@ export abstract class TaskPlanner extends TaskSupplements {
       // The timeline names each message's session by the same task the candidates use.
       const lines = timeline(everything, row).map((entry) => {
         const owner = byId.get(entry.taskId);
-        const lead = owner ? sessions.get(this.executor(owner))?.at(-1) : undefined;
+        const lead = owner ? sessions.get(this.store.executor(owner))?.at(-1) : undefined;
         return lead && lead.id !== entry.taskId
           ? {
               ...entry,
@@ -276,8 +292,8 @@ export abstract class TaskPlanner extends TaskSupplements {
       const timelineText = formatTimeline(lines, row.created_at);
       const scheduling = {
         now: Date.now(),
-        timezone: this.cfg.browser.timezone,
-        schedules: this.planningSchedules(trace.ownerId),
+        timezone: this.store.cfg.browser.timezone,
+        schedules: this.book.planningSchedules(trace.ownerId),
       };
       steps.push({ kind: "context", at: Date.now(), timeline: timelineText, candidates: candidates.size });
       let relevance: JevRelevance | null = null;
@@ -296,7 +312,7 @@ export abstract class TaskPlanner extends TaskSupplements {
         if (auto) q.questions[EFFORT_QUESTION] = effortQuestion(auto.levels);
         try {
           const r = await this.jev.decide(q.state, q.questions, {
-            timeoutMs: this.cfg.jev.dispatchTimeoutMs,
+            timeoutMs: this.store.cfg.jev.dispatchTimeoutMs,
             optional: [EFFORT_QUESTION],
           });
           const { [EFFORT_QUESTION]: effortAnswer, ...routing } = r.answers;
@@ -338,14 +354,14 @@ export abstract class TaskPlanner extends TaskSupplements {
           if (auto) effort = decideEffort(auto, null, trace.jev.error);
         }
         if (effort) steps.push({ kind: "effort", at: Date.now(), decision: effort });
-        if (this.closed || this.get(row.id)?.status !== "planning") return;
-        if (this.taskContext(this.get(row.id)!) !== inputContext) return;
+        if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
+        if (this.store.taskContext(this.store.get(row.id)!) !== inputContext) return;
       }
       const previous: PlanningTask[] = [...candidates.values()];
       // Jev sure of the route (it agrees with the dispatcher ~97% of the time there): take it as the
       // plan, start the executor now and name the task on the side, without waiting for a dispatcher.
       const direct =
-        relevance?.suggestion && relevance.suggestion.probability > this.cfg.jev.directProbability
+        relevance?.suggestion && relevance.suggestion.probability > this.store.cfg.jev.directProbability
           ? jevPlan(relevance, previous, row.title)
           : null;
       if (direct) {
@@ -361,7 +377,7 @@ export abstract class TaskPlanner extends TaskSupplements {
         steps.push({ kind: "plan", at: Date.now(), plan: direct, repairs: [] });
         await this.admitPlan(row, direct, inputContext, effort);
         // A supplement keeps the title of the task it joins.
-        if (!direct.appendTo && this.get(row.id)?.status === "waiting") void this.nameTask(row.id, inputContext);
+        if (!direct.appendTo && this.store.get(row.id)?.status === "waiting") void this.nameTask(row.id, inputContext);
         return;
       }
       // Jev's displayed 0% means the task cannot help the dispatcher classify this
@@ -383,12 +399,12 @@ export abstract class TaskPlanner extends TaskSupplements {
         now: describeNow(scheduling.now, scheduling.timezone),
         timezone: scheduling.timezone,
         schedules: scheduling.schedules,
-        locale: this.locale(),
+        locale: this.store.locale(),
       });
       trace.promptChars += prompt.length;
       let raw = await askWithTiming(prompt, 1);
-      if (this.closed || this.get(row.id)?.status !== "planning") return;
-      if (this.taskContext(this.get(row.id)!) !== inputContext) return;
+      if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
+      if (this.store.taskContext(this.store.get(row.id)!) !== inputContext) return;
       steps.push({
         kind: "ask",
         at: Date.now(),
@@ -401,7 +417,7 @@ export abstract class TaskPlanner extends TaskSupplements {
         raw ?? null,
         lunaCandidates,
         row.related_task_id,
-        this.cfg.sandbox.containerWorkspaceDir,
+        this.store.cfg.sandbox.containerWorkspaceDir,
         report,
         scheduling,
       );
@@ -416,12 +432,12 @@ export abstract class TaskPlanner extends TaskSupplements {
           now: describeNow(scheduling.now, scheduling.timezone),
           timezone: scheduling.timezone,
           schedules: scheduling.schedules,
-          locale: this.locale(),
+          locale: this.store.locale(),
         });
         trace.promptChars += prompt.length;
         raw = await askWithTiming(prompt, trace.rounds);
-        if (this.closed || this.get(row.id)?.status !== "planning") return;
-        if (this.taskContext(this.get(row.id)!) !== inputContext) return;
+        if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
+        if (this.store.taskContext(this.store.get(row.id)!) !== inputContext) return;
         const first = report.error;
         steps.push({
           kind: "ask",
@@ -436,7 +452,7 @@ export abstract class TaskPlanner extends TaskSupplements {
           raw ?? null,
           lunaCandidates,
           row.related_task_id,
-          this.cfg.sandbox.containerWorkspaceDir,
+          this.store.cfg.sandbox.containerWorkspaceDir,
           report,
           scheduling,
         );
@@ -449,7 +465,7 @@ export abstract class TaskPlanner extends TaskSupplements {
         delete plan.options;
         // An executor's finished turn cannot accept a steer. The answer
         // must resume that same thread as a new turn.
-        const target = plan.appendTo ? this.get(plan.appendTo) : null;
+        const target = plan.appendTo ? this.store.get(plan.appendTo) : null;
         if (target?.status === "needs_input" && target.turn_id) {
           plan.appendTo = null;
           plan.resume = target.id;
@@ -476,11 +492,11 @@ export abstract class TaskPlanner extends TaskSupplements {
       if (!plan) throw new Error(t().tasks.errors.planningFailed(report.error ?? t().tasks.planning.unusable));
       // Setting up or changing a schedule needs no executor: answer right here.
       if (plan.scheduleAction || (plan.schedule && !plan.schedule.runNow)) {
-        if (this.closed || this.get(row.id)?.status !== "planning") return;
-        if (this.taskContext(this.get(row.id)!) !== inputContext) return;
+        if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
+        if (this.store.taskContext(this.store.get(row.id)!) !== inputContext) return;
         let answer: string;
         if (plan.scheduleAction?.action === "update") {
-          const changed = this.updateScheduleFor(trace.ownerId, {
+          const changed = this.book.updateScheduleFor(trace.ownerId, {
             id: plan.scheduleAction.id,
             title: plan.title,
             instruction: plan.schedule!.instruction,
@@ -491,32 +507,32 @@ export abstract class TaskPlanner extends TaskSupplements {
           // Cancelling one schedule and setting up another in the same message does both.
           const action = plan.scheduleAction?.action;
           answer = [
-            action ? this.applyScheduleAction(trace.ownerId, plan.scheduleAction!.id, action) : null,
-            plan.schedule ? this.createSchedule(row, plan) : null,
+            action ? this.book.applyScheduleAction(trace.ownerId, plan.scheduleAction!.id, action) : null,
+            plan.schedule ? this.book.createSchedule(row, plan) : null,
           ]
             .filter(Boolean)
             .join("\n\n");
         }
-        this.db
+        this.store.db
           .prepare("UPDATE tasks SET title=?,plan_json=?,status='completed',result=?,completed_at=? WHERE id=?")
           .run(plan.title, JSON.stringify(plan), answer, Date.now(), row.id);
-        this.agent.renameConversation(row.conversation_id, plan.title);
+        this.store.agent.renameConversation(row.conversation_id, plan.title);
         return;
       }
       if (effortAsk) {
         effort = await effortAsk;
-        if (this.closed || this.get(row.id)?.status !== "planning") return;
+        if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
         steps.push({ kind: "effort", at: Date.now(), decision: effort });
       }
       await this.admitPlan(row, plan, inputContext, effort);
     } catch (err) {
-      if (!this.closed && this.get(row.id)?.status === "planning") {
+      if (!this.store.closed && this.store.get(row.id)?.status === "planning") {
         const reason = err instanceof Error ? err.message : t().tasks.errors.planningFailedGeneric;
         // The dispatcher is turned away too once the day's tokens run out: the person is told when they come back.
-        const resetsAt = this.overQuota();
-        this.db
+        const resetsAt = this.store.overQuota();
+        this.store.db
           .prepare("UPDATE tasks SET status='planning_failed',error=? WHERE id=?")
-          .run(resetsAt !== null ? limitMessage(resetsAt, this.accountZone()) : reason, row.id);
+          .run(resetsAt !== null ? limitMessage(resetsAt, this.store.accountZone()) : reason, row.id);
         measured = true;
         trace.failed = true;
         trace.failReason ??= reason;
@@ -533,72 +549,79 @@ export abstract class TaskPlanner extends TaskSupplements {
           trace.chosen = { related: plan.related, appendTo: plan.appendTo ?? null, resume: plan.resume ?? null };
         }
         try {
-          recordRecall(this.db, trace);
+          recordRecall(this.store.db, trace);
         } catch {
           /* monitoring never blocks dispatch */
         }
       }
-      this.schedule();
+      this.wake();
     }
   }
   /**
    * Related tasks with the sessions they lead: dispatch sees a session as its latest turn, but its first turn
    * usually holds the main result, so the executor gets the first and the latest two (the rest via history_get).
    */
-  protected sessionTurns(related: string[], row: TaskRow): string[] {
-    const rows = this.rows().filter((t) => t.created_at < row.created_at && !t.merged_into);
+  private sessionTurns(related: string[], row: TaskRow): string[] {
+    const rows = this.store.rows().filter((t) => t.created_at < row.created_at && !t.merged_into);
     const out = related.flatMap((id) => {
-      const t = this.get(id);
+      const t = this.store.get(id);
       if (!t) return [id];
-      const turns = rows.filter((r) => this.executor(r) === this.executor(t) && r.created_at <= t.created_at);
+      const turns = rows.filter(
+        (r) => this.store.executor(r) === this.store.executor(t) && r.created_at <= t.created_at,
+      );
       return [...new Set([turns[0]?.id, ...turns.slice(-2).map((r) => r.id), id].filter((x): x is string => !!x))];
     });
     return [...new Set(out)].slice(0, MAX_RELATED_TURNS);
   }
   /** Name a task Jev routed directly, once the small title model answers; it never holds up the task. */
-  protected async nameTask(id: string, text: string): Promise<void> {
-    const row = this.get(id);
+  private async nameTask(id: string, text: string): Promise<void> {
+    const row = this.store.get(id);
     if (!row || !this.codex.titleTask) return;
-    const model = isMember(this.db, this.ownerId(row)) ? this.agent.memberSettings().model : undefined;
-    const title = cleanTitle(await this.codex.titleTask(titlePrompt(text, this.locale()), model).catch(() => null));
-    const now = this.get(id);
-    if (!title || this.closed || !now || now.merged_into || now.title !== row.title) return;
-    this.db
+    const model = isMember(this.store.db, this.store.ownerId(row))
+      ? this.store.agent.memberSettings().model
+      : undefined;
+    const title = cleanTitle(
+      await this.codex.titleTask(titlePrompt(text, this.store.locale()), model).catch(() => null),
+    );
+    const now = this.store.get(id);
+    if (!title || this.store.closed || !now || now.merged_into || now.title !== row.title) return;
+    this.store.db
       .prepare("UPDATE tasks SET title=?,plan_json=json_set(plan_json,'$.title',?) WHERE id=?")
       .run(title, title, id);
-    this.agent.renameConversation(now.conversation_id, title);
+    this.store.agent.renameConversation(now.conversation_id, title);
   }
   /** Admit a planning task under its plan: a supplement to the task it steers, or a waiting task of its own. */
-  protected async admitPlan(row: TaskRow, plan: TaskPlan, inputContext: string, effort?: EffortDecision) {
-    const root = this.cfg.sandbox.containerWorkspaceDir;
+  private async admitPlan(row: TaskRow, plan: TaskPlan, inputContext: string, effort?: EffortDecision) {
+    const root = this.store.cfg.sandbox.containerWorkspaceDir;
     plan.related = this.sessionTurns([...plan.dependencies, ...plan.related], row);
     // Historical resource hints only coordinate queueing/prewarming;
     // they are not an authorization boundary for the executor.
     if (this.resourceSandbox && plan.resources.length)
       plan.resources = await resolveResources(plan.resources, root, this.resourceSandbox);
-    if (this.closed || this.get(row.id)?.status !== "planning") return;
-    if (this.taskContext(this.get(row.id)!) !== inputContext) return;
+    if (this.store.closed || this.store.get(row.id)?.status !== "planning") return;
+    if (this.store.taskContext(this.store.get(row.id)!) !== inputContext) return;
     // Jev's level replaces the fallback frozen at submit; a supplement that later becomes its own task keeps it too.
     if (effort) {
       plan.effort = effort;
-      if (effort.source === "jev") this.db.prepare("UPDATE tasks SET effort=? WHERE id=?").run(effort.effort, row.id);
+      if (effort.source === "jev")
+        this.store.db.prepare("UPDATE tasks SET effort=? WHERE id=?").run(effort.effort, row.id);
     }
     if (plan.appendTo) {
-      this.db
+      this.store.db
         .prepare("UPDATE tasks SET title=?,plan_json=?,merged_into=?,status='merging',error=NULL WHERE id=?")
         .run(plan.title, JSON.stringify(plan), plan.appendTo, row.id);
       return;
     }
-    const finalContinued = plan.resume ? this.get(plan.resume) : null;
+    const finalContinued = plan.resume ? this.store.get(plan.resume) : null;
     if (finalContinued)
-      this.db
+      this.store.db
         .prepare("UPDATE tasks SET related_task_id=?,execution_conversation_id=? WHERE id=?")
-        .run(finalContinued.id, this.executor(finalContinued), row.id);
+        .run(finalContinued.id, this.store.executor(finalContinued), row.id);
     else if (row.execution_conversation_id)
-      this.db.prepare("UPDATE tasks SET execution_conversation_id=NULL WHERE id=?").run(row.id);
+      this.store.db.prepare("UPDATE tasks SET execution_conversation_id=NULL WHERE id=?").run(row.id);
     // "Do it now, and every day from now on": the schedule, then this run.
-    if (plan.schedule) plan.description = this.createSchedule(row, plan, true);
-    this.db
+    if (plan.schedule) plan.description = this.book.createSchedule(row, plan, true);
+    this.store.db
       .prepare("UPDATE tasks SET title=?,plan_json=?,status=?,error=NULL WHERE id=?")
       .run(plan.title, JSON.stringify(plan), "waiting", row.id);
     if (finalContinued?.status === "needs_input" && finalContinued.turn_id) {
@@ -609,7 +632,7 @@ export abstract class TaskPlanner extends TaskSupplements {
       const acknowledgement = row.client_message_id.startsWith(HANDBACK_PREFIX)
         ? words.handedBack
         : words.supplementReceived;
-      this.db
+      this.store.db
         .prepare("UPDATE tasks SET status='completed',result=?,plan_json=? WHERE id=? AND status='needs_input'")
         .run(
           [finalContinued.result, acknowledgement].filter(Boolean).join("\n\n"),
@@ -617,18 +640,7 @@ export abstract class TaskPlanner extends TaskSupplements {
           finalContinued.id,
         );
     }
-    this.agent.renameConversation(row.conversation_id, plan.title);
-    this.notifyChange(row.id, "planning");
-  }
-  protected taskContext(row: TaskRow): string {
-    const supplements = this.db
-      .prepare("SELECT input_text FROM tasks WHERE merged_into=? AND status='merged' ORDER BY created_at")
-      .all(row.id) as { input_text: string }[];
-    const question = row.plan_json ? (JSON.parse(row.plan_json) as TaskPlan).clarification : null;
-    return [
-      row.input_text,
-      ...(question ? [`This task's earlier question: ${question}`] : []),
-      ...supplements.map((r) => `User supplement: ${r.input_text}`),
-    ].join("\n\n");
+    this.store.agent.renameConversation(row.conversation_id, plan.title);
+    this.notifier.notifyChange(row.id, "planning");
   }
 }
