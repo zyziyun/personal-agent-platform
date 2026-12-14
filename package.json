@@ -18,6 +18,8 @@
     "start:sandbox": "node dist/sandbox/index.js",
     "start:ui": "node src/ui/edge.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "format": "prettier --write \"src/control/http/**/*.ts\" src/control/index.ts src/control/tenants.ts src/control/memberModelGateway.ts src/control/tasks/service.ts src/control/sandbox/assets.ts src/control/sandbox/nodes.ts src/control/sandbox/seed.ts src/sandbox/config.ts src/sandbox/server.ts tests/unit/sandbox-nodes.test.ts tests/unit/sandboxd-memory.test.ts",
+    "format:check": "prettier --check \"src/control/http/**/*.ts\" src/control/index.ts src/control/tenants.ts src/control/memberModelGateway.ts src/control/tasks/service.ts src/control/sandbox/assets.ts src/control/sandbox/nodes.ts src/control/sandbox/seed.ts src/sandbox/config.ts src/sandbox/server.ts tests/unit/sandbox-nodes.test.ts tests/unit/sandboxd-memory.test.ts",
     "test": "vitest run && python3 tests/unit/browser-runtime.test.py",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
@@ -35,11 +37,11 @@
     "hls.js": "1.7.3",
     "marked": "18.0.14",
     "mermaid": "11.17.2",
+    "patchright-core": "1.63.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "ws": "8.21.3",
-    "patchright-core": "1.63.0",
-    "web-push": "3.6.7"
+    "web-push": "3.6.7",
+    "ws": "8.21.3"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
@@ -50,6 +52,7 @@
     "@types/web-push": "3.6.4",
     "@types/ws": "8.18.1",
     "playwright-core": "1.63.0",
+    "prettier": "3.10.3",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "8.3.0",
