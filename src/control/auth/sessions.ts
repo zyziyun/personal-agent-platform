@@ -216,20 +216,12 @@ export class SessionStore {
     return rows.map((r) => r.id);
   }
 
-  list(ownerId: string): Array<{
-    id: string;
-    kind: string;
-    createdAt: number;
-    lastSeenAt: number;
-    expiresAt: number;
-    userAgent: string | null;
-    ip: string | null;
-  }> {
+  list(ownerId: string): SessionListing[] {
     return this.#db
       .prepare(
         "SELECT id, kind, created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, user_agent AS userAgent, ip FROM sessions WHERE owner_id = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC",
       )
-      .all(ownerId) as any;
+      .all(ownerId) as unknown as SessionListing[];
   }
 
   purgeExpired(now = Date.now()): void {
@@ -237,6 +229,17 @@ export class SessionStore {
       .prepare("DELETE FROM sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)")
       .run(now, now - 86400_000);
   }
+}
+
+/** One live session as the account's session list shows it. */
+export interface SessionListing {
+  id: string;
+  kind: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  userAgent: string | null;
+  ip: string | null;
 }
 
 export function parseCookies(header: string | undefined): Record<string, string> {
