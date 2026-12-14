@@ -45,18 +45,26 @@ export function loadSandboxdConfig(): SandboxdConfig {
   const backend = env("PA_SANDBOXD_GATEWAY_BACKEND");
   const dataDir = env("PA_SANDBOXD_DATA_DIR");
   const memory = env("PA_SANDBOXD_MEMORY", DEFAULT_SANDBOX_MEMORY);
-  if (!/^[1-9][0-9]*[mg]$/i.test(memory)) throw new Error(`PA_SANDBOXD_MEMORY must look like 2g or 4096m, got ${memory}`);
+  if (!/^[1-9][0-9]*[mg]$/i.test(memory))
+    throw new Error(`PA_SANDBOXD_MEMORY must look like 2g or 4096m, got ${memory}`);
   return {
     port: Number.parseInt(env("PA_SANDBOXD_PORT", "4994"), 10),
     bind: env("PA_SANDBOXD_BIND", "127.0.0.1"),
     tokenFile: env("PA_SANDBOXD_TOKEN_FILE", dataDir ? path.join(dataDir, "node-token.env") : ""),
-    images: env("PA_SANDBOXD_IMAGES", env("PA_SANDBOX_IMAGE", "ghcr.io/agent-infra/sandbox:1.11.0")).split(",").map((s) => s.trim()).filter(Boolean),
+    images: env("PA_SANDBOXD_IMAGES", env("PA_SANDBOX_IMAGE", "ghcr.io/agent-infra/sandbox:1.11.0"))
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
     containerHost: env("PA_SANDBOXD_CONTAINER_HOST", "127.0.0.1"),
     addHostGateway: env("PA_SANDBOXD_ADD_HOST_GATEWAY", "0") === "1",
     memory,
     logDir: dataDir ? path.join(dataDir, "logs") : null,
     gateway: backend
-      ? { backend, bind: env("PA_SANDBOXD_GATEWAY_BIND", "127.0.0.1"), port: Number.parseInt(env("PA_SANDBOXD_GATEWAY_PORT", "4996"), 10) }
+      ? {
+          backend,
+          bind: env("PA_SANDBOXD_GATEWAY_BIND", "127.0.0.1"),
+          port: Number.parseInt(env("PA_SANDBOXD_GATEWAY_PORT", "4996"), 10),
+        }
       : null,
   };
 }

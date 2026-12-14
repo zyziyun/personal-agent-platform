@@ -1,5 +1,5 @@
 import type { Router } from "express";
-import {readSoul,writeSoul,SoulError,DEFAULT_SOUL,SOUL_MAX_BYTES} from "../../soul.js";
+import { readSoul, writeSoul, SoulError, DEFAULT_SOUL, SOUL_MAX_BYTES } from "../../soul.js";
 import { createInvite, listInvites, revokeInvite } from "../../auth/invites.js";
 import { audit } from "../../db.js";
 import { dispatchLog, recallStats } from "../../tasks/recall.js";
@@ -32,23 +32,42 @@ export function mountSettingsRoutes(router: Router, scope: ApiScope): void {
           })),
         });
       } catch (err) {
-        res.status(503).json({ error: "models_unavailable", message: err instanceof Error ? err.message : String(err), models: [] });
+        res
+          .status(503)
+          .json({ error: "models_unavailable", message: err instanceof Error ? err.message : String(err), models: [] });
       }
     }),
   );
 
   // Owner-only source text, independent of model catalog availability.
-  router.get('/settings/soul',requireKind('primary'),requireSession,asyncHandler(async(_req,res)=>{
-    res.setHeader('Cache-Control','no-store');
-    res.json({...readSoul(cfg),defaultContent:DEFAULT_SOUL,maxBytes:SOUL_MAX_BYTES});
-  }));
-  router.put('/settings/soul',requireKind('primary'),requireSession,asyncHandler(async(req,res)=>{
-    try {
-      const result=writeSoul(cfg,req.body?.content,req.body?.revision);
-      audit(db,'soul_updated',result.revision,ctxOf(req).ip);
-      res.setHeader('Cache-Control','no-store');res.json({ok:true,...result});
-    } catch(err) {if(err instanceof SoulError){res.status(err.status).json({error:'invalid_soul',message:err.message});return;}throw err;}
-  }));
+  router.get(
+    "/settings/soul",
+    requireKind("primary"),
+    requireSession,
+    asyncHandler(async (_req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ ...readSoul(cfg), defaultContent: DEFAULT_SOUL, maxBytes: SOUL_MAX_BYTES });
+    }),
+  );
+  router.put(
+    "/settings/soul",
+    requireKind("primary"),
+    requireSession,
+    asyncHandler(async (req, res) => {
+      try {
+        const result = writeSoul(cfg, req.body?.content, req.body?.revision);
+        audit(db, "soul_updated", result.revision, ctxOf(req).ip);
+        res.setHeader("Cache-Control", "no-store");
+        res.json({ ok: true, ...result });
+      } catch (err) {
+        if (err instanceof SoulError) {
+          res.status(err.status).json({ error: "invalid_soul", message: err.message });
+          return;
+        }
+        throw err;
+      }
+    }),
+  );
 
   // ---------------------------------------------------------------- settings
 
@@ -75,7 +94,10 @@ export function mountSettingsRoutes(router: Router, scope: ApiScope): void {
     res.json({ invite });
   });
   router.delete("/settings/invites/:code", requireKind("primary"), requireSession, (req, res) => {
-    if (!revokeInvite(db, String(req.params.code))) { res.status(409).json({ error: "not_revocable", message: t().http.auth.inviteNotRevocable }); return; }
+    if (!revokeInvite(db, String(req.params.code))) {
+      res.status(409).json({ error: "not_revocable", message: t().http.auth.inviteNotRevocable });
+      return;
+    }
     audit(db, "invite_revoked", undefined, ctxOf(req).ip);
     res.json({ ok: true });
   });
@@ -83,10 +105,18 @@ export function mountSettingsRoutes(router: Router, scope: ApiScope): void {
   // Owner debug: how one message was dispatched, step by step (owner only, like all of /settings).
   router.get("/settings/dispatch-log/:taskId", requireKind("primary"), requireSession, (req, res) => {
     const ownerId = ctxOf(req).session!.ownerId;
-    const task = db.prepare("SELECT id,title,input_text,status FROM tasks WHERE id=?").get(String(req.params.taskId)) as { id: string; title: string; input_text: string; status: string } | undefined;
+    const task = db
+      .prepare("SELECT id,title,input_text,status FROM tasks WHERE id=?")
+      .get(String(req.params.taskId)) as { id: string; title: string; input_text: string; status: string } | undefined;
     res.setHeader("Cache-Control", "no-store");
-    if (!task || !context.tasks.belongsTo(task.id, ownerId)) { res.status(404).json({ error: "not_found", message: t().http.tasks.notFound }); return; }
-    res.json({ task: { id: task.id, title: task.title, text: task.input_text, status: task.status }, entries: dispatchLog(db, ownerId, task.id) });
+    if (!task || !context.tasks.belongsTo(task.id, ownerId)) {
+      res.status(404).json({ error: "not_found", message: t().http.tasks.notFound });
+      return;
+    }
+    res.json({
+      task: { id: task.id, title: task.title, text: task.input_text, status: task.status },
+      entries: dispatchLog(db, ownerId, task.id),
+    });
   });
 
   router.get(
@@ -145,11 +175,18 @@ export function mountSettingsRoutes(router: Router, scope: ApiScope): void {
         res.status(400).json({ error: "invalid_settings", message: t().http.settings.nothingToSave });
         return;
       }
-      let models: Array<{ id: string; displayName: string; supportedReasoningEfforts: string[]; defaultReasoningEffort: string | null }>;
+      let models: Array<{
+        id: string;
+        displayName: string;
+        supportedReasoningEfforts: string[];
+        defaultReasoningEffort: string | null;
+      }>;
       try {
         models = await agent.listModels();
       } catch (err) {
-        res.status(503).json({ error: "models_unavailable", message: err instanceof Error ? err.message : String(err) });
+        res
+          .status(503)
+          .json({ error: "models_unavailable", message: err instanceof Error ? err.message : String(err) });
         return;
       }
       if (models.length === 0) {

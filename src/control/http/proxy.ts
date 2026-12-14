@@ -402,7 +402,11 @@ function proxyHttpBackend(
   backend.on("response", (upRes) => {
     headersReceived = true;
     clearTimeout(connectTimer);
-    res.writeHead(upRes.statusCode ?? 502, upRes.statusMessage, sanitizeResponseHeaders(cfg, upRes.headers, ctx.secure));
+    res.writeHead(
+      upRes.statusCode ?? 502,
+      upRes.statusMessage,
+      sanitizeResponseHeaders(cfg, upRes.headers, ctx.secure),
+    );
     upRes.pipe(res);
   });
 
@@ -487,10 +491,7 @@ export function handleProxyUpgrade(
           error: err instanceof Error ? err.message : String(err),
         });
         if (!closed) {
-          endSocket(
-            clientSocket,
-            "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
-          );
+          endSocket(clientSocket, "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
         }
         close("browser-unavailable");
         return;

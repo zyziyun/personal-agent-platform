@@ -27,7 +27,12 @@ const ROUTE = /^\/v1\/sandboxes\/([A-Za-z0-9][A-Za-z0-9_.-]{0,127})(?:\/(ensure|
 
 /** `code` (and `details`) are what the control plane words for people; the message is English, for logs. */
 class HttpError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly details: Record<string, string> = {}) {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details: Record<string, string> = {},
+  ) {
     super(message);
   }
 }
@@ -69,7 +74,13 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, { ok: true });
         if (!authorized(req)) throw new HttpError(401, "unauthorized", "invalid node token");
         if (req.method === "GET" && url.pathname === "/v1/version") return send(res, 200, version());
-        if (!compatible(req)) throw new HttpError(409, "incompatible", `sandbox node protocol ${SANDBOX_PROTOCOL} is outside the range the control plane supports (${String(req.headers[PROTOCOL_HEADER] ?? "none given")})`, { protocol: String(SANDBOX_PROTOCOL) });
+        if (!compatible(req))
+          throw new HttpError(
+            409,
+            "incompatible",
+            `sandbox node protocol ${SANDBOX_PROTOCOL} is outside the range the control plane supports (${String(req.headers[PROTOCOL_HEADER] ?? "none given")})`,
+            { protocol: String(SANDBOX_PROTOCOL) },
+          );
         if (req.headers[SANDBOX_HEADER]) return await proxyHttp(driver, log, req, res);
         if (req.method === "GET" && url.pathname === "/v1/node") {
           const info = await driver.info();
@@ -82,12 +93,14 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         if (!route) throw new HttpError(404, "not_found", "no such endpoint");
         const [, name, action] = route;
         if (!action && req.method === "GET") return send(res, 200, await driver.inspect(name!));
-        if (req.method !== "POST" || !action || action === "spawn") throw new HttpError(405, "method_not_allowed", "method not allowed");
+        if (req.method !== "POST" || !action || action === "spawn")
+          throw new HttpError(405, "method_not_allowed", "method not allowed");
         const body = (await readJson(req)) as Record<string, unknown>;
         switch (action) {
           case "ensure": {
             const { spec, readyTimeoutMs } = body as unknown as EnsureRequest;
-            if (spec?.name !== name) throw new HttpError(400, "bad_request", "the sandbox name does not match its spec");
+            if (spec?.name !== name)
+              throw new HttpError(400, "bad_request", "the sandbox name does not match its spec");
             return send(res, 200, await driver.ensure(spec, clampTimeout(readyTimeoutMs, 180_000)));
           }
           case "stop":
@@ -110,7 +123,11 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         const coded = err instanceof HttpError || err instanceof SandboxRefusal ? err : null;
         const message = err instanceof Error ? err.message : String(err);
         if (status >= 500) log.warn("request failed", { url: req.url, error: message });
-        send(res, status, { error: coded?.code ?? "failed", message, ...(coded && Object.keys(coded.details).length ? { details: coded.details } : {}) });
+        send(res, status, {
+          error: coded?.code ?? "failed",
+          message,
+          ...(coded && Object.keys(coded.details).length ? { details: coded.details } : {}),
+        });
       }
     })();
   });
@@ -126,7 +143,9 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         wss.handleUpgrade(req, socket, head, (ws) => spawnSession(driver, log, route[1]!, ws));
       } catch (err) {
         const status = err instanceof HttpError ? err.status : 500;
-        socket.end(`HTTP/1.1 ${status} ${http.STATUS_CODES[status] ?? "Error"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+        socket.end(
+          `HTTP/1.1 ${status} ${http.STATUS_CODES[status] ?? "Error"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+        );
       }
     })();
   });
@@ -135,7 +154,11 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
 
 function send(res: http.ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(text), "cache-control": "no-store" });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(text),
+    "cache-control": "no-store",
+  });
   res.end(text);
 }
 
@@ -169,23 +192,41 @@ function forwardedHeaders(req: http.IncomingMessage): string[] {
   return out;
 }
 
-async function proxyHttp(driver: SandboxDriver, log: Logger, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+async function proxyHttp(
+  driver: SandboxDriver,
+  log: Logger,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): Promise<void> {
   const target = await driver.target(String(req.headers[SANDBOX_HEADER]));
-  const backend = http.request({ host: target.host, port: target.port, method: req.method, path: req.url, headers: forwardedHeaders(req) as unknown as http.OutgoingHttpHeaders });
+  const backend = http.request({
+    host: target.host,
+    port: target.port,
+    method: req.method,
+    path: req.url,
+    headers: forwardedHeaders(req) as unknown as http.OutgoingHttpHeaders,
+  });
   backend.on("response", (up) => {
     res.writeHead(up.statusCode ?? 502, up.statusMessage, up.rawHeaders);
     up.pipe(res);
   });
   backend.on("error", (err) => {
     log.debug("proxy error", { error: String(err) });
-    if (!res.headersSent) send(res, 502, { error: "sandbox_unreachable", message: "the sandbox can't be reached right now" });
+    if (!res.headersSent)
+      send(res, 502, { error: "sandbox_unreachable", message: "the sandbox can't be reached right now" });
     else res.destroy();
   });
   res.on("close", () => backend.destroy());
   req.pipe(backend);
 }
 
-async function proxyUpgrade(driver: SandboxDriver, log: Logger, req: http.IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+async function proxyUpgrade(
+  driver: SandboxDriver,
+  log: Logger,
+  req: http.IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+): Promise<void> {
   const target = await driver.target(String(req.headers[SANDBOX_HEADER]));
   const backend = net.connect(target.port, target.host);
   const headers = forwardedHeaders(req);

@@ -90,45 +90,71 @@ export function mountSandboxRoutes(router: Router, scope: ApiScope): void {
 
   // Interactive terminals only: see TerminalRegistry for why the sandbox's own list is not used.
   const terminals = new TerminalRegistry(db);
-  router.get("/sandbox/shell-sessions", requireKind("primary"), requireSession,
+  router.get(
+    "/sandbox/shell-sessions",
+    requireKind("primary"),
+    requireSession,
     asyncHandler(async (_req, res) => {
       res.setHeader("Cache-Control", "no-store");
       try {
         const state = await container.inspect();
         const sessions = terminals.list(state.startedAt, state.running).map((t) => ({
-          id: t.id, status: "ready", workingDir: cfg.sandbox.containerWorkspaceDir, lastUsedAt: new Date(t.createdAt).toISOString(),
+          id: t.id,
+          status: "ready",
+          workingDir: cfg.sandbox.containerWorkspaceDir,
+          lastUsedAt: new Date(t.createdAt).toISOString(),
         }));
-        res.json({sessions});
+        res.json({ sessions });
       } catch {
-        res.status(502).json({error:"sessions_unavailable",message:t().http.sandbox.terminalsUnavailable});
+        res.status(502).json({ error: "sessions_unavailable", message: t().http.sandbox.terminalsUnavailable });
       }
     }),
   );
 
-  router.post("/sandbox/shell-sessions", requireKind("primary"), requireSession,
+  router.post(
+    "/sandbox/shell-sessions",
+    requireKind("primary"),
+    requireSession,
     asyncHandler(async (_req, res) => {
       // The terminal page attaches only to sessions made here, not to /v1/shell/sessions/create ones.
       const backend = await sandboxFetch("/v1/shell/terminal-url", {}, 15_000);
-      const result = await backend.json().catch(() => null) as {success?:boolean;data?:unknown}|null;
+      const result = (await backend.json().catch(() => null)) as { success?: boolean; data?: unknown } | null;
       let id: string | null = null;
-      try { id = typeof result?.data === "string" ? new URL(result.data).searchParams.get("session_id") : null; } catch { id = null; }
-      if (!backend.ok || !result?.success || !id || !TERMINAL_ID.test(id)) { res.status(502).json({message:t().http.sandbox.terminalCreateFailed}); return; }
+      try {
+        id = typeof result?.data === "string" ? new URL(result.data).searchParams.get("session_id") : null;
+      } catch {
+        id = null;
+      }
+      if (!backend.ok || !result?.success || !id || !TERMINAL_ID.test(id)) {
+        res.status(502).json({ message: t().http.sandbox.terminalCreateFailed });
+        return;
+      }
       terminals.add(id);
-      res.status(201).json({id});
+      res.status(201).json({ id });
     }),
   );
-  router.delete("/sandbox/shell-sessions/:id", requireKind("primary"), requireSession,
+  router.delete(
+    "/sandbox/shell-sessions/:id",
+    requireKind("primary"),
+    requireSession,
     asyncHandler(async (req, res) => {
       const id = String(req.params.id);
-      if (!TERMINAL_ID.test(id)) { res.status(400).json({message:t().http.sandbox.badTerminal}); return; }
-      if (!terminals.has(id)) { res.status(404).json({message:t().http.sandbox.terminalGone}); return; }
+      if (!TERMINAL_ID.test(id)) {
+        res.status(400).json({ message: t().http.sandbox.badTerminal });
+        return;
+      }
+      if (!terminals.has(id)) {
+        res.status(404).json({ message: t().http.sandbox.terminalGone });
+        return;
+      }
       try {
         await exitTerminal(container.backend(), id);
       } catch {
-        res.status(502).json({message:t().http.sandbox.terminalCloseFailed}); return;
+        res.status(502).json({ message: t().http.sandbox.terminalCloseFailed });
+        return;
       }
       terminals.remove(id);
-      res.json({ok:true});
+      res.json({ ok: true });
     }),
   );
 
@@ -169,7 +195,11 @@ export function mountSandboxRoutes(router: Router, scope: ApiScope): void {
       if (!explicitDir) {
         const mkdir = await runSandboxCommand(`mkdir -p -- ${shellQuote(dir)}`);
         if (!mkdir.ok) {
-          res.status(502).json({ error: "mkdir_failed", message: mkdir.message ?? t().http.files.uploadDirFailed, detail: mkdir.output.slice(0, 500) });
+          res.status(502).json({
+            error: "mkdir_failed",
+            message: mkdir.message ?? t().http.files.uploadDirFailed,
+            detail: mkdir.output.slice(0, 500),
+          });
           return;
         }
         const dirStat = await statSandboxPath(dir);
@@ -194,7 +224,10 @@ export function mountSandboxRoutes(router: Router, scope: ApiScope): void {
         res.status(502).json({ error: "upload_failed", message: json.message ?? t().http.files.uploadFailed });
         return;
       }
-      const kind = /^image\//.test(String(req.body?.mime ?? "")) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(safeName) ? "image" : "file";
+      const kind =
+        /^image\//.test(String(req.body?.mime ?? "")) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(safeName)
+          ? "image"
+          : "file";
       res.json({ path: target, name: safeName, kind, size: buffer.byteLength });
     }),
   );

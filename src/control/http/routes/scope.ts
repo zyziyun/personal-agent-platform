@@ -18,7 +18,11 @@ export function createApiScope(context: AppContext) {
   const { cfg, sessions, tickets, limiter, agent, pa, container, hostTokens, db, log } = context;
   /** Record a product analytics event for the request's account (see src/control/analytics.ts). */
   const track = (req: Request, name: string, props?: Record<string, unknown>, userId?: string) =>
-    context.analytics?.track(name, { userId: userId ?? ctxOf(req).session?.ownerId ?? null, platform: req.get("x-client-platform"), props });
+    context.analytics?.track(name, {
+      userId: userId ?? ctxOf(req).session?.ownerId ?? null,
+      platform: req.get("x-client-platform"),
+      props,
+    });
   const dictation = new Dictation(cfg, log);
   // The accounts the knowledge base is offered to (KbGateway): only their transcripts get its names.
   const kbReader = (user: { username: string; role: string } | null | undefined) =>
@@ -29,7 +33,11 @@ export function createApiScope(context: AppContext) {
   // (or the Mac's Chrome), a wait is about that browser, not the phone.
   const usedPhone = (conversationId: string): boolean => {
     if (!context.phone) return false;
-    const calls = db.prepare(`SELECT payload FROM events WHERE conversation_id=? AND type='item/started' AND (payload LIKE '%"server":"pa_phone"%' OR payload LIKE '%"server":"pa_tabs"%' OR payload LIKE '%"server":"pa_mac_native"%') ORDER BY id DESC`).iterate(conversationId) as Iterable<{ payload: string }>;
+    const calls = db
+      .prepare(
+        `SELECT payload FROM events WHERE conversation_id=? AND type='item/started' AND (payload LIKE '%"server":"pa_phone"%' OR payload LIKE '%"server":"pa_tabs"%' OR payload LIKE '%"server":"pa_mac_native"%') ORDER BY id DESC`,
+      )
+      .iterate(conversationId) as Iterable<{ payload: string }>;
     for (const { payload } of calls) {
       const item = (JSON.parse(payload) as { item?: { server?: string; tool?: string } }).item;
       // pa_phone: tasks from before the Mac's tools were one server.
@@ -41,12 +49,20 @@ export function createApiScope(context: AppContext) {
     return false;
   };
   // A sign-in the vault is doing by itself is not asked of the person: its tab shows as the agent's, working.
-  const personal = <T extends TabRecord>(tab: T): T => (tab.request && context.vaultSigningIn?.(tab) ? { ...tab, request: null } : tab);
+  const personal = <T extends TabRecord>(tab: T): T =>
+    tab.request && context.vaultSigningIn?.(tab) ? { ...tab, request: null } : tab;
   // One read of the tab record shows, per task, whether it has tabs, is waiting for
   // the person in the browser, or is being driven by the person right now.
   // A task feed must not wait on a slow sandbox: past two seconds it shows tasks without browser state.
   const browserState = async (userId: string) => {
-    const tabs = (context.tabs ? await Promise.race([context.tabs.list().catch(() => []), new Promise<[]>((r) => setTimeout(() => r([]), 2000).unref())]) : []).map(personal);
+    const tabs = (
+      context.tabs
+        ? await Promise.race([
+            context.tabs.list().catch(() => []),
+            new Promise<[]>((r) => setTimeout(() => r([]), 2000).unref()),
+          ])
+        : []
+    ).map(personal);
     const byKey = new Map<string, typeof tabs>();
     for (const tab of tabs) byKey.set(tab.key, [...(byKey.get(tab.key) ?? []), tab]);
     const asking = [...byKey].filter(([, own]) => own.some((t) => t.request && t.holder === "ai")).map(([key]) => key);
@@ -62,7 +78,14 @@ export function createApiScope(context: AppContext) {
         return last ? { ...task, browser: { tabs: 0, request: null, human: false, last } } : task;
       }
       const requested = own.find((t) => t.request && t.holder === "ai");
-      return { ...task, browser: { tabs: own.length, request: requested?.request?.reason ?? null, human: own.some((t) => t.holder === "human") } };
+      return {
+        ...task,
+        browser: {
+          tabs: own.length,
+          request: requested?.request?.reason ?? null,
+          human: own.some((t) => t.holder === "human"),
+        },
+      };
     };
     return { asking, decorate };
   };
@@ -133,11 +156,36 @@ export function createApiScope(context: AppContext) {
           res.status(err.status).json({ error: err.code, message: err.message });
           return;
         }
-        log.error("document endpoint failed", { url: req.url, error: err instanceof Error ? err.message : String(err) });
+        log.error("document endpoint failed", {
+          url: req.url,
+          error: err instanceof Error ? err.message : String(err),
+        });
         res.status(502).json({ error: "document_failed", message: t().http.files.documentsUnavailable });
       }
     };
-  return { context, cfg, sessions, tickets, limiter, agent, pa, container, hostTokens, db, log, track, dictation, kbReader, personal, browserState, sandboxFetch, runSandboxCommand, statSandboxPath, checkedDocumentPath, documentHandler };
+  return {
+    context,
+    cfg,
+    sessions,
+    tickets,
+    limiter,
+    agent,
+    pa,
+    container,
+    hostTokens,
+    db,
+    log,
+    track,
+    dictation,
+    kbReader,
+    personal,
+    browserState,
+    sandboxFetch,
+    runSandboxCommand,
+    statSandboxPath,
+    checkedDocumentPath,
+    documentHandler,
+  };
 }
 
 export type ApiScope = ReturnType<typeof createApiScope>;

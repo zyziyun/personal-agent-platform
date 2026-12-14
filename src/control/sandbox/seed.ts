@@ -13,7 +13,8 @@ import { seedAsset, seedAssetDir } from "./assets.js";
  */
 
 /** The sandbox AGENTS.md is two parts: this managed block, rewritten on every sandbox start, and the person's own notes below it. */
-export const WORKSPACE_AGENTS_BEGIN = "<!-- PA-MANAGED:BEGIN 本段由 Personal Agent 管理，每次启动沙箱都会更新；你自己的约定写在下面「我的补充」里 -->"; // i18n-exempt: marker existing sandbox AGENTS.md files are matched by
+export const WORKSPACE_AGENTS_BEGIN =
+  "<!-- PA-MANAGED:BEGIN 本段由 Personal Agent 管理，每次启动沙箱都会更新；你自己的约定写在下面「我的补充」里 -->"; // i18n-exempt: marker existing sandbox AGENTS.md files are matched by
 export const WORKSPACE_AGENTS_END = "<!-- PA-MANAGED:END -->";
 
 const WORKSPACE_AGENTS_MANAGED = seedAsset("workspace/AGENTS.md");
@@ -47,10 +48,12 @@ const PRISTINE_WORKSPACE_AGENTS = new Set([
  * marked as older so the managed block wins where they disagree.
  */
 export function refreshWorkspaceAgents(existing: string | null): string {
-  if (existing === null || PRISTINE_WORKSPACE_AGENTS.has(createHash("sha256").update(existing).digest("hex"))) return WORKSPACE_AGENTS_MD;
+  if (existing === null || PRISTINE_WORKSPACE_AGENTS.has(createHash("sha256").update(existing).digest("hex")))
+    return WORKSPACE_AGENTS_MD;
   const begin = existing.indexOf(WORKSPACE_AGENTS_BEGIN);
   const end = existing.indexOf(WORKSPACE_AGENTS_END);
-  if (begin >= 0 && end > begin) return existing.slice(0, begin) + WORKSPACE_AGENTS_BLOCK + existing.slice(end + WORKSPACE_AGENTS_END.length);
+  if (begin >= 0 && end > begin)
+    return existing.slice(0, begin) + WORKSPACE_AGENTS_BLOCK + existing.slice(end + WORKSPACE_AGENTS_END.length);
   return `${WORKSPACE_AGENTS_BLOCK}\n\n## 我的补充\n\nBelow is the earlier content, kept as is; where it conflicts with the system notes above (for example browser usage or output directories), the notes above take precedence.\n\n${existing.trimEnd()}\n`; // i18n-exempt: the notes heading the marker above names
 }
 
@@ -90,18 +93,51 @@ url = "http://127.0.0.1:8190/mcp"
  * The policy for one runtime: the sandbox's own servers, plus the gateway tools this
  * account was given (Codex disables a thread's MCP server whose exact URL is not listed).
  */
-export function codexRequirementsToml(cfg: { decision?: { url: string }; schedule?: { url: string }; history?: { url: string }; taskKb?: { url: string }; image?: { url: string }; tts?: { url: string }; kb?: { url: string }; ha?: { url: string }; printer?: { url: string }; ops?: { url: string }; macNative?: { url: string }; ios?: { url: string }; env?: { url: string } }): string {
-  const gateway = ([["pa_decision", cfg.decision], ["pa_schedule", cfg.schedule], ["pa_task_kb", cfg.taskKb], ["pa_image", cfg.image], ["pa_tts", cfg.tts], ["pa_kb", cfg.kb], ["pa_ha", cfg.ha], ["pa_printer", cfg.printer], ["pa_ops", cfg.ops], ["pa_mac_native", cfg.macNative], ["pa_ios", cfg.ios], ["pa_env", cfg.env]] as const)
+export function codexRequirementsToml(cfg: {
+  decision?: { url: string };
+  schedule?: { url: string };
+  history?: { url: string };
+  taskKb?: { url: string };
+  image?: { url: string };
+  tts?: { url: string };
+  kb?: { url: string };
+  ha?: { url: string };
+  printer?: { url: string };
+  ops?: { url: string };
+  macNative?: { url: string };
+  ios?: { url: string };
+  env?: { url: string };
+}): string {
+  const gateway = (
+    [
+      ["pa_decision", cfg.decision],
+      ["pa_schedule", cfg.schedule],
+      ["pa_task_kb", cfg.taskKb],
+      ["pa_image", cfg.image],
+      ["pa_tts", cfg.tts],
+      ["pa_kb", cfg.kb],
+      ["pa_ha", cfg.ha],
+      ["pa_printer", cfg.printer],
+      ["pa_ops", cfg.ops],
+      ["pa_mac_native", cfg.macNative],
+      ["pa_ios", cfg.ios],
+      ["pa_env", cfg.env],
+    ] as const
+  )
     .filter(([, server]) => server)
     .map(([name, server]) => `\n[mcp_servers.${name}.identity]\nurl = ${JSON.stringify(server!.url)}\n`);
   return CODEX_REQUIREMENTS_TOML + gateway.join("");
 }
 
 export const CODEX_ISOLATION_OVERRIDES = [
-  "-c", "features.apps=false",
-  "-c", "features.plugins=false",
-  "-c", "features.remote_plugin=false",
-  "-c", "apps._default.enabled=false",
+  "-c",
+  "features.apps=false",
+  "-c",
+  "features.plugins=false",
+  "-c",
+  "features.remote_plugin=false",
+  "-c",
+  "apps._default.enabled=false",
 ];
 
 /**
@@ -255,7 +291,11 @@ export const MAIL_SETUP_PY = seedAsset("tools/himalaya-email/setup_accounts.py")
 
 const MAIL_TOOLS = "/home/gem/.codex/tools/himalaya-email";
 
-export const MAIL_SKILL_MD = seedAsset("skills/himalaya-email/SKILL.md", { MAIL_TOOLS, HIMALAYA_VERSION: MAIL_BINARIES[0].version, ORTIE_VERSION: MAIL_BINARIES[1].version });
+export const MAIL_SKILL_MD = seedAsset("skills/himalaya-email/SKILL.md", {
+  MAIL_TOOLS,
+  HIMALAYA_VERSION: MAIL_BINARIES[0].version,
+  ORTIE_VERSION: MAIL_BINARIES[1].version,
+});
 
 /**
  * The personal knowledge base for whatever does not call MCP tools (terminals, scripts,

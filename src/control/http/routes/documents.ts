@@ -12,7 +12,6 @@ import type { ApiScope } from "./scope.js";
 export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
   const { context, cfg, checkedDocumentPath, documentHandler } = scope;
 
-
   router.get(
     "/documents/readiness",
     requireKind("primary"),
@@ -152,7 +151,10 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
       res.setHeader("X-Content-Type-Options", "nosniff");
       // An SVG opened on its own (not through an <img>) still runs no script and
       // loads nothing: an opaque, scriptless origin.
-      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; sandbox");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; sandbox",
+      );
       res.setHeader("Content-Disposition", "inline");
       res.end(image.bytes);
     }),
@@ -160,7 +162,10 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
 
   // A web picture in a message (a product photo): the console's CSP admits only
   // this origin, so the account's sandbox fetches it and only image bytes return.
-  router.get("/documents/web-image", requireKind("primary"), requireSession,
+  router.get(
+    "/documents/web-image",
+    requireKind("primary"),
+    requireSession,
     documentHandler(async (req, res) => {
       const image = await context.documents.webImage(String(req.query.url ?? ""));
       res.setHeader("Content-Type", image.contentType);
@@ -173,15 +178,22 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
   );
 
   // Audio and video for the console's players (`/documents/video` is the older name, kept for open pages).
-  router.get(["/documents/media", "/documents/video"], requireKind("primary"), requireSession,
+  router.get(
+    ["/documents/media", "/documents/video"],
+    requireKind("primary"),
+    requireSession,
     documentHandler(async (req, res) => {
       const target = checkedDocumentPath(String(req.query.path ?? ""));
       const controller = new AbortController();
       const cancel = () => controller.abort();
       res.on("close", cancel);
       try {
-        const backend = await context.documents.media(target, req.headers.range, req.method === "HEAD",
-          AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60_000)]));
+        const backend = await context.documents.media(
+          target,
+          req.headers.range,
+          req.method === "HEAD",
+          AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60_000)]),
+        );
         res.status(backend.status);
         res.setHeader("Content-Type", mediaType(target) ?? "application/octet-stream");
         res.setHeader("X-Content-Type-Options", "nosniff");
@@ -189,25 +201,38 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
         res.setHeader("Content-Disposition", "inline");
         res.setHeader("Accept-Ranges", "bytes");
         for (const key of ["content-length", "content-range"]) {
-          const value = backend.headers.get(key); if (value) res.setHeader(key, value);
+          const value = backend.headers.get(key);
+          if (value) res.setHeader(key, value);
         }
         if (backend.body && req.method !== "HEAD") {
           await pipeline(Readable.fromWeb(backend.body as import("node:stream/web").ReadableStream), res);
-        } else { await backend.body?.cancel(); res.end(); }
+        } else {
+          await backend.body?.cancel();
+          res.end();
+        }
       } catch (err) {
-        if (res.headersSent || controller.signal.aborted) { res.destroy(); return; }
+        if (res.headersSent || controller.signal.aborted) {
+          res.destroy();
+          return;
+        }
         throw err;
-      } finally { res.off("close", cancel); }
+      } finally {
+        res.off("close", cancel);
+      }
     }),
   );
 
   // Never serve agent HTML with the console origin's privileges. Both the
   // response and the embedding frame enforce an opaque sandbox origin.
-  router.get("/documents/html", requireKind("workspace"), requireSession,
+  router.get(
+    "/documents/html",
+    requireKind("workspace"),
+    requireSession,
     documentHandler(async (req, res) => {
       const target = checkedDocumentPath(String(req.query.path ?? ""));
       if (!/\.html?$/i.test(target)) {
-        res.status(400).json({error:"unsupported",message:t().http.files.htmlOnly}); return;
+        res.status(400).json({ error: "unsupported", message: t().http.files.htmlOnly });
+        return;
       }
       // Streamed whole, so a page with its pictures inlined shows here in the person's own
       // browser instead of being sent to wake and load in the sandbox's.
@@ -216,11 +241,19 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
       res.on("close", cancel);
       try {
         let page;
-        try { page = await context.documents.html(target, controller.signal); } catch (err) {
-          if (err instanceof DocumentError && err.code === "too_large") { res.status(413).json({error:"too_large",message:t().http.files.pageTooLarge}); return; }
+        try {
+          page = await context.documents.html(target, controller.signal);
+        } catch (err) {
+          if (err instanceof DocumentError && err.code === "too_large") {
+            res.status(413).json({ error: "too_large", message: t().http.files.pageTooLarge });
+            return;
+          }
           throw err;
         }
-        res.setHeader("Content-Security-Policy", `${HTML_PREVIEW_CSP}; frame-ancestors ${cfg.primaryOrigins.join(" ")}`);
+        res.setHeader(
+          "Content-Security-Policy",
+          `${HTML_PREVIEW_CSP}; frame-ancestors ${cfg.primaryOrigins.join(" ")}`,
+        );
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Cache-Control", "no-store");
@@ -229,9 +262,14 @@ export function mountDocumentsRoutes(router: Router, scope: ApiScope): void {
         res.write(HTML_PREVIEW_PREFIX);
         await pipeline(Readable.fromWeb(page.body as import("node:stream/web").ReadableStream), res);
       } catch (err) {
-        if (res.headersSent || controller.signal.aborted) { res.destroy(); return; }
+        if (res.headersSent || controller.signal.aborted) {
+          res.destroy();
+          return;
+        }
         throw err;
-      } finally { res.off("close", cancel); }
+      } finally {
+        res.off("close", cancel);
+      }
     }),
   );
 

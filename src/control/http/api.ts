@@ -28,7 +28,6 @@ import { mountMapsRoutes } from "./routes/maps.js";
 import { mountCamerasRoutes } from "./routes/cameras.js";
 import { mountWorkspaceRoutes } from "./routes/workspace.js";
 
-
 /**
  * The control plane's JSON API, one route group per domain under ./routes.
  * Groups mount in this order and Express matches in registration order, so the

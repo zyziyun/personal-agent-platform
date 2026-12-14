@@ -24,18 +24,33 @@ export function mountStatusRoutes(router: Router, scope: ApiScope): void {
     asyncHandler(async (_req, res) => {
       const [agentStatus, hostAuth, sandboxState, sandboxReady] = await Promise.all([
         agent.status(),
-        cfg.memberRuntime ? Promise.resolve({ok:true,authMethod:null,email:null,planType:null,error:null,expiresAt:null}) : hostTokens.status(),
+        cfg.memberRuntime
+          ? Promise.resolve({ ok: true, authMethod: null, email: null, planType: null, error: null, expiresAt: null })
+          : hostTokens.status(),
         container.inspect(),
         container.isReady(),
       ]);
       // A container stopped for idleness is asleep, not broken; the console's own heartbeat is waking it.
       // A dozing one is up (only its browser is released), so it reports nothing.
-      const idle = context.idle && context.idle.state !== "running" && context.idle.state !== "dozing" ? context.idle.state : null;
+      const idle =
+        context.idle && context.idle.state !== "running" && context.idle.state !== "dozing" ? context.idle.state : null;
       if (isMember(db, ctxOf(_req).session!.ownerId)) {
-        res.json({ agent: { sessionReady: agentStatus.sessionReady, lastError: agentStatus.sessionReady ? null : t().http.common.connecting },
+        res.json({
+          agent: {
+            sessionReady: agentStatus.sessionReady,
+            lastError: agentStatus.sessionReady ? null : t().http.common.connecting,
+          },
           // A member learns that the start failed, not why.
-          hostAuth: { ok: hostAuth.ok }, sandbox: { running: sandboxState.running, healthy: sandboxReady, setupError: context.sandboxSetupError ? t().http.common.connecting : null, surfaces: context.sandboxSurfaces, idle },
-          workspaceOrigin: workspaceOrigin(ctxOf(_req), cfg) });
+          hostAuth: { ok: hostAuth.ok },
+          sandbox: {
+            running: sandboxState.running,
+            healthy: sandboxReady,
+            setupError: context.sandboxSetupError ? t().http.common.connecting : null,
+            surfaces: context.sandboxSurfaces,
+            idle,
+          },
+          workspaceOrigin: workspaceOrigin(ctxOf(_req), cfg),
+        });
         return;
       }
       // Refresh surfaces on demand so the dashboard is not stuck on stale data;
@@ -49,7 +64,14 @@ export function mountStatusRoutes(router: Router, scope: ApiScope): void {
       }
       res.json({
         agent: agentStatus,
-        hostAuth: { ok: hostAuth.ok, authMethod: hostAuth.authMethod, email: hostAuth.email, planType: hostAuth.planType, error: hostAuth.error, expiresAt: hostAuth.expiresAt },
+        hostAuth: {
+          ok: hostAuth.ok,
+          authMethod: hostAuth.authMethod,
+          email: hostAuth.email,
+          planType: hostAuth.planType,
+          error: hostAuth.error,
+          expiresAt: hostAuth.expiresAt,
+        },
         sandbox: {
           name: container.name,
           running: sandboxState.running,

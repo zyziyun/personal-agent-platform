@@ -16,7 +16,13 @@ export interface ShellOutcome {
 export function interpretShellResult(payload: unknown): ShellOutcome {
   const root = (payload ?? {}) as { success?: boolean; message?: string; data?: Record<string, unknown> | null };
   if (root.success === false) {
-    return { ok: false, status: "rejected", exitCode: null, output: "", message: root.message ?? t().http.files.commandRejected };
+    return {
+      ok: false,
+      status: "rejected",
+      exitCode: null,
+      output: "",
+      message: root.message ?? t().http.files.commandRejected,
+    };
   }
   const data = root.data ?? {};
   const status = String(data.status ?? "unknown");

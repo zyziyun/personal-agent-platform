@@ -1,5 +1,5 @@
 import type { Router } from "express";
-import {workspacePrefix} from "../../auth/workspaceHost.js";
+import { workspacePrefix } from "../../auth/workspaceHost.js";
 import { getUser } from "../../auth/owner.js";
 import { COOKIE_NAMES, clearSessionCookies, sessionCookies } from "../../auth/sessions.js";
 import { safeRedirectPath } from "../../auth/tickets.js";
@@ -63,7 +63,13 @@ export function mountWorkspaceRoutes(router: Router, scope: ApiScope): void {
         return;
       }
       const csrf = ctx.cookies[COOKIE_NAMES.workspace.csrf] ?? "";
-      res.setHeader("Set-Cookie", sessionCookies("workspace", ctx.cookies[COOKIE_NAMES.workspace.session]!, csrf, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }));
+      res.setHeader(
+        "Set-Cookie",
+        sessionCookies("workspace", ctx.cookies[COOKIE_NAMES.workspace.session]!, csrf, {
+          secure: ctx.secure,
+          ttlMs: cfg.sessionTtlMs,
+        }),
+      );
       res.json({ ok: true, expiresAt: renewed.expiresAt });
     }),
   );

@@ -67,7 +67,10 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
         ip: ctx.ip,
         userAgent: req.get("user-agent") ?? undefined,
       });
-      res.setHeader("Set-Cookie", sessionCookies("primary", token, csrfToken, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }));
+      res.setHeader(
+        "Set-Cookie",
+        sessionCookies("primary", token, csrfToken, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }),
+      );
       audit(db, "login_ok", owner.username, ctx.ip);
       track(req, "login", { method: "password", with: identifier.includes("@") ? "email" : "username" }, owner.id);
       log.info("user logged in", { ip: ctx.ip });
@@ -88,15 +91,21 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
       }
       const state = limiter.state(ctx.ip);
       if (state.locked) {
-        res.status(429).json({ error: "rate_limited", message: t().http.auth.retryIn(Math.ceil(state.retryAfterMs / 60000)) });
+        res
+          .status(429)
+          .json({ error: "rate_limited", message: t().http.auth.retryIn(Math.ceil(state.retryAfterMs / 60000)) });
         return;
       }
       const str = (v: unknown) => (typeof v === "string" ? v : "");
       let user;
       try {
         // With a Resend key, a password registration gives back the code emailed to it.
-        user = await registerWithInvite(db, { email: str(req.body?.email), password: str(req.body?.password), code: str(req.body?.inviteCode),
-          ...(context.signupCodes ? { emailCode: str(req.body?.emailCode) } : {}) });
+        user = await registerWithInvite(db, {
+          email: str(req.body?.email),
+          password: str(req.body?.password),
+          code: str(req.body?.inviteCode),
+          ...(context.signupCodes ? { emailCode: str(req.body?.emailCode) } : {}),
+        });
       } catch (err) {
         if (!(err instanceof RegisterError)) throw err;
         // Guessing codes counts like guessing passwords.
@@ -108,8 +117,14 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
         return;
       }
       limiter.recordSuccess(ctx.ip);
-      const { session, token, csrfToken } = sessions.create(user.id, "primary", { ip: ctx.ip, userAgent: req.get("user-agent") ?? undefined });
-      res.setHeader("Set-Cookie", sessionCookies("primary", token, csrfToken, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }));
+      const { session, token, csrfToken } = sessions.create(user.id, "primary", {
+        ip: ctx.ip,
+        userAgent: req.get("user-agent") ?? undefined,
+      });
+      res.setHeader(
+        "Set-Cookie",
+        sessionCookies("primary", token, csrfToken, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }),
+      );
       audit(db, "register_ok", user.username, ctx.ip);
       track(req, "signup", { method: "password", invite: Boolean(str(req.body?.inviteCode).trim()) }, user.id);
       log.info("user registered", { ip: ctx.ip });
@@ -129,13 +144,23 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
         res.status(403).json({ error: "origin_denied", message: t().http.common.originDenied });
         return;
       }
-      if (!context.signupCodes) { res.status(404).json({ error: "not_found" }); return; }
+      if (!context.signupCodes) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
       const email = normalizeEmail(typeof req.body?.email === "string" ? req.body.email : "");
-      if (!email) { res.status(400).json({ error: "invalid_email", message: t().http.auth.invalidEmail }); return; }
+      if (!email) {
+        res.status(400).json({ error: "invalid_email", message: t().http.auth.invalidEmail });
+        return;
+      }
       const sent = await context.signupCodes.send(email, ctx.ip);
       if (!sent.ok) {
         if (sent.retryAfter) res.setHeader("Retry-After", String(sent.retryAfter));
-        res.status(sent.status).json({ error: sent.error, message: sent.message, ...(sent.retryAfter ? { retryAfter: sent.retryAfter } : {}) });
+        res.status(sent.status).json({
+          error: sent.error,
+          message: sent.message,
+          ...(sent.retryAfter ? { retryAfter: sent.retryAfter } : {}),
+        });
         return;
       }
       res.json({ ok: true, retryAfter: sent.retryAfter });
@@ -175,7 +200,13 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
         return;
       }
       const csrf = ctx.cookies[COOKIE_NAMES.primary.csrf] ?? "";
-      res.setHeader("Set-Cookie", sessionCookies("primary", ctx.cookies[COOKIE_NAMES.primary.session]!, csrf, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }));
+      res.setHeader(
+        "Set-Cookie",
+        sessionCookies("primary", ctx.cookies[COOKIE_NAMES.primary.session]!, csrf, {
+          secure: ctx.secure,
+          ttlMs: cfg.sessionTtlMs,
+        }),
+      );
       res.json({ ok: true, expiresAt: renewed.expiresAt });
     }),
   );
@@ -185,9 +216,15 @@ export function mountAuthRoutes(router: Router, scope: ApiScope): void {
     asyncHandler(async (req, res, ctx) => {
       const owner = ctx.session ? getUser(db, ctx.session.ownerId) : null;
       if (!ctx.session) {
-        res.json({ authenticated: false, kind: ctx.kind, username: owner?.username ?? null, inviteEmail: cfg.inviteEmail || null, registrationRequiresInvite: registrationRequiresInvite(db),
+        res.json({
+          authenticated: false,
+          kind: ctx.kind,
+          username: owner?.username ?? null,
+          inviteEmail: cfg.inviteEmail || null,
+          registrationRequiresInvite: registrationRequiresInvite(db),
           // Whether a password registration needs the emailed code (a Resend key is configured).
-          emailCode: Boolean(context.signupCodes) });
+          emailCode: Boolean(context.signupCodes),
+        });
         return;
       }
       res.json({

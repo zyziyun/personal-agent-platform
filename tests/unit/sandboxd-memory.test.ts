@@ -28,7 +28,13 @@ const driver = {
 } as unknown as SandboxDriver;
 
 async function memAvailable(sandboxMemory?: number): Promise<number | null> {
-  server = createSandboxd({ driver, log: new Logger("error", undefined, false), token: TOKEN, version: "9.9.9", sandboxMemory });
+  server = createSandboxd({
+    driver,
+    log: new Logger("error", undefined, false),
+    token: TOKEN,
+    version: "9.9.9",
+    sandboxMemory,
+  });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/node`, {
     headers: { [NODE_TOKEN_HEADER]: TOKEN, [PROTOCOL_HEADER]: `${SANDBOX_PROTOCOL}-${SANDBOX_PROTOCOL}` },

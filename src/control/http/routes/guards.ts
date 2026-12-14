@@ -71,32 +71,60 @@ export function mountGuards(router: Router, scope: ApiScope): void {
   // Identity-scoped ledger access. Shared sandbox surfaces remain trusted-user facilities.
   router.use((req, res, next) => {
     const ctx = ctxOf(req);
-    if (!ctx.session) { next(); return; }
+    if (!ctx.session) {
+      next();
+      return;
+    }
     const user = getUser(db, ctx.session.ownerId);
-    if (!user) { res.status(401).json({ error: "unauthenticated" }); return; }
+    if (!user) {
+      res.status(401).json({ error: "unauthenticated" });
+      return;
+    }
     const restricted = user.role !== "owner";
     const pathname = req.path.toLowerCase().replace(/\/+$/, "");
-    const ownerPaths = ["/usage", "/analytics/report", "/settings", "/models", "/capabilities", "/sandbox/context", "/documents/provision", "/gadget/history"];
-    if (restricted && ownerPaths.some(p => pathname === p || pathname.startsWith(p + "/"))) {
-      res.status(403).json({ error: "forbidden", message: t().http.common.ownerOnly }); return;
+    const ownerPaths = [
+      "/usage",
+      "/analytics/report",
+      "/settings",
+      "/models",
+      "/capabilities",
+      "/sandbox/context",
+      "/documents/provision",
+      "/gadget/history",
+    ];
+    if (restricted && ownerPaths.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+      res.status(403).json({ error: "forbidden", message: t().http.common.ownerOnly });
+      return;
     }
     const match = /^\/(conversations|tasks)\/([^/]+)/i.exec(req.path);
     if (match) {
       const id = decodeURIComponent(match[2]);
-      const own = match[1].toLowerCase() === "tasks" ? context.tasks.belongsTo(id, user.id) : agent.getConversation(id)?.owner_id === user.id;
-      if (!own) { res.status(404).json({ error: "not_found" }); return; }
+      const own =
+        match[1].toLowerCase() === "tasks"
+          ? context.tasks.belongsTo(id, user.id)
+          : agent.getConversation(id)?.owner_id === user.id;
+      if (!own) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
     }
     const approval = /^\/approvals\/([^/]+)\/respond/i.exec(req.path);
     if (approval) {
-      const row = db.prepare("SELECT c.owner_id FROM server_requests r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?").get(decodeURIComponent(approval[1])) as {owner_id:string}|undefined;
-      if (row?.owner_id !== user.id) { res.status(404).json({ error: "not_found" }); return; }
+      const row = db
+        .prepare("SELECT c.owner_id FROM server_requests r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?")
+        .get(decodeURIComponent(approval[1])) as { owner_id: string } | undefined;
+      if (row?.owner_id !== user.id) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
     }
     if (restricted) {
       const json = res.json.bind(res);
       res.json = (body: unknown) => json(publicPayload(body));
       // Legacy free-form conversations are owner-only; member execution always uses tasks.
       if (pathname === "/conversations" && req.method !== "GET") {
-        res.status(403).json({ error: "forbidden", message: t().http.common.useMainChat }); return;
+        res.status(403).json({ error: "forbidden", message: t().http.common.useMainChat });
+        return;
       }
     }
     next();

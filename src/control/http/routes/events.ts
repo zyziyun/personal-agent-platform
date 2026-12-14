@@ -86,7 +86,9 @@ function streamEvents(
 function writeEvent(res: Response, event: AgentEvent): void {
   res.write(`id: ${event.id}\n`);
   res.write(`event: ${event.type}\n`);
-  res.write(`data: ${JSON.stringify({ id: event.id, type: event.type, turnId: event.turnId, createdAt: event.createdAt, payload: event.payload })}\n\n`);
+  res.write(
+    `data: ${JSON.stringify({ id: event.id, type: event.type, turnId: event.turnId, createdAt: event.createdAt, payload: event.payload })}\n\n`,
+  );
 }
 
 /** A conversation's event stream: SSE with replay, or JSON pages. */
@@ -109,7 +111,13 @@ export function mountEventsRoutes(router: Router, scope: ApiScope): void {
         // A task's process opens at its latest turns and reads older ones as the person scrolls up.
         const tail = Number.parseInt(String(req.query.tail), 10);
         const before = Number.parseInt(String(req.query.before ?? ""), 10);
-        res.json(agent.listEventsTail(conversationId, Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER, Math.min(Math.max(Number.isFinite(tail) ? tail : 200, 1), 1000)));
+        res.json(
+          agent.listEventsTail(
+            conversationId,
+            Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER,
+            Math.min(Math.max(Number.isFinite(tail) ? tail : 200, 1), 1000),
+          ),
+        );
         return;
       }
       if (req.query.format === "json") {

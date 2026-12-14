@@ -104,7 +104,11 @@ export function mountFilesRoutes(router: Router, scope: ApiScope): void {
       // The pinned image has no unlink endpoint, so deletion runs inside the sandbox shell.
       const outcome = await runSandboxCommand(`rm -rf -- ${shellQuote(checked.path)}`);
       if (!outcome.ok) {
-        res.status(502).json({ error: "delete_failed", message: outcome.message ?? t().http.files.deleteFailed, detail: outcome.output.slice(0, 500) });
+        res.status(502).json({
+          error: "delete_failed",
+          message: outcome.message ?? t().http.files.deleteFailed,
+          detail: outcome.output.slice(0, 500),
+        });
         return;
       }
       const stillThere = await statSandboxPath(checked.path);
@@ -128,7 +132,11 @@ export function mountFilesRoutes(router: Router, scope: ApiScope): void {
       }
       const outcome = await runSandboxCommand(`mkdir -p -- ${shellQuote(checked.path)}`);
       if (!outcome.ok) {
-        res.status(502).json({ error: "mkdir_failed", message: outcome.message ?? t().http.files.mkdirFailed, detail: outcome.output.slice(0, 500) });
+        res.status(502).json({
+          error: "mkdir_failed",
+          message: outcome.message ?? t().http.files.mkdirFailed,
+          detail: outcome.output.slice(0, 500),
+        });
         return;
       }
       const stat = await statSandboxPath(checked.path);
@@ -157,8 +165,10 @@ export function mountFilesRoutes(router: Router, scope: ApiScope): void {
       // Only what kind of file was saved, never its name or path.
       track(req, "file_download", { kind: fileKind(checked.path) });
       try {
-        const backend = await container.fetch(`/v1/file/download?path=${encodeURIComponent(checked.path)}`,
-          { method: "GET", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60_000)]) });
+        const backend = await container.fetch(`/v1/file/download?path=${encodeURIComponent(checked.path)}`, {
+          method: "GET",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60_000)]),
+        });
         if (!backend.ok || !backend.body) {
           await backend.body?.cancel();
           res.status(502).json({ error: "download_failed", message: t().http.files.downloadFailed });
@@ -166,13 +176,19 @@ export function mountFilesRoutes(router: Router, scope: ApiScope): void {
         }
         res.setHeader("Content-Type", backend.headers.get("content-type") ?? "application/octet-stream");
         for (const key of ["content-disposition", "content-length"]) {
-          const value = backend.headers.get(key); if (value) res.setHeader(key, value);
+          const value = backend.headers.get(key);
+          if (value) res.setHeader(key, value);
         }
         await pipeline(Readable.fromWeb(backend.body as import("node:stream/web").ReadableStream), res);
       } catch (err) {
-        if (res.headersSent || controller.signal.aborted) { res.destroy(); return; }
+        if (res.headersSent || controller.signal.aborted) {
+          res.destroy();
+          return;
+        }
         throw err;
-      } finally { res.off("close", cancel); }
+      } finally {
+        res.off("close", cancel);
+      }
     }),
   );
 }

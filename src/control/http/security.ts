@@ -134,7 +134,9 @@ export function clientIp(req: IncomingMessage, trustCfConnectingIp = false): str
   if (trustCfConnectingIp) {
     const cf = req.headers["cf-connecting-ip"];
     if (cf) {
-      const first = String(Array.isArray(cf) ? cf[0] : cf).split(",")[0].trim();
+      const first = String(Array.isArray(cf) ? cf[0] : cf)
+        .split(",")[0]
+        .trim();
       if (first) return first;
     }
   }

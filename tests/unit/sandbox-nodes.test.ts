@@ -30,7 +30,7 @@ it("returns the stored node to every concurrent first call for an account", asyn
     vi.spyOn(node, "check").mockResolvedValue({ ok: true, version: "1", protocol: 1, error: null });
     vi.spyOn(node, "info").mockImplementation(async () => {
       const call = round++;
-      const roomy = (call < 2) === (node.name === "a");
+      const roomy = call < 2 === (node.name === "a");
       await new Promise((r) => setTimeout(r, call < 2 ? 5 : 1));
       return { memAvailable: roomy ? 8 : 1 } as NodeInfo;
     });

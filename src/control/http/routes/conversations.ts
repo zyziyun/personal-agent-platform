@@ -1,6 +1,11 @@
 import type { Router } from "express";
 import { createHash } from "node:crypto";
-import { InvalidConversationTitleError, normalizeConversationTitle, TurnConflictError, TurnInputUnsupportedError } from "../../codex/manager.js";
+import {
+  InvalidConversationTitleError,
+  normalizeConversationTitle,
+  TurnConflictError,
+  TurnInputUnsupportedError,
+} from "../../codex/manager.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, ctxOf, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
@@ -9,23 +14,39 @@ import type { ApiScope } from "./scope.js";
 export function mountConversationsRoutes(router: Router, scope: ApiScope): void {
   const { context, agent, browserState } = scope;
 
-  router.get("/main", requireKind("primary"), requireSession, asyncHandler(async (req, res) => {
-    const before = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
-    const limit = Number(req.query.limit ?? 20);
-    const page = context.tasks.list(Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER, ctxOf(req).session!.ownerId, Number.isSafeInteger(limit) && limit >= 1 && limit <= 20 ? limit : 20);
-    // An account with nothing yet (a new one, above all) answers without asking the sandbox about tabs.
-    const tasks = page.tasks.length ? page.tasks.map((await browserState(ctxOf(req).session!.ownerId)).decorate) : page.tasks;
-    // A poll names the version it holds; an unchanged feed answers in a few bytes instead of the whole page.
-    const body = { mode: "tasks", ...page, tasks };
-    const version = createHash("sha256").update(JSON.stringify(body)).digest("base64url").slice(0, 22);
-    res.setHeader("Cache-Control", "no-store");
-    res.json(req.query.v === version ? { mode: "tasks", unchanged: true, version } : { ...body, version });
-  }));
+  router.get(
+    "/main",
+    requireKind("primary"),
+    requireSession,
+    asyncHandler(async (req, res) => {
+      const before = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
+      const limit = Number(req.query.limit ?? 20);
+      const page = context.tasks.list(
+        Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER,
+        ctxOf(req).session!.ownerId,
+        Number.isSafeInteger(limit) && limit >= 1 && limit <= 20 ? limit : 20,
+      );
+      // An account with nothing yet (a new one, above all) answers without asking the sandbox about tabs.
+      const tasks = page.tasks.length
+        ? page.tasks.map((await browserState(ctxOf(req).session!.ownerId)).decorate)
+        : page.tasks;
+      // A poll names the version it holds; an unchanged feed answers in a few bytes instead of the whole page.
+      const body = { mode: "tasks", ...page, tasks };
+      const version = createHash("sha256").update(JSON.stringify(body)).digest("base64url").slice(0, 22);
+      res.setHeader("Cache-Control", "no-store");
+      res.json(req.query.v === version ? { mode: "tasks", unchanged: true, version } : { ...body, version });
+    }),
+  );
   // The files page: the main session's messages that hold files, one page at a time.
   router.get("/main/files", requireKind("primary"), requireSession, (req, res) => {
     const before = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
     res.setHeader("Cache-Control", "no-store");
-    res.json(context.tasks.files(ctxOf(req).session!.ownerId, Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER));
+    res.json(
+      context.tasks.files(
+        ctxOf(req).session!.ownerId,
+        Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER,
+      ),
+    );
   });
 
   router.get(
@@ -34,7 +55,11 @@ export function mountConversationsRoutes(router: Router, scope: ApiScope): void 
     requireSession,
     asyncHandler(async (req, res) => {
       const includeArchived = req.query.archived === "1";
-      res.json({ conversations: agent.listConversations(includeArchived).filter(c => c.owner_id === ctxOf(req).session!.ownerId) });
+      res.json({
+        conversations: agent
+          .listConversations(includeArchived)
+          .filter((c) => c.owner_id === ctxOf(req).session!.ownerId),
+      });
     }),
   );
 
@@ -148,11 +173,17 @@ export function mountConversationsRoutes(router: Router, scope: ApiScope): void 
         return;
       }
       const clientMessageId =
-        typeof req.body?.clientMessageId === "string" && req.body.clientMessageId ? req.body.clientMessageId : `cm_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        typeof req.body?.clientMessageId === "string" && req.body.clientMessageId
+          ? req.body.clientMessageId
+          : `cm_${Date.now()}_${Math.random().toString(36).slice(2)}`;
       const attachments = Array.isArray(req.body?.attachments)
         ? (req.body.attachments as Array<{ path?: string; kind?: string; name?: string }>)
             .filter((a) => typeof a?.path === "string")
-            .map((a) => ({ path: a.path as string, kind: a.kind === "image" ? ("image" as const) : ("file" as const), name: a.name ?? "" }))
+            .map((a) => ({
+              path: a.path as string,
+              kind: a.kind === "image" ? ("image" as const) : ("file" as const),
+              name: a.name ?? "",
+            }))
         : [];
       if (!text.trim() && attachments.length === 0) {
         res.status(400).json({ error: "empty_message", message: t().http.tasks.emptyMessage });
@@ -204,7 +235,11 @@ export function mountConversationsRoutes(router: Router, scope: ApiScope): void 
     requireSession,
     asyncHandler(async (req, res) => {
       const conversationId = typeof req.query.conversationId === "string" ? req.query.conversationId : undefined;
-      res.json({ approvals: agent.listPendingRequests(conversationId).filter(r => agent.getConversation(r.conversation_id)?.owner_id === ctxOf(req).session!.ownerId) });
+      res.json({
+        approvals: agent
+          .listPendingRequests(conversationId)
+          .filter((r) => agent.getConversation(r.conversation_id)?.owner_id === ctxOf(req).session!.ownerId),
+      });
     }),
   );
 
