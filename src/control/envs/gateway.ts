@@ -6,7 +6,7 @@ import { McpGateway, type McpCall } from "../mcpGateway.js";
 import type { DeviceLinks } from "../deviceLink.js";
 import { requireWorkspaceFilePath } from "../documents/paths.js";
 import { TAB_TASK_HEADER, TAB_TOOL_TIMEOUT_SEC, type BrowserTask } from "../browser/tabs.js";
-import { ENV_TOOLS, LISTED_TOOLS, TOOL_CAPABILITY, type Capability, type EnvAnswer } from "./catalog.js";
+import { LISTED_TOOLS, TOOL_CAPABILITY, type Capability, type EnvAnswer } from "./catalog.js";
 import { ENV_POLICY } from "./policy.js";
 import { MAX_CALL_TIMEOUT_MS, type EnvCall, type EnvRegistry } from "./registry.js";
 import type { AppContext } from "../context.js";

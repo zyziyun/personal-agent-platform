@@ -85,7 +85,7 @@ test("members rate a reply: 👍 toggles, 👎 asks what was wrong and reporting
     }),
   );
   const votes: unknown[] = [];
-  let reports: unknown[] = [];
+  const reports: unknown[] = [];
   await page.route("**/api/support/feedback/*", async (r) => {
     const body = r.request().postDataJSON();
     votes.push(body);

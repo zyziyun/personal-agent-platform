@@ -127,7 +127,7 @@ test.describe("agent browser navigation", () => {
 
 test("main inbox and task details stay put during browser navigation; workspace opens manually", async ({
   page,
-}, info) => {
+}, _info) => {
   const item = { id: "main-nav", type: "mcpToolCall", server: "pa_browser", tool: "browser_navigate" };
   await mockConsole(page, {
     conversations,

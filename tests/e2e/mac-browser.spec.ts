@@ -13,7 +13,7 @@ type MacPage = {
 };
 
 /** The workspace with its sandbox desktop stubbed, opened on one of its apps. */
-async function openWorkspace(page: Page, app: string, mobile: boolean) {
+async function openWorkspace(page: Page, app: string, _mobile: boolean) {
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   await page.route("**/api/workspace/ticket", (r) => {

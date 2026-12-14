@@ -491,7 +491,7 @@ function MarkdownBlock({ source, onOpenLink, onOpenFile, document = false }: Mar
     [onOpenFile],
   );
 
-  // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+  // A delegating wrapper: clicks and Enter/Space on the links and buttons rendered inside it land here.
   return (
     <div
       ref={root}

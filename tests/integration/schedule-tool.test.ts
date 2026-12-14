@@ -1,4 +1,4 @@
-import { it, expect, vi } from "vitest";
+import { it, expect } from "vitest";
 import path from "node:path";
 import { startHarness } from "../helpers/harness.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";

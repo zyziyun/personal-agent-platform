@@ -85,6 +85,7 @@ const outOfChina = (lat: number, lng: number) => lng < 72.004 || lng > 137.8347 
 
 function gcjOffset(lat: number, lng: number): [number, number] {
   const a = 6378245.0,
+    // eslint-disable-next-line no-loss-of-precision -- the published GCJ-02 constant, kept digit for digit
     ee = 0.00669342162296594323;
   const x = lng - 105,
     y = lat - 35;

@@ -79,10 +79,11 @@ function paint(drawer: HTMLElement | null, scrim: HTMLElement | null, progress: 
 }
 
 function unpaint(...nodes: (HTMLElement | null)[]) {
-  for (const node of nodes)
-    (node?.style.removeProperty("transition"),
-      node?.style.removeProperty("transform"),
-      node?.style.removeProperty("opacity"));
+  for (const node of nodes) {
+    node?.style.removeProperty("transition");
+    node?.style.removeProperty("transform");
+    node?.style.removeProperty("opacity");
+  }
 }
 
 /** The phone layout's drawer follows a finger: pulled out from the left edge, or pushed back from the drawer or its scrim.

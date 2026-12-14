@@ -348,7 +348,7 @@ it("keeps the executor's phone tools working through a Mac that is offline at fi
   const ids = (name: string) =>
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
-  const { phone, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
+  const { native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
   const gateway = new MemberModelGateway(
     cfg,
     h.ctx.log,
@@ -552,7 +552,7 @@ it("works with a mobile-mcp that keeps no sessions (the real one)", async () => 
   const ids = (name: string) =>
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
-  const { phone, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
+  const { native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
   const gateway = new MemberModelGateway(
     cfg,
     h.ctx.log,
