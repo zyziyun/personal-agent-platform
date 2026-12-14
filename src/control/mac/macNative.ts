@@ -8,6 +8,7 @@ import type { PhoneGateway } from "../phone/phone.js";
 import { PHONE_SERVER } from "../phone/phoneTools.js";
 import { USER_BROWSER_INSTRUCTIONS, type UserBrowserGateway } from "../userBrowser/userBrowser.js";
 import { MAC_SHELL_INSTRUCTIONS, MAC_SHELL_TOOLS, MAX_COMMAND_S, SLACK_MS, type MacShellGateway } from "./macShell.js";
+import { mcpInitializeResult } from "../mcpServerProtocol.js";
 
 /**
  * Everything on the account's Mac (the one it linked, DeviceLinks) as one MCP
@@ -124,8 +125,11 @@ export class MacNativeGateway extends McpGateway {
     // Notifications (initialized, cancelled) have nothing to answer.
     if (id === undefined || id === null) return null;
     if (method === "initialize") {
-      const version = typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-03-26";
-      return { jsonrpc: "2.0", id, result: { protocolVersion: version, capabilities: { tools: {} }, ...SERVER } };
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: mcpInitializeResult(params, { name: SERVER.serverInfo.name, instructions: SERVER.instructions }),
+      };
     }
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") {

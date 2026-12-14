@@ -5,6 +5,7 @@ import { McpGateway, type McpCall } from "./mcpGateway.js";
 import type { DeviceLinks, Tunnel } from "./deviceLink.js";
 import type { ImageFiles } from "./imageTool.js";
 import { requireWorkspaceFilePath } from "./documents/paths.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * The account's own iPhone: the iOS app links itself to the account signed in
@@ -308,13 +309,7 @@ export class IosDeviceGateway extends McpGateway {
     if (id === undefined || id === null) return null;
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     if (method === "initialize") {
-      const version = typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-03-26";
-      return reply({
-        protocolVersion: version,
-        capabilities: { tools: {} },
-        serverInfo: { name: "pa_ios", version: "1" },
-        instructions: IOS_POLICY,
-      });
+      return reply(mcpInitializeResult(params, { name: "pa_ios", instructions: IOS_POLICY }));
     }
     if (method === "ping") return reply({});
     if (method === "tools/list") return reply({ tools: IOS_TOOLS });

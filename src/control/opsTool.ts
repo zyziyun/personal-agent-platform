@@ -8,6 +8,7 @@ import type { Logger } from "../common/logger.js";
 import type { Analytics } from "./analytics.js";
 import type { AnalyticsReport } from "../common/analytics.js";
 import { OPEN_REGISTRATION_LIMIT, activeAccounts } from "./auth/invites.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * The operations tool: the figures of the owner's statistics page (Analytics.report),
@@ -155,12 +156,7 @@ export class OpsGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_ops", version: "1" },
-          instructions: OPS_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_ops", instructions: OPS_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

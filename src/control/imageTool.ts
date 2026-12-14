@@ -8,6 +8,7 @@ import type { Logger } from "../common/logger.js";
 import type { Analytics } from "./analytics.js";
 import type { HostTokenSource } from "./codex/hostTokens.js";
 import { requireWorkspaceFilePath } from "./documents/paths.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * The image tool: picture generation for every account, offered to its executors
@@ -273,12 +274,7 @@ export class ImageGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_image", version: "1" },
-          instructions: IMAGE_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_image", instructions: IMAGE_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

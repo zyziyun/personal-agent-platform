@@ -23,6 +23,7 @@ import {
   type Quality,
 } from "./paper.js";
 import { HISTORY_DEFAULT, HISTORY_MAX, MAX_COPIES, SIDES, TOOLS, type Sides } from "./tools.js";
+import { mcpInitializeResult } from "../mcpServerProtocol.js";
 
 /**
  * The home printer (an IPP Everywhere printer on the LAN), offered to the
@@ -386,12 +387,7 @@ export class PrinterGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_printer", version: "1" },
-          instructions: PRINTER_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_printer", instructions: PRINTER_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

@@ -14,6 +14,7 @@ import {
   MAX_CONDITION_CODE,
   MAX_CONDITION_OUTPUT,
 } from "./tasks/scheduleCondition.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * The schedule tool: the account's scheduled tasks, offered to its executors as one
@@ -312,12 +313,7 @@ export class ScheduleGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_schedule", version: "1" },
-          instructions: SCHEDULE_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_schedule", instructions: SCHEDULE_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

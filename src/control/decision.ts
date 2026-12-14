@@ -6,6 +6,7 @@ import type { Config } from "./config.js";
 import type { Db } from "./db.js";
 import type { Logger } from "../common/logger.js";
 import { confident, type Jev } from "./jev.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * The decision tool: Jev's structured choice, offered to every account's
@@ -184,12 +185,7 @@ export class DecisionGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_decision", version: "1" },
-          instructions: DECISION_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_decision", instructions: DECISION_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

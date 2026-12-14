@@ -6,6 +6,7 @@ import type { Config } from "./config.js";
 import type { AppContext } from "./context.js";
 import type { Logger } from "../common/logger.js";
 import { requireWorkspaceFilePath } from "./documents/paths.js";
+import { mcpInitializeResult } from "./mcpServerProtocol.js";
 
 /**
  * Text to speech for every account, offered to its executors as one MCP server on
@@ -282,12 +283,7 @@ export class TtsGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_tts", version: "1" },
-          instructions: TTS_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_tts", instructions: TTS_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":

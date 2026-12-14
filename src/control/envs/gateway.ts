@@ -11,6 +11,7 @@ import { ENV_POLICY } from "./policy.js";
 import { MAX_CALL_TIMEOUT_MS, type EnvCall, type EnvRegistry } from "./registry.js";
 import type { AppContext } from "../context.js";
 import { sandboxImageFiles } from "../imageTool.js";
+import { mcpInitializeResult } from "../mcpServerProtocol.js";
 
 export { ENV_TOOLS } from "./catalog.js";
 
@@ -150,13 +151,7 @@ export class EnvGateway extends McpGateway {
     if (id === undefined || id === null) return null;
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     if (method === "initialize") {
-      const version = typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-03-26";
-      return reply({
-        protocolVersion: version,
-        capabilities: { tools: {} },
-        serverInfo: { name: "pa_env", version: "1" },
-        instructions: ENV_POLICY,
-      });
+      return reply(mcpInitializeResult(params, { name: "pa_env", instructions: ENV_POLICY }));
     }
     if (method === "ping") return reply({});
     if (method === "tools/list") return reply({ tools: LISTED_TOOLS });

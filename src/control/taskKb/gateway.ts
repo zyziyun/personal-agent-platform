@@ -13,6 +13,7 @@ import { callHistoryTool, HISTORY_POLICY, HISTORY_TOOLS } from "./historyTools.j
 import { callLibraryTool, LIBRARY_POLICY, LIBRARY_TOOL_NAMES, LIBRARY_TOOLS } from "./libraryTools.js";
 import { toolName, type Analytics } from "../analytics.js";
 import type { TaskService } from "../tasks/taskService/index.js";
+import { mcpInitializeResult } from "../mcpServerProtocol.js";
 
 /**
  * The personal knowledge base, offered to every agent of the account as one MCP
@@ -261,12 +262,7 @@ export class TaskKbGateway {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
       case "initialize":
-        return reply({
-          protocolVersion: (params?.protocolVersion as string) || "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "pa_task_kb", version: "1" },
-          instructions: TASK_KB_POLICY,
-        });
+        return reply(mcpInitializeResult(params, { name: "pa_task_kb", instructions: TASK_KB_POLICY }));
       case "ping":
         return reply({});
       case "tools/list":
