@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { mockConsole } from "./mock-api";
-import { playlistOf, segmentOf, syncPointsOf, videoTrackOf } from "../../src/control/camera.js";
+import { playlistOf, segmentOf, syncPointsOf, videoTrackOf } from "../../src/control/camera/index.js";
 
 const ENTITY = "camera.c201";
 const FILE = "c201_2026-11-12_16-50-00.mp4";

@@ -1,7 +1,7 @@
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
 import { McpGateway } from "../mcpGateway.js";
-import { CAMERA_POLICY, CAMERA_TOOLS, CAMERA_TOOL_NAMES, type ClipFiles, type HaCameras } from "../camera.js";
+import { CAMERA_POLICY, CAMERA_TOOLS, CAMERA_TOOL_NAMES, type ClipFiles, type HaCameras } from "../camera/index.js";
 import { HA_HISTORY_TOOLS, HA_HISTORY_TOOL_NAMES, type HaHistory } from "./haHistory.js";
 import type { HaDashboard } from "./haDashboard.js";
 

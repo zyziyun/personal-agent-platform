@@ -1,5 +1,5 @@
 import { toolName } from "../analytics.js";
-import { sandboxClipFiles } from "../camera.js";
+import { sandboxClipFiles } from "../camera/index.js";
 import type { AppContext } from "../context.js";
 import { HaGateway } from "../ha/ha.js";
 import { HaDashboard } from "../ha/haDashboard.js";

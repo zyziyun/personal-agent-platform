@@ -1,4 +1,4 @@
-import type { HaCameras } from "../camera.js";
+import type { HaCameras } from "./index.js";
 import { CameraError, MAX_FRAMES, formatLocal, parseLocal } from "./shared.js";
 import { CARD_HINT, image, text, type ToolResult } from "./tools.js";
 

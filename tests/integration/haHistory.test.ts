@@ -9,7 +9,7 @@ import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
 import { HaGateway } from "../../src/control/ha/ha.js";
 import { HaHistory, autoPeriod, resolveEntities } from "../../src/control/ha/haHistory.js";
 import { HaDashboard, dashboardNotes } from "../../src/control/ha/haDashboard.js";
-import { formatLocal } from "../../src/control/camera.js";
+import { formatLocal } from "../../src/control/camera/index.js";
 import { memberConfig } from "../../src/control/tenants.js";
 
 const TOKEN = "host-ha-secret";

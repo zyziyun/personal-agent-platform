@@ -4,11 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type http from "node:http";
-import type { Config, HaCameraSpec } from "./config.js";
-import type { Logger } from "../common/logger.js";
-import { requireWorkspaceFilePath } from "./documents/paths.js";
-import { eventsOf, PIECE, piecesOf } from "./camera/recordings.js";
-import { rebaseFragments, segmentOf, playlistOf, syncPointsOf, videoTrackOf } from "./camera/mp4.js";
+import type { Config, HaCameraSpec } from "../config.js";
+import type { Logger } from "../../common/logger.js";
+import { requireWorkspaceFilePath } from "../documents/paths.js";
+import { eventsOf, PIECE, piecesOf } from "./recordings.js";
+import { rebaseFragments, segmentOf, playlistOf, syncPointsOf, videoTrackOf } from "./mp4.js";
 import {
   CameraError,
   CLIP_TIMEOUT_MS,
@@ -25,9 +25,9 @@ import {
   type Direction,
   type PieceIndex,
   type RecordingPiece,
-} from "./camera/shared.js";
-import { haAccess, text, type ClipFiles, type ToolResult, type WsMessage } from "./camera/tools.js";
-import { toolHandlers } from "./camera/toolHandlers.js";
+} from "./shared.js";
+import { haAccess, text, type ClipFiles, type ToolResult, type WsMessage } from "./tools.js";
+import { toolHandlers } from "./toolHandlers.js";
 
 /**
  * Home Assistant cameras beyond what Assist offers: a look at the picture now,
@@ -46,17 +46,10 @@ export {
   type CameraEvent,
   type CameraInfo,
   type RecordingPiece,
-} from "./camera/shared.js";
-export { eventsOf, piecesOf } from "./camera/recordings.js";
-export { playlistOf, rebaseFragments, segmentOf, syncPointsOf, videoTrackOf } from "./camera/mp4.js";
-export {
-  CAMERA_POLICY,
-  CAMERA_TOOLS,
-  CAMERA_TOOL_NAMES,
-  haAccess,
-  sandboxClipFiles,
-  type ClipFiles,
-} from "./camera/tools.js";
+} from "./shared.js";
+export { eventsOf, piecesOf } from "./recordings.js";
+export { playlistOf, rebaseFragments, segmentOf, syncPointsOf, videoTrackOf } from "./mp4.js";
+export { CAMERA_POLICY, CAMERA_TOOLS, CAMERA_TOOL_NAMES, haAccess, sandboxClipFiles, type ClipFiles } from "./tools.js";
 
 export class HaCameras {
   #base: string;

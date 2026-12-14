@@ -957,7 +957,7 @@ Jev（TypeSafe System One）根据状态和选项返回选择、各选项概率�
   控制面读 HA 全部看板的配置（`lovelace/config`），记下每个暴露给 Assist 的实体在卡片上的名字与位置（视图 › 标题 › 小标题，如
   `婴儿卧室 — 家 › 房间温湿度 › 温度`；同名而位置更笼统的徽章不重复），缓存 5 分钟，改看板后自动跟上。每次 `GetLiveContext` 的回答末尾附上这份
   对照表；`ha_history` 也按看板名字找实体（如直接查「婴儿卧室」），并在结果里标出。读不到看板时沿用上次的结果，从未读到则不附加，不影响 HA 原本的回答。
-- **摄像头**（`src/control/camera.ts`，同一 `pa_ha` 上追加的工具，不经 HA 的 MCP Server，直接用同一令牌调 HA 的 REST / WebSocket / 媒体接口）：
+- **摄像头**（`src/control/camera/index.ts`，同一 `pa_ha` 上追加的工具，不经 HA 的 MCP Server，直接用同一令牌调 HA 的 REST / WebSocket / 媒体接口）：
   `camera_list`（各摄像头能力与录像范围）、`camera_snapshot`（当前画面，图片回给执行器）、`camera_ptz`（方向点按或预置位，转完回一张画面）、
   `camera_recordings`（连续录像覆盖范围、缺口与侦测事件）、`camera_recording_frames`（从录像某一时刻起取最多 6 张图）、
   `camera_recording_clip`（把一段录像连同声音剪成 MP4 存进该账号工作区，最长 10 分钟；默认 `camera/<摄像头>-<时间>.mp4`，也可指定工作区里的 `.mp4`；

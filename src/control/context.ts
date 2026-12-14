@@ -22,7 +22,7 @@ import type { PushService } from "./push.js";
 import type { PhoneGateway } from "./phone/phone.js";
 import type { UserBrowserGateway } from "./userBrowser/userBrowser.js";
 import type { MacShellGateway } from "./mac/macShell.js";
-import type { HaCameras } from "./camera.js";
+import type { HaCameras } from "./camera/index.js";
 import type { DeviceLinks } from "./deviceLink.js";
 import type { EnvRegistry } from "./envs/registry.js";
 import type { IosDeviceGateway } from "./iosDevice.js";

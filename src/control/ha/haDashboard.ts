@@ -1,6 +1,6 @@
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
-import { haAccess } from "../camera.js";
+import { haAccess } from "../camera/index.js";
 import { withHaSocket, type HaEndpoint } from "./haSocket.js";
 
 /**

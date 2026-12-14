@@ -1,5 +1,5 @@
 import type { Request, Response, Router } from "express";
-import { CameraError, parseLocal, type HaCameras } from "../../camera.js";
+import { CameraError, parseLocal, type HaCameras } from "../../camera/index.js";
 import { getUser } from "../../auth/owner.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, ctxOf, param, requireKind, requireSession } from "./shared.js";

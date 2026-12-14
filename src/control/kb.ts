@@ -3,7 +3,7 @@ import type { Config } from "./config.js";
 import type { Logger } from "../common/logger.js";
 import { readSecretFile } from "../common/secrets.js";
 import { McpGateway } from "./mcpGateway.js";
-import type { ClipFiles } from "./camera.js";
+import type { ClipFiles } from "./camera/index.js";
 import { requireWorkspaceFilePath } from "./documents/paths.js";
 
 /**

@@ -18,7 +18,7 @@ import {
   segmentOf,
   syncPointsOf,
   videoTrackOf,
-} from "../../src/control/camera.js";
+} from "../../src/control/camera/index.js";
 import { parseCameras } from "../../src/control/config.js";
 import { memberConfig } from "../../src/control/tenants.js";
 

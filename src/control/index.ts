@@ -5,7 +5,7 @@ import { MemberModelGateway } from "./memberModelGateway.js";
 import { Jev } from "./jev.js";
 import { ResendMailer, SignupCodes, type Mailer } from "./auth/signupCode.js";
 import { AccountCodes } from "./auth/accountCode.js";
-import { HaCameras } from "./camera.js";
+import { HaCameras } from "./camera/index.js";
 import { TaskKbMaintainer } from "./taskKb/maintainer.js";
 import { UserRuntimes } from "./tenants.js";
 import { loadConfig, ensureDataDirs, type Config } from "./config.js";

@@ -1,6 +1,6 @@
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
-import { formatLocal, haAccess, parseLocal } from "../camera.js";
+import { formatLocal, haAccess, parseLocal } from "../camera/index.js";
 import { formatNote, type DashboardNote, type HaDashboard } from "./haDashboard.js";
 import { HaError, withHaSocket, type HaCall } from "./haSocket.js";
 
