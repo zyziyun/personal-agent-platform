@@ -1,37 +1,12 @@
 import http from "node:http";
-import { Analytics, toolName } from "./analytics.js";
+import { Analytics } from "./analytics.js";
 import path from "node:path";
 import { MemberModelGateway } from "./memberModelGateway.js";
-import { ShareStore } from "./share/share.js";
-import { WidgetStore } from "./widgets/widgets.js";
-import { SharepageData } from "./share/sharepages.js";
-import { SharepageAi } from "./share/sharepageAi.js";
 import { Jev } from "./jev.js";
 import { ResendMailer, SignupCodes, type Mailer } from "./auth/signupCode.js";
 import { AccountCodes } from "./auth/accountCode.js";
-import { DecisionGateway } from "./decision.js";
-import { KbGateway } from "./kb.js";
-import { HaGateway } from "./ha/ha.js";
-import { HaCameras, sandboxClipFiles } from "./camera.js";
-import { HaHistory } from "./ha/haHistory.js";
-import { HaDashboard } from "./ha/haDashboard.js";
-import { PhoneGateway } from "./phone/phone.js";
-import { UserBrowserGateway } from "./userBrowser/userBrowser.js";
-import { MacShellGateway } from "./mac/macShell.js";
-import { MacNativeGateway } from "./mac/macNative.js";
-import { IosDeviceGateway } from "./iosDevice.js";
-import { EnvRegistry } from "./envs/registry.js";
-import { EnvGateway, envFiles } from "./envs/gateway.js";
-import { DeviceLinks } from "./deviceLink.js";
-import { ScheduleGateway } from "./scheduleTool.js";
-import { TaskKbGateway } from "./taskKb/gateway.js";
+import { HaCameras } from "./camera.js";
 import { TaskKbMaintainer } from "./taskKb/maintainer.js";
-import { SharedKbs } from "./taskKb/shared.js";
-import { SharedKbMaintainer } from "./taskKb/sharedMaintainer.js";
-import { ImageGateway, sandboxImageFiles } from "./imageTool.js";
-import { PrinterGateway, sandboxPrintFiles } from "./printer/gateway.js";
-import { TtsGateway, sandboxSpeechFiles } from "./ttsTool.js";
-import { OpsGateway } from "./opsTool.js";
 import { UserRuntimes } from "./tenants.js";
 import { loadConfig, ensureDataDirs, type Config } from "./config.js";
 import { Logger } from "../common/logger.js";
@@ -43,14 +18,13 @@ import { SessionStore } from "./auth/sessions.js";
 import { TicketStore } from "./auth/tickets.js";
 import { LoginRateLimiter } from "./auth/ratelimit.js";
 import { ensureOwner } from "./auth/owner.js";
-import { activeMembers, pageAccount } from "./auth/suspension.js";
+import { activeMembers } from "./auth/suspension.js";
 import { SandboxContainer, type ContainerState } from "./sandbox/container.js";
 import type { SandboxNode } from "./sandbox/node.js";
 import { SandboxNodes } from "./sandbox/nodes.js";
 import { DocumentService } from "./documents/service.js";
 import { BrowserRuntime } from "./browser/runtime.js";
 import { BrowserService } from "./browser/service.js";
-import { BrowserGateway } from "./browser/gateway.js";
 import type { BrowserRuntimeLike } from "./browser/lifecycle.js";
 import { HostTokenSource } from "./codex/hostTokens.js";
 import { SandboxCodexSession } from "./codex/sandboxCodex.js";
@@ -69,7 +43,10 @@ import { ACTIVE_TASKS, SandboxIdle } from "./sandbox/idle.js";
 import { OnDemandPrograms } from "./sandbox/programs.js";
 import { startVaultAutofill, Vault } from "./vault.js";
 import { loadApns, PushService, startTaskNotifications } from "./push.js";
-import { pageIdentity } from "./profile.js";
+import { wireSharing } from "./wire/sharing.js";
+import { wireHome } from "./wire/home.js";
+import { wireDevices } from "./wire/devices.js";
+import { wireAgentTools } from "./wire/agentTools.js";
 
 export interface Bootstrapped {
   ctx: AppContext;
@@ -618,285 +595,15 @@ async function main(): Promise<void> {
   const nodes = new SandboxNodes(config);
   const { ctx, shutdown } = await bootstrap({ config, nodes, deferAgentInit: true });
   const parked = await initOwnerRuntime(ctx);
-  const account = (sql: string, value: string) =>
-    (ctx.db.prepare(sql).get(value) as { v: string } | undefined)?.v ?? null;
-  // Answers counted in an account's own usage: a page's signed-in visitor, a shared library's contributor.
-  const ai = new SharepageAi({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    db: ctx.db,
-    hostTokens: ctx.hostTokens,
-    claude: new ClaudeCodeHarness(ctx.cfg, ctx.log),
-    usageDb: async (id) => (id === ctx.cfg.runtimeUserId ? ctx.db : (await ctx.runtimeForUser!(id)).db),
-  });
-  ctx.share = new ShareStore({
-    cfg: ctx.cfg,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    userIdOf: (name) => pageAccount(ctx.db, name),
-    // Grants from before public ids move to them, named as each account is to pages now (profile.ts).
-    data: new SharepageData(ctx.cfg.dataDir, (id) => pageIdentity(ctx.db, id)),
-    // A page's AI answers come from the signed-in visitor's own account, counted in its usage.
-    ai,
-  });
-  // Shared knowledge bases (docs/SHARED-KB.md): one registry for every runtime, and their maintainer.
-  const kbs = (ctx.sharedKb = new SharedKbs({ db: ctx.db, dataDir: ctx.cfg.dataDir, log: ctx.log }));
-  const sharedMaintainer = new SharedKbMaintainer({
-    kbs,
-    log: ctx.log,
-    ask: (id, system, prompt) => ai.maintain(id, system, prompt),
-  });
-  kbs.onPacket = (library, urgent) => sharedMaintainer.nudge(library, urgent);
-  ctx.tasks.setSharedLibraries((id) => kbs.librariesOf(id).map((l) => ({ db: kbs.db(l.id), id: l.id, name: l.name })));
-  sharedMaintainer.start(ctx.db);
-  ctx.tasks.setSharepages((id) => ctx.share!.list(id));
-  ctx.share.widgets = new WidgetStore(ctx.cfg);
-  ctx.share.analytics = ctx.analytics;
-  ctx.tasks.setWidgets((id) => ctx.share!.widgets!.list(id));
-  // The owner sandbox receives its token when refreshSandboxContent seeds it below.
-  ctx.share.provision(ctx.cfg);
-  const decision = new DecisionGateway({
-    db: ctx.db,
-    jev: ctx.jev!,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-  });
-  decision.provision(ctx.cfg);
-  // Sharepages' signed-in visitors (and the console's widgets) ask the same decisions, recorded against their own account.
-  ctx.share.decision = decision;
-  const kb = new KbGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    files: async (name) => {
-      const id = account("SELECT id AS v FROM owners WHERE username=?", name);
-      if (!id) throw new Error(`no account ${name}`);
-      return sandboxClipFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id));
-    },
-    // Once per tool and account every 10 minutes: an executor searches the knowledge base many times in one task.
-    onToolCall: (name, tool) => {
-      const id = account("SELECT id AS v FROM owners WHERE username=?", name);
-      if (id)
-        ctx.analytics?.trackOnce(`kb:${id}:${toolName(tool)}`, 10 * 60_000, "kb_use", {
-          userId: id,
-          props: { via: "agent", tool: toolName(tool) },
-        });
-    },
-  });
-  kb.provision(ctx.cfg);
-  const haDashboard = HaDashboard.from(ctx.cfg, ctx.log);
-  const ha = new HaGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    cameras: ctx.cameras,
-    history: HaHistory.from(ctx.cfg, ctx.log, haDashboard),
-    dashboard: haDashboard,
-    clipFiles: async (name) => {
-      const id = account("SELECT id AS v FROM owners WHERE username=?", name);
-      if (!id) throw new Error(`no account ${name}`);
-      return sandboxClipFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id));
-    },
-  });
-  ha.provision(ctx.cfg);
-  const printer = new PrinterGateway({
-    port: ctx.cfg.memberModelPort ?? 4996,
-    log: ctx.log,
-    db: ctx.db,
-    printerUri: ctx.cfg.printing.printerUri,
-    accounts: ctx.cfg.printing.accounts,
-    workspace: ctx.cfg.sandbox.containerWorkspaceDir,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    filesFor: async (id) => sandboxPrintFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-    // Low ink goes to the account's devices in its own language, even with the console on screen.
-    alerts: {
-      devices: (id) => ctx.push?.count(id) ?? 0,
-      send: async (id, low, threshold) => {
-        const m = t((id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)).tasks.locale()).http.push;
-        return (
-          (await ctx.push?.notify(
-            id,
-            {
-              title: m.inkLow,
-              body: m.inkLowBody(
-                low.map((ink) => m.inkLevel(ink.name, ink.level)),
-                threshold,
-              ),
-              tag: "printer-ink",
-            },
-            { force: true },
-          )) ?? 0
-        );
-      },
-    },
-  });
-  printer.provision(ctx.cfg);
-  printer.start();
-  // The statistics page's figures, for the owner's executors only.
-  const ops = ctx.analytics
-    ? new OpsGateway({
-        cfg: ctx.cfg,
-        db: ctx.db,
-        analytics: ctx.analytics,
-        log: ctx.log,
-        port: ctx.cfg.memberModelPort ?? 4996,
-        website: ctx.cfg.siteStats,
-      })
-    : undefined;
-  ops?.provision(ctx.cfg);
-  // Phones: each account's on the Mac it linked (the Mac app dials in).
-  const deviceLinks = new DeviceLinks(ctx.db, ctx.cfg, ctx.log);
-  ctx.deviceLinks = deviceLinks;
-  const userIdOf = (name: string) => account("SELECT id AS v FROM owners WHERE username=?", name);
-  const phone = new PhoneGateway({ cfg: ctx.cfg, log: ctx.log, links: deviceLinks, userIdOf });
-  ctx.phone = phone;
-  // The same Mac offers the AI's Chrome on it, next to the sandbox browser.
-  const userBrowser = new UserBrowserGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    links: deviceLinks,
-    userIdOf,
-    vaultFor: async (id) => (id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)).vault!,
-  });
-  ctx.userBrowser = userBrowser;
-  // And its terminal, once the person at that Mac turns it on in the app.
-  const macShell = new MacShellGateway({ cfg: ctx.cfg, log: ctx.log, links: deviceLinks, userIdOf });
-  ctx.macShell = macShell;
-  // The executor reaches all three as one MCP server, pa_mac_native.
-  const macNative = new MacNativeGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    links: deviceLinks,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    userIdOf,
-    phone,
-    browser: userBrowser,
-    shell: macShell,
-  });
-  // The iPhone app links itself to the account signed in on it: its photos, reminders and calendar, as pa_ios.
-  const ios = new IosDeviceGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    links: deviceLinks,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    userIdOf,
-    workspace: ctx.cfg.sandbox.containerWorkspaceDir,
-    filesFor: async (id) => sandboxImageFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-  });
-  ctx.ios = ios;
-  // Every execution environment (docs/EXEC-ENVS.md): the account's devices by what each can do, behind one server, pa_env.
-  // With PA_EXEC_ENVS on it stands in for pa_mac_native and pa_ios, whose devices it also reads (envs/legacy.ts).
-  // The person left their phone's app while the agent was using it: a notification brings them back, and the call that waited goes on.
-  const envAway = async (id: string, name: string) => {
-    const m = t((id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)).tasks.locale()).http.push;
-    await ctx.push?.notify(id, { title: m.envAway, body: m.envAwayBody(name), tag: "env-away" }, { force: true });
-  };
-  const envRegistry = new EnvRegistry({
-    links: deviceLinks,
-    log: ctx.log,
-    phone,
-    browser: userBrowser,
-    shell: macShell,
-    onAway: (id, env) =>
-      void envAway(id, env.name).catch((err) => ctx.log.warn("away notice not sent", { error: String(err) })),
-  });
-  ctx.envs = envRegistry;
-  const envs = new EnvGateway({
-    cfg: ctx.cfg,
-    log: ctx.log,
-    port: ctx.cfg.memberModelPort ?? 4996,
-    links: deviceLinks,
-    registry: envRegistry,
-    usernameOf: (id) => account("SELECT username AS v FROM owners WHERE id=?", id),
-    userIdOf,
-    workspace: ctx.cfg.sandbox.containerWorkspaceDir,
-    filesFor: async (id) => envFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-  });
-  if (ctx.cfg.execEnvs) {
-    envs.provision(ctx.cfg);
-    ctx.tasks.setEnvs((id) => envRegistry.snapshot(id));
-  } else {
-    macNative.provision(ctx.cfg);
-    ios.provision(ctx.cfg);
-  }
-  // A first link gives the account's runtime the Mac (or iPhone) tools; removing the last one takes them away.
-  // (pa_env is always there, so with the environments on nothing changes.)
-  deviceLinks.onAccountChange = (id) =>
-    void (id === ctx.cfg.runtimeUserId ? Promise.resolve(ctx) : ctx.runtimeForUser!(id)).then(
-      (rt) => {
-        if (rt.cfg.execEnvs) return;
-        macNative.refresh(rt.cfg);
-        ios.refresh(rt.cfg);
-        // Its sandbox Codex allows only the tool servers its policy listed when it started: list them anew, then restart it once idle.
-        void rt.container
-          .enforceCodexIsolation()
-          .catch((err) =>
-            ctx.log.warn("sandbox tool policy not rewritten", {
-              error: err instanceof Error ? err.message : String(err),
-            }),
-          )
-          .finally(() => rt.agent.reloadTools());
-      },
-      (err) => ctx.log.warn("Mac tools not refreshed", { error: err instanceof Error ? err.message : String(err) }),
-    );
-  // Each account's schedules live in its own runtime: the owner's here, a member's in its runtime.
-  const schedule = new ScheduleGateway({
-    port: ctx.cfg.memberModelPort ?? 4996,
-    log: ctx.log,
-    tasksFor: async (id) => (id === ctx.cfg.runtimeUserId ? ctx.tasks : (await ctx.runtimeForUser!(id)).tasks),
-    analytics: ctx.analytics,
-  });
-  schedule.provision(ctx.cfg);
-  // Likewise its personal knowledge base, read by every agent of the account and written only by its kernel, with the past tasks and agreements beside it.
-  const taskKb = new TaskKbGateway({
-    port: ctx.cfg.memberModelPort ?? 4996,
-    log: ctx.log,
-    runtimeFor: async (id) => (id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-  });
-  taskKb.provision(ctx.cfg);
-  // Pictures come from the control plane's own ChatGPT login, so only a deployment with one offers them.
-  const image = ctx.cfg.hostCodex.enabled
-    ? new ImageGateway({
-        port: ctx.cfg.memberModelPort ?? 4996,
-        log: ctx.log,
-        hostTokens: ctx.hostTokens,
-        chatgptUrl: ctx.cfg.hostCodex.chatgptUrl,
-        openaiApiKey: ctx.cfg.openaiApiKey,
-        workspace: ctx.cfg.sandbox.containerWorkspaceDir,
-        filesFor: async (id) => sandboxImageFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-        analytics: ctx.analytics,
-      })
-    : undefined;
-  image?.provision(ctx.cfg);
-  // Speech for every account, from the one speech server the deployment names.
-  const tts = ctx.cfg.speech.url
-    ? new TtsGateway({
-        port: ctx.cfg.memberModelPort ?? 4996,
-        log: ctx.log,
-        speechUrl: ctx.cfg.speech.url,
-        workspace: ctx.cfg.sandbox.containerWorkspaceDir,
-        filesFor: async (id) => sandboxSpeechFiles(id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id)),
-      })
-    : undefined;
-  tts?.provision(ctx.cfg);
-  const browserGateway = new BrowserGateway({
-    port: ctx.cfg.memberModelPort ?? 4996,
-    log: ctx.log,
-    readyFor: async (id) => {
-      const runtime = id === ctx.cfg.runtimeUserId ? ctx : await ctx.runtimeForUser!(id);
-      await runtime.agent.ensureSandbox();
-      await runtime.browser.withCall("call", () => undefined);
-    },
-  });
-  browserGateway.provision(ctx.cfg);
+  // Every tool server an executor reaches through the member gateway, wired in this order (src/control/wire/).
+  const { share, decision, sharedMaintainer } = wireSharing(ctx);
+  const { kb, ha, printer, ops } = wireHome(ctx);
+  const { deviceLinks, phone, userBrowser, macNative, ios, envs } = wireDevices(ctx);
+  const { schedule, taskKb, image, tts, browser: browserGateway } = wireAgentTools(ctx);
   const modelGateway = new MemberModelGateway(
     ctx.cfg,
     ctx.log,
-    ctx.share,
+    share,
     decision,
     kb,
     schedule,
