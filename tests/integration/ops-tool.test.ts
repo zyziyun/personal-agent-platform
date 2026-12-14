@@ -34,25 +34,7 @@ it("gives the owner's executors the deployment's figures as counts, and no membe
     token: "site-token-private",
   };
   const ops = new OpsGateway({ cfg, db: h.ctx.db, analytics, log: h.ctx.log, port: 0, website });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    ops,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { ops });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };

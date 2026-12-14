@@ -40,7 +40,7 @@ it("offers every account Jev's decision through its own MCP URL, keeping the key
   };
   const jev = new Jev(cfg, h.ctx.log);
   const decision = new DecisionGateway({ db: h.ctx.db, jev, log: h.ctx.log, port: 0 });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, decision);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { decision });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };

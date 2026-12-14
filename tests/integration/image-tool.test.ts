@@ -94,7 +94,7 @@ it("gives every account an image tool that draws with the control plane's own lo
     filesFor,
   });
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, hostTokens, image);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens, image });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
@@ -319,16 +319,7 @@ it("gives every account an image tool that draws with the control plane's own lo
       workspace: "/home/gem/workspace",
       filesFor,
     });
-    const keylessGateway = new MemberModelGateway(
-      cfg,
-      h.ctx.log,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      hostTokens,
-      keyless,
-    );
+    const keylessGateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens, image: keyless });
     await keylessGateway.start();
     try {
       const other = memberConfig(owner, "user_k", 18093);

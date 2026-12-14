@@ -92,20 +92,7 @@ it("offers an account the terminal on the Mac it linked, one shell per task, and
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { shell, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, macShell: shell });
   h.server.removeAllListeners("upgrade");

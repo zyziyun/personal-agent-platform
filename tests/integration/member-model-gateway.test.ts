@@ -154,7 +154,7 @@ it("sends only a GPT-assigned member to ChatGPT on its model, adding the control
     memberModelPort: 0,
     hostCodex: { ...h.ctx.cfg.hostCodex, chatgptUrl: `http://127.0.0.1:${port}/backend-api/codex/` },
   };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, hostTokens);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens });
   await gateway.start();
   try {
     const a = memberConfig(cfg, "user_alpha", 19082, "gpt-6.2-sol"),
@@ -332,7 +332,7 @@ it("waits out a brief ChatGPT rate limit before answering, but hands a usage cap
       chatgptUrl: `http://127.0.0.1:${(backend.address() as any).port}/backend-api/codex/`,
     },
   };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, hostTokens);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens });
   await gateway.start();
   try {
     const a = memberConfig(cfg, "user_alpha", 19082, "gpt-6.2-sol");
@@ -428,7 +428,7 @@ it("holds a request that comes before its account is loaded until it is, rather 
       chatgptUrl: `http://127.0.0.1:${(backend.address() as any).port}/backend-api/codex/`,
     },
   };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, hostTokens);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens });
   let loaded!: () => void;
   await gateway.start(
     new Promise<void>((resolve) => {
@@ -484,7 +484,7 @@ it("turns a member away once the day's tokens are used up, in a way neither clie
     hostCodex: { ...h.ctx.cfg.hostCodex, chatgptUrl: `http://127.0.0.1:${port}/backend-api/codex/` },
     claudeCode: { ...h.ctx.cfg.claudeCode, apiBaseUrl: `http://127.0.0.1:${port}` },
   };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, hostTokens);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { hostTokens });
   const resetsAt = Date.now() + 5 * 3600_000;
   let used = 99_999_999;
   gateway.quota = async () => ({ limit: 100_000_000, used, resetsAt, exceeded: used >= 100_000_000 });

@@ -107,20 +107,7 @@ it("offers an account its own Chrome on the Mac it linked, and sends the executo
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links });
   h.server.removeAllListeners("upgrade");
@@ -269,20 +256,7 @@ it("shows the page a task works in on the user's Chrome, and hands it to the per
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { browser, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, userBrowser: browser });
   h.server.removeAllListeners("upgrade");
@@ -474,20 +448,7 @@ it("lists every page of the Mac's AI Chrome in the workspace, opens the person's
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { browser, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, userBrowser: browser });
   h.server.removeAllListeners("upgrade");
@@ -655,20 +616,7 @@ it("carries a task that ended its turn waiting for the person on once they hand 
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { browser, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, userBrowser: browser });
   h.server.removeAllListeners("upgrade");

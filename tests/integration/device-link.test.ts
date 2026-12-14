@@ -101,20 +101,7 @@ it("links a Mac's phone to the account that linked it, over the socket the Mac d
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { phone, native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { phone, deviceLinks: links });
   h.server.removeAllListeners("upgrade");
@@ -349,20 +336,7 @@ it("keeps the executor's phone tools working through a Mac that is offline at fi
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   h.server.removeAllListeners("upgrade");
   h.server.on("upgrade", (req, socket, head) =>
@@ -553,20 +527,7 @@ it("works with a mobile-mcp that keeps no sessions (the real one)", async () => 
     (h.ctx.db.prepare("SELECT id AS v FROM owners WHERE username=?").get(name) as { v: string } | undefined)?.v ?? null;
   const links = new DeviceLinks(h.ctx.db, cfg, h.ctx.log);
   const { native } = macParts({ cfg, log: h.ctx.log, usernameOf: names, userIdOf: ids, links });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   h.server.removeAllListeners("upgrade");
   h.server.on("upgrade", (req, socket, head) =>

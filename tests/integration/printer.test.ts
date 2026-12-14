@@ -112,19 +112,7 @@ it("offers the home printer to the listed accounts only, rasterizing in the acco
     },
   });
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    printerGateway,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { printer: printerGateway });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };

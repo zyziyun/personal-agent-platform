@@ -167,22 +167,7 @@ it("reads shared libraries beside the personal one, and sends what fits to the l
       sharedKb: kbs,
     };
     const taskKb = new TaskKbGateway({ port: 0, log: h.ctx.log, runtimeFor: async () => runtime });
-    const gateway = new MemberModelGateway(
-      cfg,
-      h.ctx.log,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      taskKb,
-    );
+    const gateway = new MemberModelGateway(cfg, h.ctx.log, { taskKb });
     await gateway.start();
     taskKb.provision(owner);
     const call = async (name: string, args: unknown) =>

@@ -43,22 +43,7 @@ async function setup() {
     ]),
   );
   const taskKb = new TaskKbGateway({ port: 0, log: h.ctx.log, runtimeFor: async (id) => runtimes.get(id)! });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    taskKb,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { taskKb });
   await gateway.start();
   for (const rt of runtimes.values()) taskKb.provision(rt.cfg);
   const as =

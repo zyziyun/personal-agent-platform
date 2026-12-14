@@ -84,7 +84,7 @@ it("records a schedule the executor creates, with its kind and nothing it says",
     analytics: h.ctx.analytics,
   });
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, schedule);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { schedule });
   await gateway.start();
   try {
     const runtime = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };

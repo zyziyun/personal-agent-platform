@@ -16,22 +16,7 @@ async function setup() {
   });
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
   const history = new TaskKbGateway({ port: 0, log: h.ctx.log, runtimeFor: async () => h.ctx });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    history,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { taskKb: history });
   await gateway.start();
   const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
   history.provision(owner);

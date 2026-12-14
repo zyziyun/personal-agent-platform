@@ -138,20 +138,7 @@ it("signs in with the password manager in the Mac's Chrome, only on the saved si
     links,
     vaultFor: async () => vault,
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { macNative: native });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links });
   h.server.removeAllListeners("upgrade");

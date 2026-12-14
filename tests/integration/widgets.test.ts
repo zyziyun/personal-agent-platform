@@ -27,7 +27,7 @@ async function setup(h: TestHarness) {
   });
   store.widgets = new WidgetStore(h.ctx.cfg);
   h.ctx.share = store;
-  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
+  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, { share: store });
   await gateway.start();
   const owner = { ...h.ctx.cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
   store.provision(owner);

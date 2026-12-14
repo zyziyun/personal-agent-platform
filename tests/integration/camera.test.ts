@@ -401,18 +401,7 @@ it("adds the camera tools to pa_ha: pictures, pan/tilt, recordings and frames, w
     usernameOf: (id) => (id === "user_cora" ? "cora" : null),
     cameras,
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    gatewayHa,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { ha: gatewayHa });
   await gateway.start();
   try {
     const member = memberConfig(cfg, "user_cora", 18093);

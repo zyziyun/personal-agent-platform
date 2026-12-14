@@ -103,23 +103,7 @@ it("gives an iPhone's photos, reminders and calendar to the account signed in on
       },
     }),
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    native,
-    undefined,
-    undefined,
-    ios,
-  );
+  const gateway = new MemberModelGateway(cfg, log, { macNative: native, ios });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, ios });
   h.server.removeAllListeners("upgrade");

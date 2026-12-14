@@ -33,18 +33,7 @@ it("offers Home Assistant to the listed accounts only, the owner included only i
     haMcp: { backendUrl, secretsFile: keyFile, accounts: ["beth"], cameras: {} },
   };
   const ha = new HaGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    ha,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { ha });
   await gateway.start();
   try {
     const owner = Object.assign(cfg, { runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") });

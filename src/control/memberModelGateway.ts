@@ -142,6 +142,29 @@ export function dropEarlierToolImages(input: unknown): void {
 }
 
 /**
+ * What the gateway serves beside the model routes, by name: each tool's gateway (provisioned per
+ * runtime and reached by its URL prefix), and the host's ChatGPT login for GPT members. Any may be
+ * absent where the deployment offers none.
+ */
+export interface MemberGatewayTools {
+  share?: ShareStore;
+  decision?: DecisionGateway;
+  kb?: KbGateway;
+  schedule?: ScheduleGateway;
+  hostTokens?: Pick<HostTokenSource, "getTokens" | "invalidate">;
+  image?: ImageGateway;
+  browser?: BrowserGateway;
+  ha?: HaGateway;
+  printer?: PrinterGateway;
+  macNative?: MacNativeGateway;
+  tts?: TtsGateway;
+  taskKb?: TaskKbGateway;
+  ios?: IosDeviceGateway;
+  envs?: EnvGateway;
+  ops?: OpsGateway;
+}
+
+/**
  * Member capabilities authorize stateless inference on the member's one assigned model only:
  * a member assigned GPT gets the Responses route, sent to ChatGPT with the control plane's own
  * login added here on the host; a member assigned Claude gets the Messages API on that model
@@ -154,25 +177,44 @@ export class MemberModelGateway {
   private server: http.Server | null = null;
   /** Today's use of a member's daily tokens (src/control/quota.ts); once used up, nothing more reaches a model. */
   quota?: (userId: string) => Promise<QuotaStatus | null>;
+  private share?: ShareStore;
+  private decision?: DecisionGateway;
+  private kb?: KbGateway;
+  private schedule?: ScheduleGateway;
+  private hostTokens?: Pick<HostTokenSource, "getTokens" | "invalidate">;
+  private image?: ImageGateway;
+  private browser?: BrowserGateway;
+  private ha?: HaGateway;
+  private printer?: PrinterGateway;
+  private macNative?: MacNativeGateway;
+  private tts?: TtsGateway;
+  private taskKb?: TaskKbGateway;
+  private ios?: IosDeviceGateway;
+  private envs?: EnvGateway;
+  private ops?: OpsGateway;
   constructor(
     private cfg: Config,
     private log: Logger,
-    private share?: ShareStore,
-    private decision?: DecisionGateway,
-    private kb?: KbGateway,
-    private schedule?: ScheduleGateway,
-    private hostTokens?: Pick<HostTokenSource, "getTokens" | "invalidate">,
-    private image?: ImageGateway,
-    private browser?: BrowserGateway,
-    private ha?: HaGateway,
-    private printer?: PrinterGateway,
-    private macNative?: MacNativeGateway,
-    private tts?: TtsGateway,
-    private taskKb?: TaskKbGateway,
-    private ios?: IosDeviceGateway,
-    private envs?: EnvGateway,
-    private ops?: OpsGateway,
-  ) {}
+    tools: MemberGatewayTools = {},
+  ) {
+    ({
+      share: this.share,
+      decision: this.decision,
+      kb: this.kb,
+      schedule: this.schedule,
+      hostTokens: this.hostTokens,
+      image: this.image,
+      browser: this.browser,
+      ha: this.ha,
+      printer: this.printer,
+      macNative: this.macNative,
+      tts: this.tts,
+      taskKb: this.taskKb,
+      ios: this.ios,
+      envs: this.envs,
+      ops: this.ops,
+    } = tools);
+  }
   provision(cfg: Config): void {
     fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
     const file = path.join(cfg.dataDir, "model-token");

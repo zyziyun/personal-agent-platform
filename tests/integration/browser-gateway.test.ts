@@ -18,17 +18,7 @@ it("recovers only the authenticated account and reports recovery failure without
       if (fail) throw new Error("private URL and credentials");
     },
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    browser,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { browser });
   await gateway.start();
   try {
     const owner = {

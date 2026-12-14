@@ -76,24 +76,7 @@ export async function startEnvWorld() {
       write: async () => undefined,
     }),
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    mac.native,
-    undefined,
-    undefined,
-    ios,
-    envs,
-  );
+  const gateway = new MemberModelGateway(cfg, log, { macNative: mac.native, ios, envs });
   await gateway.start();
   Object.assign(h.ctx, { deviceLinks: links, envs: registry });
   h.server.removeAllListeners("upgrade");

@@ -20,7 +20,7 @@ it("gives every account a schedule tool that creates and manages its own schedul
     log: h.ctx.log,
     tasksFor: async (id) => (asked.push(id), h.ctx.tasks),
   });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, schedule);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { schedule });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
@@ -253,7 +253,7 @@ it("creates, lists, edits and removes a schedule's condition through the tool", 
   const h = await startHarness();
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
   const schedule = new ScheduleGateway({ port: 0, log: h.ctx.log, tasksFor: async () => h.ctx.tasks });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, schedule);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { schedule });
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };

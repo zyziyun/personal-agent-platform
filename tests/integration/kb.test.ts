@@ -30,7 +30,7 @@ it("offers the knowledge base to the owner and the listed members only, keeping 
   const backendUrl = `http://127.0.0.1:${(backend.address() as any).port}/mcp`;
   const cfg = { ...h.ctx.cfg, memberModelPort: 0, kbMcp: { backendUrl, secretsFile: keyFile, members: ["cora"] } };
   const kb = new KbGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, kb);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { kb });
   await gateway.start();
   try {
     // As in production: the owner is provisioned on the very config every member config is derived from.
@@ -181,7 +181,7 @@ it("saves a cited original into the asking account's workspace with kb_file, nev
     };
   };
   const kb = new KbGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null, files });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, kb);
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { kb });
   await gateway.start();
   try {
     Object.assign(cfg, { runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") });

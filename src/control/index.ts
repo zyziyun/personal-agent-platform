@@ -600,16 +600,14 @@ async function main(): Promise<void> {
   const { kb, ha, printer, ops } = wireHome(ctx);
   const { deviceLinks, phone, userBrowser, macNative, ios, envs } = wireDevices(ctx);
   const { schedule, taskKb, image, tts, browser: browserGateway } = wireAgentTools(ctx);
-  const modelGateway = new MemberModelGateway(
-    ctx.cfg,
-    ctx.log,
+  const modelGateway = new MemberModelGateway(ctx.cfg, ctx.log, {
     share,
     decision,
     kb,
     schedule,
-    ctx.hostTokens,
+    hostTokens: ctx.hostTokens,
     image,
-    browserGateway,
+    browser: browserGateway,
     ha,
     printer,
     macNative,
@@ -618,7 +616,7 @@ async function main(): Promise<void> {
     ios,
     envs,
     ops,
-  );
+  });
   // Phone notifications: one key pair and one subscription store for every account.
   ctx.push = new PushService({
     db: ctx.db,

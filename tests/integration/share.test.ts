@@ -24,7 +24,7 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
     userIdOf: (name) => lookup("SELECT id AS v FROM owners WHERE username=?", name),
   });
   h.ctx.share = store;
-  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
+  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, { share: store });
   await gateway.start();
   try {
     const owner = { ...h.ctx.cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
@@ -179,7 +179,7 @@ it("the sandbox pa-share CLI publishes, lists and deletes through the gateway", 
     userIdOf: (n) => (n === "owner" ? "owner_1" : null),
   });
   h.ctx.share = store;
-  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
+  const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, { share: store });
   await gateway.start();
   const tool = fs.mkdtempSync(path.join(os.tmpdir(), "pa-share-cli-"));
   try {

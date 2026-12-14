@@ -42,7 +42,7 @@ beforeAll(async () => {
   });
   h.ctx.share = store;
   h.ctx.tasks.setSharepages((id) => store.list(id));
-  gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
+  gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, { share: store });
   await gateway.start();
   const owner = {
     ...h.ctx.cfg,

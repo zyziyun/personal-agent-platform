@@ -216,18 +216,7 @@ it("adds ha_history to pa_ha: statistics for sensors, state changes and run time
     usernameOf: (id) => (id === "user_cora" ? "cora" : null),
     history,
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    gatewayHa,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { ha: gatewayHa });
   await gateway.start();
   try {
     const member = memberConfig(cfg, "user_cora", 18094);
@@ -387,18 +376,7 @@ it("adds the dashboard's names to GetLiveContext and ha_history, exposed entitie
     history,
     dashboard,
   });
-  const gateway = new MemberModelGateway(
-    cfg,
-    h.ctx.log,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    gatewayHa,
-  );
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { ha: gatewayHa });
   await gateway.start();
   try {
     const member = memberConfig(cfg, "user_cora", 18095);
