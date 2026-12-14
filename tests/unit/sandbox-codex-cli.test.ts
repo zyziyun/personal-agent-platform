@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { SandboxContainer } from "../../src/control/sandbox/container.js";
+import { codexRequirementsToml } from "../../src/control/sandbox/seed.js";
 import type { SandboxNode } from "../../src/control/sandbox/node.js";
 import { Logger } from "../../src/common/logger.js";
 import { testConfig } from "../helpers/harness.js";
@@ -43,5 +44,28 @@ describe("the pinned sandbox Codex CLI", () => {
     const { cfg, execs, container } = setup("pinned");
     expect((await container.ensureCodexCli()).installed).toBe(false);
     expect(execs.map((e) => e.argv[0])).toEqual([cfg.sandbox.codexBin, "ln"]);
+  });
+});
+
+describe("the managed Codex policy", () => {
+  it("goes in on stdin, so its capability URLs never appear in a process list", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "codex-policy-"));
+    dirs.push(dir);
+    const cfg = testConfig(dir, 19080);
+    const execs: { argv: string[]; user: string; stdin?: string }[] = [];
+    const node = {
+      exec: async (_name: string, req: { argv: string[]; user: string; stdin?: string }) => {
+        execs.push(req);
+        return { code: 0, stdout: "", stderr: "" };
+      },
+    } as unknown as SandboxNode;
+    const container = new SandboxContainer(cfg, new Logger("error", undefined, false), node);
+    await container.enforceCodexIsolation();
+    const [run] = execs;
+    expect(run!.user).toBe("root");
+    expect(run!.argv).toHaveLength(4);
+    expect(run!.stdin).toBe(codexRequirementsToml(cfg));
+    expect(run!.stdin).toContain("[mcp_servers.");
+    expect(run!.argv.join("\n")).not.toContain("[mcp_servers.");
   });
 });

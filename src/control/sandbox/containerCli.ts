@@ -88,7 +88,10 @@ async function linkCodexOnPath(ctx: ContainerContext): Promise<void> {
     });
 }
 
-/** A separate managed policy avoids rewriting the user's persistent config. */
+/**
+ * A separate managed policy avoids rewriting the user's persistent config. The policy names
+ * capability URLs, so it goes in on stdin: an argv shows up in `ps` on the node and in the box.
+ */
 export async function enforceCodexIsolation(ctx: ContainerContext): Promise<void> {
   const { box, cfg } = ctx;
   const script = `import os, pathlib, sys, tempfile
@@ -103,17 +106,17 @@ os.chown(directory, 0, 0)
 os.chmod(directory, 0o755)
 with tempfile.NamedTemporaryFile(mode='w', dir=directory, delete=False) as f:
     temporary = f.name
-    f.write(sys.argv[2])
+    f.write(sys.stdin.read())
 try:
     os.chmod(temporary, 0o644)
     os.replace(temporary, target)
 finally:
     if os.path.exists(temporary): os.unlink(temporary)
 `;
-  const result = await box.execInSandbox(
-    ["python3", "-c", script, CODEX_ISOLATION_MARKER, codexRequirementsToml(cfg)],
-    { user: "root" },
-  );
+  const result = await box.execInSandbox(["python3", "-c", script, CODEX_ISOLATION_MARKER], {
+    user: "root",
+    stdin: codexRequirementsToml(cfg),
+  });
   if (result.code !== 0)
     throw new Error(`Cannot enforce sandbox Codex MCP isolation: ${result.stderr.trim() || result.stdout.trim()}`);
 }
