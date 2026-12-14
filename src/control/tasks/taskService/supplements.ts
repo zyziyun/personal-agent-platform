@@ -5,6 +5,7 @@ import { formatRelevance, formatTimeline, timeline } from "../context.js";
 import { answerLanguage } from "../../locale.js";
 import { t } from "../../i18n/index.js";
 import { TaskRow, TERMINAL, DISPATCHED } from "./shared.js";
+import { buildSupplementPrompt } from "./prompts.js";
 import type { TaskStore } from "./store.js";
 
 /**
@@ -90,15 +91,24 @@ export class SupplementRouter {
           const result = await this.store.agent.appendTurnInput(
             this.store.executor(parent),
             parent.turn_id,
-            `${handed ? `When the user sent this supplement, ${handed} browser tab(s) were still waiting on them (taken over, or where you had asked them to act); they have now been handed back to you automatically, and a browser_request_human that was waiting has returned, so you can carry on directly as the supplement says. Ask for a takeover again only if they really must act by hand.\n\n` : ""}This is the user's supplement to the current task, sent at ${new Date(row.created_at).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })} (the same matter, not a new task). First work out what they mean, then carry on: if they corrected something or changed a condition (date, place, subject, quantity, etc.), adjust to the new requirement, and the approach and conclusions based on the old condition no longer hold; if they added a requirement or information, fold it in and complete everything together; if they ask you to stop or do something else, do so. Parts already done that are still valid need not be redone. The final reply follows the latest requirement and gives the complete result: carry over content you sent before that is still valid, and leave out anything that has been overturned. Use whatever files, browser and tools the user's request needs; the dispatcher's resource hints do not limit you.\n\nRecent conversation in the main session (in time order; ▶ is this supplement):\n${formatTimeline(
-              timeline(
-                this.store.rows().filter((t) => this.store.ownerId(t) === this.store.ownerId(row)),
-                row,
-                6,
+            buildSupplementPrompt({
+              handed,
+              sentAt: row.created_at,
+              timeline: formatTimeline(
+                timeline(
+                  this.store.rows().filter((t) => this.store.ownerId(t) === this.store.ownerId(row)),
+                  row,
+                  6,
+                ),
+                Date.now(),
+                plan.jev,
               ),
-              Date.now(),
-              plan.jev,
-            )}${plan.jev ? `\n\nJev's per-task relevance and routing suggestion (background only):\n${formatRelevance(plan.jev, (id) => this.store.get(id)) ?? "none"}` : ""}\n\nThe dispatcher's judgment (background only): ${JSON.stringify({ title: plan.title, description: plan.description, decision: plan.decision })}${dependencies.length ? `\n\nResults of the completed tasks this supplement needs: ${JSON.stringify(dependencies.map((t) => ({ id: t!.id, result: t!.result?.slice(0, 16000) })))}` : ""}\n\nThe user's supplement:\n\n${row.input_text}\n\n${answerLanguage(this.store.locale(), true)}`,
+              relevance: plan.jev ? (formatRelevance(plan.jev, (id) => this.store.get(id)) ?? "none") : null,
+              plan,
+              dependencies: dependencies as TaskRow[],
+              input: row.input_text,
+              language: answerLanguage(this.store.locale(), true),
+            }),
             JSON.parse(row.attachments_json),
             resources.includes("browser"),
           );
