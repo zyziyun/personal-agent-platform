@@ -4,8 +4,8 @@
  *
  * Scope is deliberately narrow. Only Chromium is released: the container, Codex,
  * the terminal, code-server and Jupyter are never stopped here, and this module
- * never talks to Docker itself. It aggregates four reasons a browser must stay up
- * (agent turns, human viewers, in-flight proxied browser traffic, operator pins)
+ * never talks to Docker itself. It aggregates five reasons a browser must stay up
+ * (agent turns, human viewers, in-flight proxied browser traffic, holds, pins)
  * and, once all of them are gone for `idleMs`, snapshots the browser and releases
  * it through an injected runtime. The next caller that reserves a lease and
  * awaits `ready()` gets the browser rebuilt from that snapshot.
@@ -304,7 +304,7 @@ export interface BrowserLifecycleOptions {
 
 const DEFAULTS = {
   enabled: true,
-  idleMs: 5 * 60_000,
+  idleMs: 180_000,
   releaseWhenIdle: true,
   viewerTtlMs: 60_000,
   retryDelayMs: 60_000,

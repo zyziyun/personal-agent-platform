@@ -201,8 +201,8 @@ HTTP、SSE、WebSocket、文件预览、上传、终端与浏览器都走同一�
 helper 内、紧挨着信号发生。
 
 - **状态机**（`src/control/browser/lifecycle.ts`）：`awake / idle / snapshotting / asleep / restoring / error`。
-  聚合四类占用：主 turn（整轮同步租约）、观看者（可见面板心跳、TTL 过期）、进行中的浏览器
-  HTTP/WS 调用、以及操作者 pin。默认空闲 5 分钟后进入 `snapshotting`。
+  聚合五类占用：主 turn（整轮同步租约）、观看者（可见面板心跳、TTL 过期）、进行中的浏览器
+  HTTP/WS 调用、显式 hold、以及操作者 pin。默认空闲 180 秒后进入 `snapshotting`。
 - **竞态防护**：租约同步预留在任何 `await` 之前；快照后再**重新核对**租约，若中途有新增占用则
   **取消停止**。睡眠与恢复串行且 single-flight，`epoch` 防止迟到的探测覆盖新状态。`status()`
   是纯内存只读，永不唤醒、也不顺延空闲。

@@ -197,7 +197,7 @@ export function buildBackendHeaders(ctx: RequestContext, req: http.IncomingMessa
     if (HOP_BY_HOP.has(lower)) continue;
     if (STRIPPED_REQUEST_HEADERS.has(lower)) continue;
     // Control-plane and node headers are only ever set here, never taken from the client.
-    if (lower.startsWith("x-pa-") || lower.startsWith("x-pa-")) continue;
+    if (lower.startsWith("x-pa-")) continue;
     headers[key] = value;
   }
   const cookie = filterBackendCookie(req.headers.cookie);
@@ -275,7 +275,7 @@ function backendRequestLine(req: http.IncomingMessage, ctx: RequestContext, back
     if (value === undefined) continue;
     const lower = key.toLowerCase();
     if (STRIPPED_REQUEST_HEADERS.has(lower)) continue;
-    if (lower.startsWith("x-pa-") || lower.startsWith("x-pa-")) continue;
+    if (lower.startsWith("x-pa-")) continue;
     if (Array.isArray(value)) {
       for (const v of value) lines.push(`${key}: ${v}`);
     } else {

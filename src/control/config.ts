@@ -648,7 +648,7 @@ export function loadConfig(): {
         }),
         arch: envStr("PA_BROWSER_BUILD_ARCH", "aarch64"),
       },
-      // A five minute default keeps a browser that nobody is looking at from
+      // A 180 s default keeps a browser that nobody is looking at from
       // holding hundreds of MB of renderer memory; the floor stops a
       // misconfiguration from thrashing the browser on every navigation.
       idleMs: Math.max(30_000, envInt("PA_BROWSER_IDLE_SECONDS", 180) * 1000),
