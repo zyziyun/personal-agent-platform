@@ -1,7 +1,7 @@
 export const http = {
   common: {
     signInFirst: "请先登录",
-    originDenied: "出处站点不被允许",
+    originDenied: "请求的 origin 不被允许",
     ownerOnly: "此操作仅限所有者",
     useMainChat: "请通过主会话提交任务",
     badDays: "请选择 7、30 或 90 天",

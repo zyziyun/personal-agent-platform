@@ -1484,11 +1484,11 @@ def test_lock_is_exclusive_and_released() -> None:
 
 @test
 def test_lock_paths_derive_from_the_snapshot_path() -> None:
-    assert_eq(rt.lock_path_for("/a/b/snap.json"), "/a/b/snap.json.lock", "锁路径应生成自快照路径")
+    assert_eq(rt.lock_path_for("/a/b/snap.json"), "/a/b/snap.json.lock", "锁路径应由快照路径生成")
     assert_eq(
         rt.restore_state_path_for("/a/b/snap.json"),
         "/a/b/snap.json.restore.json",
-        "进度记录路径应生成自快照路径",
+        "进度记录路径应根据快照路径得出",
     )
 
 

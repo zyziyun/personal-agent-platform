@@ -13,11 +13,11 @@
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `PA_PORT` / `PA_BIND` | `4992` / `127.0.0.1` | 控制层监听地址 |
-| `PA_UI_PORT` | `4991` | 界面层端口（本机开发时允许 `localhost:<端口>` 作为控制台出处） |
-| `PA_EDGE_PORT` / `PA_CONTROL_URL` / `PA_WORKSPACE_ORIGIN` | `4991` / `http://127.0.0.1:4992` / 空 | 界面层 edge 的监听端口、控制面地址、允许嵌入的工作区出处（CSP） |
+| `PA_UI_PORT` | `4991` | 界面层端口（本机开发时允许 `localhost:<端口>` 作为控制台 origin） |
+| `PA_EDGE_PORT` / `PA_CONTROL_URL` / `PA_WORKSPACE_ORIGIN` | `4991` / `http://127.0.0.1:4992` / 空 | 界面层 edge 的监听端口、控制面地址、允许嵌入的工作区 origin（CSP） |
 | `PA_PRIMARY_HOST` / `PA_WORKSPACE_HOST` | `agent.personalagent.example` / `agent-workspace.personalagent.example` | 控制台与工作区的精确域名。**自行部署必须覆盖**；`.env.example` 使用 `agent.example.com` / `workspace.example.com` 占位 |
 | `PA_LEGACY_PRIMARY_HOST` | 空 | 旧主站域名，设置后只跳转到新主站 |
-| `PA_ALLOWED_HOSTS` / `PA_PRIMARY_ORIGINS` / `PA_WORKSPACE_ORIGINS` | 空 | 在两个精确域名之外额外放行的 Host、控制台出处与工作区出处（逗号分隔） |
+| `PA_ALLOWED_HOSTS` / `PA_PRIMARY_ORIGINS` / `PA_WORKSPACE_ORIGINS` | 空 | 在两个精确域名之外额外放行的 Host、控制台 origin与工作区 origin（逗号分隔） |
 | `PA_TRUST_CF_CONNECTING_IP` | `0` | 仅当请求确实经过会覆盖 `CF-Connecting-IP` 的可信反向代理时设为 `1`，否则限速可被伪造头绕过 |
 | `PA_ALLOW_INSECURE_LOOPBACK_COOKIES` | `1` | 仅 localhost 明文访问时允许不带 `Secure` 的 cookie |
 | `PA_MEMBER_MODEL_PORT` | `4996` | 成员模型网关端口（沙箱经 `host.docker.internal` 回连） |

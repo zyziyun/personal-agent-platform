@@ -29,7 +29,7 @@ export const agent: typeof zh = {
     failed: (reason: string) => `実行に失敗しました：${reason}`,
     codexEnded: (status: string) => `Codex のターンの終了状態：${status}`,
     stopTimedOut: (minutes: number) => `停止を要求してから ${minutes} 分たっても終了していません`,
-    crossHarnessFork: "Codex と Claude Code の会話は互いに生成できません",
+    crossHarnessFork: "Codex と Claude Code の会話は互いに fork できません",
   },
   stop: {
     queuedCancelled: "ユーザーが待機中のターンを取り消しました",

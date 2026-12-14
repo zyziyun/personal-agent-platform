@@ -26,7 +26,7 @@ export const agent = {
     failed: (reason: string) => `执行失败：${reason}`,
     codexEnded: (status: string) => `Codex 轮次结束状态：${status}`,
     stopTimedOut: (minutes: number) => `停止请求发出后 ${minutes} 分钟仍未结束`,
-    crossHarnessFork: "Codex 与 Claude Code 会话不能互相生成",
+    crossHarnessFork: "Codex 与 Claude Code 会话不能互相 fork",
   },
   stop: {
     queuedCancelled: "用户取消了排队中的轮次",

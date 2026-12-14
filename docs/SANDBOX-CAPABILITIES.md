@@ -6,7 +6,7 @@
 - 控制台里「接口与 MCP」标签页会在运行时重新抓取同一份文档，可随时查看最新结果。
 - 所有接口都通过伴随域名 `agent-workspace.personalagent.example` 暴露，并且**每一条路径都要求
   owner 会话**（未登录返回 401）；`/v1/*`、`/mcp`、`/cdp/*`、`/jupyter`、`/code-server/`、
-  `/vnc/*`、`/terminal`、`/browser-ui` 与 WebSocket 升级全部经过同一鉴权与出处校验。
+  `/vnc/*`、`/terminal`、`/browser-ui` 与 WebSocket 升级全部经过同一鉴权与origin 校验。
 - 控制台里还提供受限的「接口调用」面板：只允许访问沙箱自身的 `/v1`、`/mcp`、`/cdp`、`/json`
   路径，不能借此发起任意宿主机请求。
 

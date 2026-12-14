@@ -382,7 +382,7 @@ def cmd_news(args):
         if market == "CN" and cn_kind(ex, code) == "stock":
             import akshare as ak
             for r in ak.stock_news_em(symbol=code).to_dict("records")[: args.limit]:
-                items.append({"title": r.get("新闻标题"), "time": str(r.get("发布时间")), "source": r.get("文章出处"),  # i18n-exempt: akshare's own Chinese column names
+                items.append({"title": r.get("新闻标题"), "time": str(r.get("发布时间")), "source": r.get("\u6587\u7ae0\u6765\u6e90"),  # i18n-exempt: akshare's own Chinese column names
                               "url": r.get("新闻链接"), "summary": str(r.get("新闻内容") or "")[:300]})  # i18n-exempt: akshare's own Chinese column names
             source = "eastmoney via akshare"
         else:

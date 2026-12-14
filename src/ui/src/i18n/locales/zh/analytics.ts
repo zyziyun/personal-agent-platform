@@ -192,7 +192,7 @@ export const analytics = {
     app_open: "打开应用",
     page_view: "浏览页面",
     auth_view: "登录/注册页曝光",
-    attribution: "上报出处链接",
+    attribution: "上报推广渠道链接",
     signup: "注册",
     login: "登录",
     login_failed: "登录失败",

@@ -50,12 +50,12 @@
   而是在同一执行会话里自动另起一轮接着做：执行者先核对哪些操作已经生效（会话记录、任务目录、浏览器标签、已发送/提交/预订/购买/发布的内容），
   不重复做，再完成任务并给出完整结果；被截断时还没开始的轮次，会把原消息完整重发。每个任务最多自动续跑 2 次，
   再被截断才停在「结果待核对」；配件（beth）的语音任务不续跑。
-- **执行权限**：沙箱内 Codex 默认完整访问且不请求审批（`approval_policy=never`，新建、恢复、生成线程与每次执行都显式设置）；
+- **执行权限**：沙箱内 Codex 默认完整访问且不请求审批（`approval_policy=never`，新建、恢复、fork 线程与每次执行都显式设置）；
   权限只作用于容器，不开放宿主机，也不解除 MCP 隔离。派单器不指定或限制执行者的资源。
 
 ### 追问与选择
 
-派单器不预先追问，先启动执行。执行者查过已有资料与必要出处后，只有缺少无法合理默认的用户独有条件时才提问，
+派单器不预先追问，先启动执行。执行者查过已有资料与必要资料后，只有缺少无法合理默认的用户独有条件时才提问，
 可先完成不依赖答案的部分。问题显示为「等待你补充」，直接在主输入框回答会续接原执行会话。
 
 需要用户拍板时，回答末尾可带一个 ```` ```choices ```` 代码块（JSON 列表或每行一项），显示为可点选的答案；
@@ -161,7 +161,7 @@ owner 在配置「用户支持」下的「回复反馈」看最近 200 条（账
   落后多久（`src/ui/src/staleBuild.ts`）：打开控制台和每次切回前台（最多十分钟一次）时取一次线上页面比对入口文件名；不一样时，本机记下这个构建第一次被发现落后的时间（localStorage `pa.behindSince`，追上即清除），每遇到一个更新的线上构建报一次 `stale_build`（`behind_min` 为从第一次发现算起的分钟数，`switched`）；从第一次发现起超过 3 小时仍落后，而且没有正在输入、发送中或未发出的消息，就丢掉保存的页面、整页重载成线上版本（与接口不兼容时同一套，五分钟内只做一次）。App 多半是从后台恢复而不是重新打开，靠这条才不会长期停在旧版。
   网络不通时保存的页面照样打开。这时登录状态无法核对，
   不显示登录表单，而显示「现在连不上 Personal Agent」（区分设备没联网与服务器连不上）和「重试」；之后第一次核对成功即整页重载，
-  换成最新线上界面。`/api` 与其他出处从不经过缓存，所以离线时不显示任务数据。App（Android WebView、iOS WKWebView）
+  换成最新线上界面。`/api` 与其他 origin从不经过缓存，所以离线时不显示任务数据。App（Android WebView、iOS WKWebView）
   与浏览器/主屏幕版共用这一机制；从没联网打开过的设备仍无保存的页面。
 - 配置页「助理设定 · SOUL.md」编辑助理的身份、语气与行为。原文保存在数据目录的 `SOUL.md`（0600，不进 Git，沙箱不可写），
   通过 Codex `developerInstructions` 注入主会话规划及所有执行线程（新建、resume、fork），下次规划或执行时读取最新内容。
@@ -204,7 +204,7 @@ owner 在配置「用户支持」下的「回复反馈」看最近 200 条（账
   直派不识别定时任务，「每天提醒我…」这类由执行会话的定时工具建立。派单日志的计划带 `Routed by Jev directly` 简述。
   依据：2026-10 线上 1028 条派单里，Jev 概率 >0.9 的 382 条与派单器最终决定一致 96.6%（≤0.9 时为 76.6%）。
 - **推理强度「自动」**：账号的推理强度为「自动」（所有账号的默认）时，新任务和续接（`resume`）的任务由 Jev 按这件事要做多深来定推理强度
-  （直接回答/简单查询 → `low`，几步操作或有明确目标的检索 → `medium`，多出处调研、非平凡的编码或排错 → `high`，长时间开放式调研或复杂工程 → `xhigh`；
+  （直接回答/简单查询 → `low`，几步操作或有明确目标的检索 → `medium`，跨多个信息源调研、非平凡的编码或排错 → `high`，长时间开放式调研或复杂工程 → `xhigh`；
   不按消息长短判断）。只在模型支持的 `low` / `medium` / `high` / `xhigh` 里选（成员只在 `low` / `medium` / `high` 里选），`max` 等更贵的档位只能手动选。
   - **怎么问**：有候选时作为同一个 Jev 请求里的一道题（`effort`，可选题：答得不合规只丢这一题，不影响路由），无额外请求和等待；
     账号的第一个任务（没有候选）单独问一次，和派单器并行；手动「引用任务」且被引用任务已结束（`resume`）时单独问一次，最多等
@@ -299,7 +299,7 @@ owner 在配置「用户支持」下的「回复反馈」看最近 200 条（账
   `/vault`、`/usage`、`/analytics`、`/gadget` 与 `/settings`（仅 owner）、`/workspace`（叠加在页面上，关闭即后退）。
 - **工作区路径**：`<工作区域名>/u/<用户名>/...`（owner 为 `/u/owner`，兼容旧的根路径与 `/u/<账号散列>`），无需新增 DNS、TLS 或
   tunnel。前缀与工作区会话账号不一致时 401；不带前缀的子资源（如 `/jupyter/static/...`）按会话账号路由；环境启动失败时拒绝连接，
-  绝不退回 owner 沙箱。各账号共用同一工作区出处，因此同一浏览器先后登录不同账号时，工作区页面的浏览器端存储共用，
+  绝不退回 owner 沙箱。各账号共用同一工作区 origin，因此同一浏览器先后登录不同账号时，工作区页面的浏览器端存储共用，
   沙箱文件、进程与记忆的隔离不受影响。
 - **创建账号**：`node --env-file=var/runtime.env bin/create-user.mjs <用户名>`（Quickstart 用 `.env`；compose 见部署文档）。
   随机密码写入 `var/user-secrets/<用户名>.txt`（0600），命令不打印密码、不覆盖已有账号。
@@ -432,9 +432,9 @@ owner 在配置「用户支持」下的「回复反馈」看最近 200 条（账
   AI 看不到值。密码只填进 `type=password` 的框，步骤总从重新加载的页面开始；提交后清空残留密码框，填写期间任何任务不能读写该标签页。
 - 出错时 AI 得到出错步骤与原因（不含凭据），同一标签页最多重试 3 次，之后请用户在浏览器里登录。AI 读取页面后用
   `browser_login_report` 报告结果，成功步骤按网站记录并在之后复用；没有步骤时退回自动识别输入框。
-- 沙箱浏览器不打开本控制台（`PA_PRIMARY_HOST`），也不为它或工作区出处（`PA_WORKSPACE_HOST`）登录或请用户登录：
-  `browser_navigate`、`browser_tab_new` 拒绝控制台地址，`browser_login`、`browser_request_human` 在这两个出处上拒绝，并告诉 AI
-  控制台里的东西用自己的工具取（摄像头录像用 `camera_recording_clip` 等）。工作区出处上的公开分享页照常可看。
+- 沙箱浏览器不打开本控制台（`PA_PRIMARY_HOST`），也不为它或工作区 origin（`PA_WORKSPACE_HOST`）登录或请用户登录：
+  `browser_navigate`、`browser_tab_new` 拒绝控制台地址，`browser_login`、`browser_request_human` 在这两个 origin 上拒绝，并告诉 AI
+  控制台里的东西用自己的工具取（摄像头录像用 `camera_recording_clip` 等）。工作区 origin上的公开分享页照常可看。
   这样不会出现「AI 用浏览器打开自己、再请用户登录自己」的嵌套。
 - 按页面所在网站查找账号：恰好一个时直接填写提交，这期间这次登录请求算密码器的、不算用户的：任务卡、主会话的「轮到你」、计数和手机通知都不出现（`ctx.vaultSigningIn`），密码器填写失败或同一标签页 3 次后才交给用户；没有或有多个时，任务卡里出现一张独立的「密码器」卡片（与任务浏览器卡片分开），
   可选择已保存账号、当场输入一次（默认存入密码器）或用 Google 登录；想自己登录就点任务浏览器卡片上的「去浏览器操作」。
@@ -539,7 +539,7 @@ owner 容器休眠期间新成员的端口隔离规则先记下，容器下次�
 
 ## 6. 工作区
 
-工作区是伴随出处上的一台「小电脑」，外观参照 macOS：顶部菜单栏（当前应用、新标签页、时钟、关闭），中间桌面与一个应用窗口，
+工作区是伴随 origin 上的一台「小电脑」，外观参照 macOS：顶部菜单栏（当前应用、新标签页、时钟、关闭），中间桌面与一个应用窗口，
 底部程序坞（沙盒浏览器、Mac 浏览器、终端、文件、编辑器、笔记本、预览、手机；owner 另有接口与 MCP）。红、黄按钮把窗口收回桌面并卸载页面，绿按钮全屏。
 两个浏览器分开：「沙盒浏览器」（指南针图标）是云端沙箱的桌面（noVNC，`pa_tabs`）；「Mac 浏览器」（笔记本电脑图标）是连接的 Mac 上 AI 专用的 Chrome（`pa_mac_native` 的浏览器工具，见「Mac 上的浏览器」）。
 手机上程序坞的图标按宽度缩小，360 宽也不用横向滚动。
@@ -583,10 +583,10 @@ owner 容器休眠期间新成员的端口隔离规则先记下，容器下次�
   （苹果地图、高德、百度、Google 地图、Waze），选择记在本机 `localStorage`，卡片上「换」可重选。地图由控制面代取，浏览器不直连地图服务：
   配置 `PA_GOOGLE_MAPS_API_KEY` 时是一张 Google 静态地图（`/api/map/static`，标记由 Google 绘制，国内偏移由 Google 处理；
   控制面不缓存图片，只靠浏览器缓存一天，坐标最多缓存 30 天，符合 Google 条款），取图失败时退回 OpenStreetMap；
-  否则用 OpenStreetMap 瓦片（`/api/map/tiles/…`，控制面缓存）。界面经 `GET /api/map` 得知当前地图出处。
+  否则用 OpenStreetMap 瓦片（`/api/map/tiles/…`，控制面缓存）。界面经 `GET /api/map` 得知当前地图瓦片从哪来。
   坐标只用查到的数值，查不到只给地址。
 - **图片留在设备上**：消息、文件卡片、图文卡片与预览里的工作区图片和网上图片取回后存一份在本设备（`src/ui/src/imageStore.ts`，
-  浏览器或 App web view 的 IndexedDB，只属于主站出处；按账号分开，退出登录即删，换账号不显示上一个账号的图；合计 200 MB / 800 张，超出按最近显示淘汰），
+  浏览器或 App web view 的 IndexedDB，只属于主站 origin；按账号分开，退出登录即删，换账号不显示上一个账号的图；合计 200 MB / 800 张，超出按最近显示淘汰），
   再次打开控制台或 App 冷启动时**直接从设备显示、不等网络**。工作区图片的路径不带版本，所以显示之后在后台带上已存版本问一次是否变了
   （`/api/documents/image?known=<ETag>`，未变回 304、不传内容；判断要到该账号沙箱读文件信息，常要一秒以上，这一步以前挡在显示前面）：
   文件被重写时新图取回后替换所有显示处并存下，文件已删时删掉存的那份（下次打开显示取不到）。网上图片按地址视为不变，一周内不再询问，
@@ -600,7 +600,7 @@ owner 容器休眠期间新成员的端口隔离规则先记下，容器下次�
   `pull`/`list`/`delete` 同理。组件**只属于本账号**：执行提示词列出本账号的组件（最近改的 20 个，名字、标题、说明），要求先复用或改进已有的，改动保持数据形状向后兼容（旧消息仍用旧数据）。
   消息里写 ```` ```widget {"component": 名字, "title"?: 标题, "data": 数据} ```` 嵌入（名字不合法或 JSON 坏了按代码块显示）。
   控制台（`src/ui/src/widgetBlocks.ts`、`components/WidgetCard.tsx`）在卡片进入视野附近时申请伴随站票据，把 `https://<工作区域名>/u/<用户名>/widgets/<名字>/` 放进
-  `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"` 的 iframe：只有该账号的工作区会话能取到（其他账号 401），响应带 `sandbox` CSP（不透明出处，
+  `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"` 的 iframe：只有该账号的工作区会话能取到（其他账号 401），响应带 `sandbox` CSP（不透明 origin，
   拿不到工作区 cookie、不能同源调用）与只允许主站嵌入的 `frame-ancestors`；不读沙箱，显示消息不会唤醒沙箱。服务端在页面 `<head>` 最前注入运行时
   （`src/control/widgets/widgetRuntime.ts`，`window.pa`），运行时只与外层控制台用 postMessage 通信（控制台只认来自该 iframe 的消息）：
   控制台交给它消息里的 `data`、标题、账号（`user`）、界面语言和主题（`--pa-bg`/`--pa-surface`/`--pa-text`/`--pa-accent` 等具体色值，跟随深浅切换）；高度随内容自适应（60–1600 px）；
@@ -608,7 +608,7 @@ owner 容器休眠期间新成员的端口隔离规则先记下，容器下次�
   `pa.ai.decide` → `POST /api/widgets/decide`（与 sharepage `.decide` 相同的 Jev 决策，记入本账号的 `decision_events`，每分钟 30 次），
   `pa.fetch` → `POST /api/widgets/fetch`（由本账号沙箱发出，只许公网地址、每次重定向都复查，≤2 MB，不带浏览器 cookie，每分钟 60 次；不许设置 Host、Cookie 等头），
   `pa.send(text)` 把文字放进主会话输入框（接在已有文字后、聚焦，**由人确认发送**，不自动发出），`pa.open(url)` 新标签页打开 http(s) 链接。
-  组件页面本身也能直接联网（CSP 不限制连接，受各站 CORS 约束）。伴随站对写请求与 WebSocket 都核对 Origin，组件的不透明出处（`null`）够不到终端、文件等沙箱入口。
+  组件页面本身也能直接联网（CSP 不限制连接，受各站 CORS 约束）。伴随站对写请求与 WebSocket 都核对 Origin，组件的不透明 origin（`null`）够不到终端、文件等沙箱入口。
   票据失败或 12 秒内没有握手时卡片显示一行提示，并可展开原始数据，不影响消息其余部分；每张卡片同时最多 4 个调用。主控制台 `GET /api/widgets` 列出本账号的组件。
 
 ### 链接
@@ -702,7 +702,7 @@ App 打开系统全屏的「存储到文件」选择器，选好位置后提示�
   最终回复只写一两行查了什么，并以单独一行 `<!--nothing-to-report-->` 结尾。这样的一次运行不发手机通知、不出现在主会话里
   （任务视图 `quiet: true`），只留在该定时任务的运行记录中，标记本身不显示。执行会话以空的最终回复结束时按同样处理，
   途中说过的话不会被当成结果（2026-11-13：约定「未达标不要发消息」后，两个好价监控以空回复结束，主会话里显示成一句计划和「没有返回文字结果」）。
-- **查不了不算没变化**：网站拒绝访问、页面打不开或读不出数字，且试过任务允许的其他出处仍查不到时，执行会话写一两行「哪里没查到、用户可以怎么办」
+- **查不了不算没变化**：网站拒绝访问、页面打不开或读不出数字，且试过任务允许的其他信息源仍查不到时，执行会话写一两行「哪里没查到、用户可以怎么办」
   （换一家店或链接、自己打开一次该网站），以单独一行 `<!--could-not-check-->` 结尾，标记不显示。连续查不到的第 1 次、第 3 次通知，之后每 7 次通知一次，
   其余只留在运行记录里；能查到一次就重新计数。下一次运行的提示里写明之前已连续几次查不到。（2026-11：cora 的 lululemon 降价监控从第一天起官网就拒绝访问，
   11-15 起每次都以「没有可确认的降价」静默结束，看起来像突然不盯了。）
@@ -717,7 +717,7 @@ App 打开系统全屏的「存储到文件」选择器，选好位置后提示�
 
 - **早上与下午**：提示词告诉执行会话这是哪一次。早上那次先说今天的安排（日期、预约、截止、送达、影响计划的天气），再说关注事项一夜的变化和新内容；下午那次只说早上以来的新东西（关注事项白天的变化、几小时内的新消息、今晚或明天现在就该知道的事、早上没讲到的兴趣，外加一点轻松内容，2–5 条即可）。
 - **去重**：每次都附上前一次推送的全文（`lastPush`，24 小时内、去掉机器标记；下午看到当天早上的，早上看到前一天下午的），要求不重复其中任何条目、链接或话题，除非确有变化且只说变化；确实没有新东西时宁可少写。
-- **质量要求**：每条都要具体（名字、数字、日期、地点、价格）、新（一两天内发布或变化，或对用户确实是新的）、贴合这个人；不要人人都猜得到的泛泛建议和百科知识。选题前多看几处出处（新闻、官方公告、比价和历史价格、活动信息，以及论坛、Reddit、小红书或 X 上正在讨论的），每个兴趣只留最好的一条；最吸引人的一条放第一，因为手机通知显示的是回复开头。
+- **质量要求**：每条都要具体（名字、数字、日期、地点、价格）、新（一两天内发布或变化，或对用户确实是新的）、贴合这个人；不要人人都猜得到的泛泛建议和百科知识。选题前多看几处信息源（新闻、官方公告、比价和历史价格、活动信息，以及论坛、Reddit、小红书或 X 上正在讨论的），每个兴趣只留最好的一条；最吸引人的一条放第一，因为手机通知显示的是回复开头。
 - **内容**：执行会话拿到用户最近 7 天的任务记录（最新 60 条含摘要，更早的只列日期与标题，最多 800 条）和最近 14 次推送话题，挑出今天值得
   提醒的 3–8 件事，分两类：关注事项的变化（价格、订单、日期、待回复的邮件，没变化的不写），以及从近期 2–4 个兴趣延伸出的新内容
   （问过老电影就推同类经典和正版观看处，问过做菜就推应季做法，问过宝宝辅食就推该月龄的下一步，并注明由哪次提问而来）；都要实际上网核实并附出处
@@ -1030,7 +1030,7 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
   中文等非 ASCII 输入需要手机上装 mobile-mcp 的 devicekit 辅助应用（`node phone-bridge.mjs devicekit`，App 尚未自动安装）。
 - **实时画面**：工作区「手机」用 WebSocket `/api/phone/screen` 接收 scrcpy 的 H.264 画面，
   浏览器用 WebCodecs 解码（Safari 16.4+ / Chrome）。可直接点按、拖动、滚轮，下方有返回、主屏幕、最近应用、音量、电源键，
-  文字框经手机剪贴板粘贴到当前输入框（支持中文，会覆盖手机剪贴板）。接口只接受主站出处（Origin）上本账号的会话，会话退出后断开；
+  文字框经手机剪贴板粘贴到当前输入框（支持中文，会覆盖手机剪贴板）。接口只接受主站 origin（Origin）上本账号的会话，会话退出后断开；
   伴随站不提供，以免沙箱生成的页面借工作区 cookie 操作手机。没人看时桥接在 15 秒后停止编码；观看端跟不上时丢帧，追上后要一个关键帧，而不是积压。
 - **任务卡片里的手机**：手机是它最近在用的设备的任务（执行记录里最后一次设备调用是 `pa_mac_native` 的 `mobile_*` 或合并前的 `pa_phone`；之后又用了沙盒浏览器 `pa_tabs` 或 Mac 上的 Chrome 就不再显示，Mac 终端调用不算；执行会话会延续到相关任务，等待补充时不会误说「需要你操作手机」），在执行中或等待补充时卡片显示一行手机横条，点开才显示手机截图（`/api/phone/screenshot`，
   桥接 `screencap`，macOS 上用 `sips` 压成 JPEG；展开时每 10 秒刷新，收起不截图），点截图或「去手机操作」弹出可操作的实时画面；等待补充时另有「完成，继续」，
@@ -1080,7 +1080,7 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
   - 「接管」（`POST /api/tasks/<id>/user-browser/control`）挡住 AI：这个任务除 `list_pages` 外的调用都返回“用户已接管，请用 request_human 等待”；
     「交还给 AI」恢复。网关自己的工具 `request_human`（不经 Mac）让执行会话请用户做一步（登录、验证码、两步验证、支付信息、最后确认）：卡片显示原因，调用一直等到用户交还（最长 30 分钟，
     所以这个服务的工具超时与 `pa_tabs` 同为 31 分钟），然后执行会话重新读页面再继续。卡片上的「完成，继续」就是交还。
-  - **实时画面**：卡片或预览点开是那个页面的实时画面（WebSocket `/api/user-browser/screen?key=<执行会话>`，只认主站出处上本账号的会话）。
+  - **实时画面**：卡片或预览点开是那个页面的实时画面（WebSocket `/api/user-browser/screen?key=<执行会话>`，只认主站 origin上本账号的会话）。
     桥接用自己的一条 CDP 连接对那个页面 `Page.startScreencast`（JPEG 画质 55，最长边 1600）：页面有变化才出新帧，最多每秒 8 帧，前一帧发走后才确认下一帧（慢的观看端少收帧、不积压）；控制台用画布绘制。
     接管后才能操作，输入由桥接经 CDP 直接发给页面：点按、按住拖动（`Input.dispatchMouseEvent`）、两个方向的滚轮（滚指针下的区域）、按键与编辑快捷键（全选/撤销/重做/剪切/复制）、
     输入文字（`Input.insertText`，支持中文）、后退/前进/刷新。没接管时控制面丢弃一切输入。坐标按画面比例换算成页面视口的 CSS 像素。
@@ -1186,7 +1186,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   （每页最多 500）、导入导出。限额：单条 64 KB、嵌套 16 层，每表 1 万条，每页 20 张表，每账号 50 MB；匿名访问按客户端地址与页面
   每分钟 60 次写、600 次读（超出 429）。主人写入不存在的表时自动建为 `private`。
 - **页面里用**：`pa-share.py sdk <目录>` 把 `sharepage-sdk.js` 复制进页面（发布时自动刷新这份拷贝），`new Sharepage().table(名).list/get/put/patch/post/incr/delete`
-  访问 `/u/<用户名>/share/<页面名>/.data/<表>[/<键>[/incr]]`。该路径 CORS 全开（页面出处是不透明的 `null`）、不用 cookie；用 `file://` 预览时 SDK 改用内存。
+  访问 `/u/<用户名>/share/<页面名>/.data/<表>[/<键>[/incr]]`。该路径 CORS 全开（页面 origin 是不透明的 `null`）、不用 cookie；用 `file://` 预览时 SDK 改用内存。
 - **页面外观**：`pa-share.py style <目录> --palette <名>` 把起步样式表 `sharepage-style.css`（`src/control/sandbox/sharepageStyle.ts`，与 SDK 一起装进每个沙箱）复制进页面，之后归页面所有、发布不覆盖。用 Personal Agent 的中性色、字体、间距与圆角，强调色六选一：indigo（默认，控制台的靛紫）、amber（家庭/美食/活动）、harbor（数据/理财/出行）、plum（学习/孩子/创作）、pine（只用于健康/运动/户外/植物）、ink（文章/指南/正式文件）；浅色与深色跟随访客系统（`data-scheme` 可固定），各色在浅色下对比度都过 AA。技能要求按页面主题选色、不要默认绿色，状态色只表达状态（完成绿、待你琥珀、出错红），并给出常用组件类与几种版式（记录、报名投票、练习、看板、文章）。
 - **访客登录（SSO）**：页面调 `cp.signIn()` 跳到自己的 `.auth/sign-in?return=<页内路径>`，再被送到主站 `GET /api/sharepage-sso/authorize`。主站已登录且此前允许过这一页时，
   直接 303 回页面地址并在片段里带 `#cpv=<访客令牌>`（片段不发给服务器，只有该页收到；SDK 取走后立即抹掉）；否则进主站的 `/sharepage-sso` 页：未登录先登录，
@@ -1231,7 +1231,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   保留规则：每页最近 5 个旧版本，整个账号的历史合计不超过 200 MB（超出时在全账号范围内从最早被替换的删起，所以久未改动的页面刚被一次坏发布替换掉的那一版也会留下；元数据读不出的版本直接删，元数据里的版本时间不是 13 位毫秒数的页面目录换版时直接删掉、不进历史）；清理失败不影响发布；删除页面时它的历史一并删除，之后同名再发布从空历史开始。
   恢复入口：控制台 Sharepage 详情里的「历史版本」（默认收起，展开时才读取；列出每版的时间、发布者或「恢复自」、文件数与大小，恢复要点两次），以及沙箱 `pa-share.py versions <页面名>` / `restore <页面名> <版本时间>`。
   恢复的效果：链接不变，只恢复页面文件（和那一版的封面，没有封面就不带封面），**数据表不动**；恢复前的当前版本照常进入历史，所以恢复本身也能撤销，被恢复的那一版也仍留在历史里。
-  恢复出的新版本记 `restoredFrom`（出处版本时间）、`updatedBy` 为空，执行提示词里该页会注明 restored from；文件时间按新版本设（至少比上一版晚一秒），访客经 ETag/Last-Modified 立刻拿到恢复的版本，经过 CDN 也一样。
+  恢复出的新版本记 `restoredFrom`（被恢复版本的时间）、`updatedBy` 为空，执行提示词里该页会注明 restored from；文件时间按新版本设（至少比上一版晚一秒），访客经 ETag/Last-Modified 立刻拿到恢复的版本，经过 CDN 也一样。
   拿着恢复前版本的协作者，或从旧目录发布的主人（`restore` 不改本地 `.sharepage.json`）再发布会收到 409，需先 `pull <页面名> --force`；只有 `publish --force` 能覆盖恢复。
   只有主人能看和恢复历史：协作接口 `.api` 不提供历史（`.api/versions` 回 404）。接口：控制台 `GET /api/sharepages/<页面名>/versions`、`POST /api/sharepages/<页面名>/versions/<版本时间>/restore`（要会话与 CSRF，只作用于本账号）；
   沙箱经成员网关 `GET /share/<账号>/pages/<页面名>/versions`、`POST …/versions/<版本时间>/restore`（只认分享令牌）。版本时间只接受 13 位数字，否则回 404 `VERSION_NOT_FOUND`。历史目录以点开头，公开路径（`/u/<用户名>/share/.versions/...`、`/u/<用户名>/share/<页面名>/.versions/...`）与页面列表都碰不到它。
@@ -1257,7 +1257,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   `TABLE_NOT_FOUND` 既可能是没建表，也可能是表为 private（访客看不到）：skill 要求先用 `data tables` 区分，后者改页面只在 `cp.owner` 时读该表，绝不为通过检查放宽 private 表的权限。
   匿名访客的预期结果（`SIGN_IN_REQUIRED`、`RECORD_NOT_FOUND`）单独列在 `expected`，不算问题；被取消或中止的加载与 favicon 不报。
   上限：每类 10 条（超出时给 `omitted` 总数），每条文字 200 字；最多读取 5 个本页数据接口的错误响应体，每个不超过 4 KB、最多等 3 秒，整页仍受 60 秒闹钟约束。
-  本页文件按相对路径报告，第三方地址（含主站）只报主机名，不带路径和查询参数。CDN 给每个页面加的东西（Cloudflare 的 `/cdn-cgi/` 统计信标与预取规则、`static.cloudflareinsights.com`）在页面的不透明出处下必然跨域失败，不算页面的问题，一律不报。页面产生的错误文本视为不可信，截断后只出现在 CLI 输出里给执行器看，
+  本页文件按相对路径报告，第三方地址（含主站）只报主机名，不带路径和查询参数。CDN 给每个页面加的东西（Cloudflare 的 `/cdn-cgi/` 统计信标与预取规则、`static.cloudflareinsights.com`）在页面的不透明 origin下必然跨域失败，不算页面的问题，一律不报。页面产生的错误文本视为不可信，截断后只出现在 CLI 输出里给执行器看，
   不上传、不进控制台，服务端不存储（沙箱启动时后台补封面的 `cover --missing` 把输出写到沙箱内 `/tmp/pa-share-cover.log`，其中也有检查结果）；执行器按 skill 修好后重发布（只改数据时用 `cover <页面名>` 复查），检查有问题时不得对用户说页面可用。
   只检查匿名访客视角（不含主人链接与登录访客）；`--no-cover` 时不渲染也就没有检查，渲染超时或浏览器崩溃时只有 `coverError`。
 - **控制台**：`GET /api/sharepages` 列表；`/api/sharepages/<页面名>/tables/<表>` 浏览记录（`PATCH` 改权限、`DELETE` 删表）、`/export` 导出 JSON、
@@ -1275,7 +1275,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   主人从它（带 `baseUpdatedAt`）发布会回 409，提示页面已被删除、需用户同意后 `publish --force` 新建（不带旧数据），所以被删的页面不会被智能体顺手发回来；
   没有版本记录的新文件夹照常发布。
 - **存储与隔离**：快照存在宿主 `<PA_DATA_DIR>/shares/<账号>/<页面名>/`，访问时只读快照，不触碰沙箱。每页最多 200 个文件、20 MB，每账号 100 页；
-  路径拒绝 `..`、隐藏文件、反斜杠与控制字符。页面位于工作区出处，响应带 `Content-Security-Policy: sandbox allow-scripts …`（无 `allow-same-origin`），
+  路径拒绝 `..`、隐藏文件、反斜杠与控制字符。页面位于工作区 origin，响应带 `Content-Security-Policy: sandbox allow-scripts …`（无 `allow-same-origin`），
   读不到工作区会话、cookie 或 localStorage；另带 `nosniff`、`no-referrer`、`noindex`，不设置 cookie。页面文件一律 `Cache-Control: private, no-cache`（只写 `no-cache` 时 Cloudflare 的 Browser Cache TTL 会把 js/css 等改成 `max-age=14400`，重发布后访客最多 4 小时还在跑旧脚本；`private` 它不改写）并带弱 ETag 与 Last-Modified（经 Cloudflare 时 ETag 会被去掉，靠 Last-Modified；每次发布的文件时间至少比上一版晚一秒）：
   每次打开都向服务器确认，未变的文件回 304、不重传，同名重发布后访客立刻看到新版本，不会被浏览器或 CDN 缓存挡住。页面、其 `.data`、`.auth`、`.ai`、`.decide`（后三者凭访客令牌）与凭协作者令牌访问的 `.api` 是全站仅有的不需要登录的路径（已下线的页面这些路径都不对外，见上）。
 
@@ -1329,7 +1329,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   结果、停止与重连沿用同一套机制。
 - **会话连续**：控制面预先指定会话 UUID，首轮 `--session-id`、之后 `--resume`。运行中补充写入同一进程，收到回显才算送达；停止通过控制通道
   `interrupt`，15 秒未停再结束进程；无结果退出的轮次标记 `unknown`。
-- **切换执行器**：Codex 线程与 Claude Code 会话不能互相生成。已有任务在另一执行器上续接时新开会话，并带入此前的提问与最终回复（约 24k 字符）。
+- **切换执行器**：Codex 线程与 Claude Code 会话不能互相 fork。已有任务在另一执行器上续接时新开会话，并带入此前的提问与最终回复（约 24k 字符）。
 - **固定版本**：CLI 版本为 `PA_CLAUDE_CODE_VERSION`，首次使用时安装到持久卷并关闭自动升级；版本不符时重装并校验。
 - **凭据**：`CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` 生成）或 `ANTHROPIC_API_KEY`，先读环境变量，再读 `PA_CLAUDE_CODE_SECRETS_FILE`
   （权限宽于 600 / 400 拒绝）。只经 `docker exec -e <变量名>` 传入，argv 中只有变量名；凭据在沙箱进程内可见（CLI 需要读取）。
@@ -1362,7 +1362,7 @@ token 统计时区取 `PA_BROWSER_TIMEZONE`。计数持久保存在各账号控�
 ## 16a. 使用统计（埋点）
 
 自建、不接第三方统计。事件写入控制面中央数据库的 `analytics_events`（时间、事件名、账号 ID、平台、最多 8 个短标量属性），
-不记录消息内容、文件名、路径、网址、邮箱、IP 或设备标识（属性只有枚举值、计数与时长，以及下述推广链接的出处标识），启动时删除 400 天前的事件。成员运行时与 owner 共用这张表，上报不会唤醒成员沙箱。
+不记录消息内容、文件名、路径、网址、邮箱、IP 或设备标识（属性只有枚举值、计数与时长，以及下述推广链接的渠道标识），启动时删除 400 天前的事件。成员运行时与 owner 共用这张表，上报不会唤醒成员沙箱。
 服务端看得到的动作一律在服务端记，界面只上报只发生在页面里的动作。
 
 - **平台与版本**：界面每个 API 请求带 `x-client-platform`（`web` / `pwa` / `ios` / `android` / `mac`，由 Mac App 的设备桥、手机 App 的浏览器桥和
@@ -1372,12 +1372,12 @@ token 统计时区取 `PA_BROWSER_TIMEZONE`。计数持久保存在各账号控�
   `page_view`（切换页面，`view`）、`auth_view`（登录/注册页曝光，`mode`；唯一允许未登录上报的事件，需同源 Origin，每 IP 每小时 30 次）、
   `welcome_card`（主会话欢迎页点了哪张卡：`kind=feature` 时 `card` 为卡片图标名 `sharepages` / `knowledge` / `workspace`，`kind=starter` 时为第几个示例）、
   `file_save`（保存消息里的图表或 SVG 图，`what=chart|svg`）、`retry_tap`（浏览器状态栏的「重试」，`what=browser`）。已登录每账号每小时 300 次。
-- **出处（推广链接）**：浏览器第一次带着 `utm_source` 打开控制台时，界面把 `utm_source` / `utm_medium` / `utm_campaign` / `utm_content` 记在本机
+- **获客渠道（推广链接）**：浏览器第一次带着 `utm_source` 打开控制台时，界面把 `utm_source` / `utm_medium` / `utm_campaign` / `utm_content` 记在本机
   （`localStorage`，保留 30 天，之后再点别的链接不覆盖，所以邮箱验证、Google / Apple 登录来回跳转后仍在），只接受字母、数字、`_`、`.`、`-` 组成的 64 字以内短标识，
   其余丢弃。`auth_view` 带上它们（`source` / `medium` / `campaign` / `content`）；登录后界面上报一次 `attribution`（同样四个属性，不算活跃）。
   报表的 `acquisition` 按链接分行：本期注册页浏览数，以及本期创建、且在创建后 24 小时内上报过该链接的账号数、其中有首个任务与首个完成任务的账号数；
   四个字段全为 null 的一行是没有带链接的部分（直接输入网址、手机 App、无 utm 参数的链接）。已有账号后来点了推广链接不计入该链接。
-  `acquisitionStartedAt` 是第一次记到出处的时间；为 null 表示还没有任何出处数据（不是零）。运营看板页面暂不展示这张表，经下面的运营数据工具读取。
+  `acquisitionStartedAt` 是第一次记到渠道的时间；为 null 表示还没有任何渠道数据（不是零）。运营看板页面暂不展示这张表，经下面的运营数据工具读取。
 - **服务端记录**：`signup`、`login`（方式、用邮箱还是用户名）、`login_failed`、`logout`、`task_submit`（附件数、其中图片数、是否引用任务）、`task_stop`、
   `task_archive`、`task_retry`、`schedule_edit`、`schedule_action`、`push_subscribe`/`push_unsubscribe`、`locale_change`、`vault_save`、
   `support_request`（`kind`；`content` 即举报回答）、`voice_input`（是否成功、时长）、`browser_takeover`/`browser_handback`/`browser_handback_continue`、
@@ -1388,7 +1388,7 @@ token 统计时区取 `PA_BROWSER_TIMEZONE`。计数持久保存在各账号控�
   `image_generate`（`ok`、`animated` 即 GIF、`edit` 是否参考图、`seconds`）、`sharepage_publish`（`created` 是否新页面、`collaborator` 是否协作者发布）、
   `knowledge_use`（个人知识库与任务历史工具，`tool` 为工具名）、`kb_use`（owner 配置的知识库 MCP，`tool`）；后两个同一账号同一工具每 10 分钟只记一次。
   `sharepage_visit`：公开分享页的页面文档被打开（不含页内资源），记在页面主人名下，同一访客地址同一页每 30 分钟只记一次（地址只在内存里去重，不落库）。
-  `boot_timing`：一次打开的各步毫秒数与页面出处（`page`：cache / network / no_worker）。
+  `boot_timing`：一次打开的各步毫秒数与页面从哪来（`page`：cache / network / no_worker）。
   `browser_restore_failed`：账号的沙箱浏览器恢复失败（生命周期 `wake.failed`），`props.reason` 为固定代码（`wakeFailureReason`：tabs / deadline / mcp_unready / focus / storage / pa_api / other），不含运行时原文。新增埋点在 `src/control/http/api.ts` 调 `track()`，网关里经 `Analytics.track` / `trackOnce`。
 - **活跃的口径**：当天有事件或手动 / 语音配件提交任务的账号。定时任务自动执行、执行器的工具调用（`via=agent`）、别人访问其分享页、
   浏览器恢复失败与登录失败都不算活跃。
@@ -1406,7 +1406,7 @@ token 统计时区取 `PA_BROWSER_TIMEZONE`。计数持久保存在各账号控�
 
 owner 的执行器（Codex 与 Claude Code）经成员网关多一个 MCP 服务 `pa_ops`（`/ops/<令牌>/mcp`，`src/control/opsTool.ts`），只有一个工具
 `ops_report(days = 7 | 30 | 90，默认 7)`：返回运营看板同一份报表（`Analytics.report`）的汇总数字，外加 `registration`
-（账号总数、近 30 天活跃账号数 `activeAccounts`、免邀请码注册上限 30、是否已需邀请码、未使用的邀请码个数）。用途是让「每周复盘获客」这类任务自己读注册漏斗、出处、激活与留存，不必等人打开看板或电脑在线。
+（账号总数、近 30 天活跃账号数 `activeAccounts`、免邀请码注册上限 30、是否已需邀请码、未使用的邀请码个数）。用途是让「每周复盘获客」这类任务自己读注册漏斗、渠道、激活与留存，不必等人打开看板或电脑在线。
 
 - **只给汇总数**：去掉报表里按账号列出的部分（`accounts`、`activeTodayAccounts`、`quality.restoreAccounts`）以及与运营无关的 `boot`、`welcomeCards`；
   不含用户名、邮箱、账号 ID 或邀请码本身。
@@ -1414,7 +1414,7 @@ owner 的执行器（Codex 与 Claude Code）经成员网关多一个 MCP 服务
   成员的 Codex 白名单（`codexRequirementsToml`）里没有它。没有可配置的授权名单。
 - **官网数据**：配置了 `PA_SITE_STATS_URL` 与 `PA_SITE_STATS_TOKEN` 时，每次调用由控制面带令牌读一次官网自己的统计接口，放在 `website` 里：
   按页面与语言的访问数、通往注册页 / Personal Agent / App Store / Google Play / APK 的链接点击数、按 UTC 日的序列。令牌只在控制面，不进沙箱；
-  未配置为 `null`，读取失败为 `{error}`，都不是零。官网点击注册后到达注册页的人数在 `acquisition` 里（出处 `personalagent.example`），两边合起来就是「访问 → 注册点击 → 到达注册页 → 注册成功 → 首个任务」。
+  未配置为 `null`，读取失败为 `{error}`，都不是零。官网点击注册后到达注册页的人数在 `acquisition` 里（渠道 `personalagent.example`），两边合起来就是「访问 → 注册点击 → 到达注册页 → 注册成功 → 首个任务」。
 - **它不知道的**：App Store / Google Play 的下载量（商店链接的点击不等于下载）、其他网站的访问。提示词要求执行器把「没有采集」与「零」分开说。
 
 ## 16b. 每日用量上限
@@ -1435,7 +1435,7 @@ owner 的执行器（Codex 与 Claude Code）经成员网关多一个 MCP 服务
 - **配置页**：模型与思考强度在统一「配置」页（不在输入区），保存于 owner `meta`（`owner.agent_settings`），跨设备一致，每个轮次提交时冻结。
   思考强度默认「自动」（存为 `effort: null`，即原来的「按模型默认」；见「推理强度『自动』」），也可选模型支持的具体档位。
   输入区只保留附件、语音（配置了 `PA_ASR_URL` 时）、发送与停止。
-- **界面语言**：支持简体中文、English、Español、繁體中文和日本語。没在配置页选过时跟随浏览器/手机系统的首选语言（`navigator.languages` 依次匹配，`zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant` 归繁体，其余 `zh` 归简体，`ja`/`ja-*` 归日文），都不在这五种内时用英文；配置页的选择优先。语言选择只在配置页提供；普通成员的配置页仅含界面语言及账户与隐私，owner 的配置页保留原有管理项。登录页和侧栏不单独放置语言控件。选择保存在本浏览器/WebView 的 `localStorage`（`pa.locale`），切换后页面重新加载；同时经 `PUT /api/account/locale` 记为账号语言，存在该账号运行库的 `meta`（`account.locale`），从未上报过时默认英文（2026-10-18 起；此前默认简体中文，升级时已有任务、又没记过语言的账号一次性记为简体中文，记 `account.locale.legacy_checked`）。配置页的选择总是生效，并记下「已手动选择」（`account.locale.manual`），此后自动出处不再覆盖它；自动出处有两个：每条消息随 `POST /api/tasks` 带上的 `locale`，以及没选过语言的控制台登录后上报一次的系统语言（`sync: true`，每个账号只采纳第一次，记 `account.locale.synced`；本机也记 `pa.locale.synced` 不再重发，且不计入 `locale_change` 埋点）。用户消息保持原文。服务器写给人看的文字（错误信息、任务与浏览器状态说明、定时规则描述与回复、通知、工作区的提示页等）同样五种语言，词典在 `src/control/i18n/locales/<语言>/<区域>.ts`（中文为基准形状，其他语言同形）：请求按控制台随每个 API 请求带上的 `x-pa-locale` 回答，没有时按浏览器的 `Accept-Language`，都不在五种内时用英文；运行时自己发起的工作（任务执行、定时器、推送）按该账号语言。追加在回复末尾、给用户读的系统提示（「已收到补充」「已交回浏览器」）跟随触发它的那条用户消息的语言（`messageLocale`：假名为日文，汉字按繁简特征字区分，拉丁字母按西语特征区分西/英；只有链接、数字或表情时按控制台语言）。只给模型或日志看的文字用英文写在代码里；沙箱内脚本与沙箱节点只写英文和错误代码，由控制面按代码换成对应语言。写进数据库的说明按写入时的语言保存，旧记录不改写。日期与数字按控制台语言格式化。公开页同样五种语言（`/about.html`、`/privacy.html`、`/terms.html`、`/account-deletion.html`）不走界面词典：每页按语言各写一份完整正文，由 `src/ui/public/policy-lang.js` 依次按 `?lang=`、`pa.locale`、浏览器首选语言选定（规则同上），未启用 JavaScript 时显示英文；页内语言切换链接带 `?lang=`，见 `docs/play-console.md`；Mac App 的名称与麦克风授权说明按系统语言（英文为基础）。
+- **界面语言**：支持简体中文、English、Español、繁體中文和日本語。没在配置页选过时跟随浏览器/手机系统的首选语言（`navigator.languages` 依次匹配，`zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant` 归繁体，其余 `zh` 归简体，`ja`/`ja-*` 归日文），都不在这五种内时用英文；配置页的选择优先。语言选择只在配置页提供；普通成员的配置页仅含界面语言及账户与隐私，owner 的配置页保留原有管理项。登录页和侧栏不单独放置语言控件。选择保存在本浏览器/WebView 的 `localStorage`（`pa.locale`），切换后页面重新加载；同时经 `PUT /api/account/locale` 记为账号语言，存在该账号运行库的 `meta`（`account.locale`），从未上报过时默认英文（2026-10-18 起；此前默认简体中文，升级时已有任务、又没记过语言的账号一次性记为简体中文，记 `account.locale.legacy_checked`）。配置页的选择总是生效，并记下「已手动选择」（`account.locale.manual`），此后自动依据不再覆盖它；自动依据有两个：每条消息随 `POST /api/tasks` 带上的 `locale`，以及没选过语言的控制台登录后上报一次的系统语言（`sync: true`，每个账号只采纳第一次，记 `account.locale.synced`；本机也记 `pa.locale.synced` 不再重发，且不计入 `locale_change` 埋点）。用户消息保持原文。服务器写给人看的文字（错误信息、任务与浏览器状态说明、定时规则描述与回复、通知、工作区的提示页等）同样五种语言，词典在 `src/control/i18n/locales/<语言>/<区域>.ts`（中文为基准形状，其他语言同形）：请求按控制台随每个 API 请求带上的 `x-pa-locale` 回答，没有时按浏览器的 `Accept-Language`，都不在五种内时用英文；运行时自己发起的工作（任务执行、定时器、推送）按该账号语言。追加在回复末尾、给用户读的系统提示（「已收到补充」「已交回浏览器」）跟随触发它的那条用户消息的语言（`messageLocale`：假名为日文，汉字按繁简特征字区分，拉丁字母按西语特征区分西/英；只有链接、数字或表情时按控制台语言）。只给模型或日志看的文字用英文写在代码里；沙箱内脚本与沙箱节点只写英文和错误代码，由控制面按代码换成对应语言。写进数据库的说明按写入时的语言保存，旧记录不改写。日期与数字按控制台语言格式化。公开页同样五种语言（`/about.html`、`/privacy.html`、`/terms.html`、`/account-deletion.html`）不走界面词典：每页按语言各写一份完整正文，由 `src/ui/public/policy-lang.js` 依次按 `?lang=`、`pa.locale`、浏览器首选语言选定（规则同上），未启用 JavaScript 时显示英文；页内语言切换链接带 `?lang=`，见 `docs/play-console.md`；Mac App 的名称与麦克风授权说明按系统语言（英文为基础）。
 - **提示词与回答语言**：派单器、执行者、Jev、语音配件、每日推送与定时运行的提示词，以及工具和技能说明，全部用英文书写（`src/control/locale.ts`）；输出给人看的提示词（执行轮次、追加补充、语音配件、派单器——其 `title` 会显示）最后一行注入语言要求：用户可见内容（任务标题、回答、卡片和交付文件）用用户这条消息本身的语言书写，消息看不出语言（只有链接、数字、名字或表情）时才用账号语言；定时运行（含每日推送，指令可能是系统写的）直接用账号语言。语音输入润色不注入，保持用户所说的语言。控制台从执行提示词里取出用户原话时（`src/ui/src/dispatchText.ts`）同时识别英文与旧的中文提示词，并去掉末尾的语言行。繁体版使用独立静态词典，没有运行时转字依赖。
 - **移动端导航**：左上角按钮打开侧栏；主会话、配置、主题与退出入口都在侧栏（没有工作区入口，见「6. 工作区」）。弹窗、预览、地图选择与操作面板从底部滑入，
   导航侧栏从左侧滑入；开启「减少动态效果」时直接开关。

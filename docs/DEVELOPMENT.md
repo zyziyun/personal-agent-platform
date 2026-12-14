@@ -17,7 +17,7 @@ npm run dev:control      # 控制层 :4992（tsx watch）
 npm run dev:ui           # Vite 开发服务器，/api 代理到 :4992
 ```
 
-浏览器打开 `http://localhost:4991` 为控制台；`http://127.0.0.1:4992` 为工作区。两者是不同出处，跨站规则与线上一致。
+浏览器打开 `http://localhost:4991` 为控制台；`http://127.0.0.1:4992` 为工作区。两者是不同 origin，跨站规则与线上一致。
 首次启动生成的 owner 密码在 `var/owner-secret.txt`。
 
 层之间不得互相 import（`tests/unit/layers.test.ts` 守护），共享代码只放 `src/common/`。改动控制面 API 或节点协议的不兼容行为时，
@@ -32,7 +32,7 @@ npx playwright test                                   # 3) 真实浏览器 UI（
 npm run build && npx playwright test --config playwright.local.config.ts   # 4) 本地假后端 UI
 npm run smoke:isolation                               # Codex MCP 隔离验收（真实沙箱，只读元数据）
 
-# 对公网实例冒烟需显式指定两个出处
+# 对公网实例冒烟需显式指定两个 origin
 PA_PRIMARY_ORIGIN=https://agent.example.com \
 PA_COMPANION_ORIGIN=https://workspace.example.com npm run smoke
 ```

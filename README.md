@@ -15,7 +15,7 @@ Personal Agent 是一个自托管的个人智能体控制台。每个账号拥�
 | 组件 | 环境变量 | 默认值 |
 | --- | --- | --- |
 | UI edge 控制台 | `PA_UI_PORT`，edge 自身用 `PA_EDGE_PORT` | 4991 |
-| control plane 与 workspace 出处 | `PA_PORT` | 4992 |
+| control plane 与 workspace origin | `PA_PORT` | 4992 |
 | sandboxd | `PA_SANDBOXD_PORT` | 4994 |
 | member model gateway | `PA_MEMBER_MODEL_PORT`，sandboxd 中继用 `PA_SANDBOXD_GATEWAY_PORT` | 4996 |
 | keyboard bridge，可选 | `PA_KEYBOARD_BRIDGE_PORT` | 4997 |
@@ -57,7 +57,7 @@ node src/ui/edge.mjs                                                        # UI
 域名与 bundle id 都是中性占位，自己部署或打包 native app 前要换成自己的值：
 
 - 域名：`agent.personalagent.example`、`agent-workspace.personalagent.example`，邮箱 `noreply@personalagent.example`、`feedback@personalagent.example`。
-- iOS、Android、macOS bundle id 与 APNs topic：`dev.personalagent.example`，生成的 Keychain service `dev.personalagent.example.device-tools`，Android 包名 `dev.personalagent.example`。
+- iOS、Android、macOS bundle id 与 APNs topic：`dev.personalagent.example`，由 bundle id 生成的 Keychain service `dev.personalagent.example.device-tools`，Android 包名 `dev.personalagent.example`。
 - 原生登录回调 scheme：`personalagent://auth`。
 - Apple Developer team：`YOURTEAMID`，位于 `src/ui/tauri/src-tauri/tauri.conf.json` 与 Xcode project。
 
@@ -96,7 +96,7 @@ Browser ── workspace host ────────────────�
 | 沙箱 | `src/sandbox` | sandboxd：按校验过的参数管理沙箱容器，只提供固定操作，每个请求都需节点令牌 |
 | 共享 | `src/common` | 节点协议、兼容版本号、日志与密钥读取 |
 
-控制台与工作区是两个不同出处，都要求登录；AI 生成的内容只出现在工作区出处。设计细节见 [架构与安全边界](docs/ARCHITECTURE.md)。
+控制台与工作区是两个不同 origin，都要求登录；AI 生成的内容只出现在工作区 origin。设计细节见 [架构与安全边界](docs/ARCHITECTURE.md)。
 
 ## 快速开始
 
@@ -156,7 +156,7 @@ curl -s http://127.0.0.1:4991/healthz   # 界面层
 - 运行用户代码的沙箱从不挂载宿主 home、workspace 或 `docker.sock`；只有不运行用户代码的 sandboxd 持有 Docker，并只以固定参数调用。
 - 模型凭据留在宿主：控制面只向沙箱提供访问 token 或按账号的网关能力地址，refresh token 与 owner 凭据不进入沙箱。
 - 沙箱内 Codex 关闭 Apps、插件与远程插件，MCP 只允许受管策略中的精确地址。
-- 控制台与工作区分属不同出处，cookie 独立；所有写操作校验 Origin 与 CSRF，未登录请求一律 401（公开分享页除外）。
+- 控制台与工作区分属不同 origin，cookie 独立；所有写操作校验 Origin 与 CSRF，未登录请求一律 401（公开分享页除外）。
 - 容器共享宿主内核，这不是虚拟机级隔离。
 
 ## 开发
@@ -175,7 +175,7 @@ npm run build                   # 修改前端或服务端后重新构建
 | [功能说明](docs/FEATURES.md) | 各功能的产品行为与实现要点 |
 | [配置参考](docs/CONFIGURATION.md) | 全部环境变量与默认值 |
 | [部署](deploy/README.md) | 三层镜像、Docker Compose、多机、版本兼容、数据卷 |
-| [架构与安全边界](docs/ARCHITECTURE.md) | 两个出处、会话与 CSRF、执行模型、token 边界 |
+| [架构与安全边界](docs/ARCHITECTURE.md) | 两个 origin、会话与 CSRF、执行模型、token 边界 |
 | [运行手册](docs/RUNBOOK.md) | 部署后的启停、健康检查、凭据、故障处理 |
 | [开发与测试](docs/DEVELOPMENT.md) | 本地开发、测试分层、验收要求 |
 | [沙箱能力清单](docs/SANDBOX-CAPABILITIES.md) | 固定沙箱镜像的接口与原生界面 |

@@ -52,7 +52,7 @@ compose 部署的控制面默认 `PA_HOST_CODEX=off`：不向沙箱下发 ChatGP
 
 ## 同源策略：两个站点
 
-控制面按 `Host` 头把请求分成两类（主站请求经界面层转来，Host 不变），**cookie 与出处互相独立**：
+控制面按 `Host` 头把请求分成两类（主站请求经界面层转来，Host 不变），**cookie 与 origin 互相独立**：
 
 | | 主站 `agent.personalagent.example` | 伴随站 `agent-workspace.personalagent.example` |
 |---|---|---|
@@ -61,9 +61,9 @@ compose 部署的控制面默认 `PA_HOST_CODEX=off`：不向沙箱下发 ChatGP
 | 进入方式 | 密码登录 | 主站签发的一次性短票据 `/_bootstrap` |
 | 未知 Host | 404 | 404 |
 
-把沙箱生成的内容（用户代码、笔记本输出、浏览器页面）放在**另一个出处**上，是为了让主控制台
+把沙箱生成的内容（用户代码、笔记本输出、浏览器页面）放在**另一个 origin**上，是为了让主控制台
 永远不会与用户代码同源执行。本地开发用 `localhost:4991`（界面层）当作主站、`127.0.0.1:4992`（控制层）当作伴随站，
-两者仍然是不同出处，因此跨站规则与线上一致。
+两者仍然是不同 origin，因此跨站规则与线上一致。
 
 ## 主会话任务调度
 
@@ -111,7 +111,7 @@ planning_failed 可安全重试分类；blocked 提示前置结果需要核对�
 - 续期：会话空闲即滑动续期；控制台打开期间每 15 分钟、以及回到前台时（距上次超过 5 分钟）调用 `/api/auth/refresh` 心跳，
   把会话和两个 cookie 都延长一个完整 TTL（默认 30 天），**不更换 token**，客户端同一时间只发一个心跳。
   早先心跳会轮换 token：手机从后台回来时定时器和可见性事件同时续期，两次轮换互相覆盖、或新 cookie 随被挂起的响应丢失，
-  用户就被登出，所以改为只续期。伴随站会话有独立的 `/api/workspace/refresh`（同样只续期），只对主站出处开放跨源调用。
+  用户就被登出，所以改为只续期。伴随站会话有独立的 `/api/workspace/refresh`（同样只续期），只对主站 origin开放跨源调用。
 - 注销立即吊销会话，并通过事件关闭该会话已建立的 SSE 与 WebSocket。
 - 登录失败按 IP 计数，默认 5 次/15 分钟窗口 → 15 分钟锁定。IP 取自 socket；
   只有显式开启 `PA_TRUST_CF_CONNECTING_IP=1`（专用 tunnel 后）才采信 `CF-Connecting-IP`，
@@ -134,7 +134,7 @@ HTTP、SSE、WebSocket、文件预览、上传、终端与浏览器都走同一�
 ## 请求防护
 
 - **Host 白名单**：未知 Host 直接 404；`X-Forwarded-Host` 与 `Host` 不一致也拒绝（防头走私）。
-- **Origin 白名单**：所有写操作（POST/PUT/PATCH/DELETE）必须携带允许的出处。主站另需
+- **Origin 白名单**：所有写操作（POST/PUT/PATCH/DELETE）必须携带允许的 origin。主站另需
   `X-CSRF-Token`（双提交，绑定会话）；伴随站不要求该头，因为沙箱自带界面无法配合，
   其保护来自 SameSite=Lax + host-only cookie + 精确 Origin 校验。
 - **WebSocket 升级**同样经过 Host/Origin/会话三重校验，会话被吊销时连接立即断开。
