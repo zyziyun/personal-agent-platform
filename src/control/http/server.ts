@@ -123,7 +123,9 @@ export function createApp(ctx: AppContext): express.Express {
       const servicesReady = surfaces.terminal === true;
       const dependenciesReady = sandbox && hostAuth.ok && servicesReady;
       const agentReady = agentStatus.sessionReady;
-      res.status(200).json({
+      const ready = dependenciesReady && agentReady;
+      // Not ready answers 503, so a load balancer or probe that reads only the status keeps traffic away.
+      res.status(ready ? 200 : 503).json({
         ok: true,
         service: "personal-agent",
         uptimeSeconds: Math.round((Date.now() - ctx.startedAt) / 1000),
@@ -132,7 +134,7 @@ export function createApp(ctx: AppContext): express.Express {
         dependenciesReady,
         servicesReady,
         agentReady,
-        ready: dependenciesReady && agentReady,
+        ready,
         // This control plane can drive the sandbox node (protocol versions fit and it answers).
         compatible: node.ok,
       });

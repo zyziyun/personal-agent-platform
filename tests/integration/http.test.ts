@@ -246,14 +246,30 @@ describe("conversation and agent endpoints", () => {
 
   it("serves a minimal health endpoint without identities", async () => {
     const res = await h.request("/healthz");
-    expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
+    expect(res.status).toBe(body.ready ? 200 : 503);
     expect(body.ok).toBe(true);
     expect(body.service).toBe("personal-agent");
     // What a compose healthcheck reads: the sandbox node answers and speaks a protocol this build drives.
     expect(body.compatible).toBe(true);
     expect(JSON.stringify(body)).not.toContain("owner@example.com");
     expect(body.agent).toBeUndefined();
+  });
+
+  it("answers 503 while not ready and 200 once the terminal and the agent are", async () => {
+    const surfaces = h.ctx.sandboxSurfaces;
+    try {
+      h.ctx.sandboxSurfaces = { terminal: false };
+      const down = await h.request("/healthz");
+      expect(down.status).toBe(503);
+      expect(((await down.json()) as { ready: boolean }).ready).toBe(false);
+      h.ctx.sandboxSurfaces = { terminal: true };
+      const up = await h.request("/healthz");
+      expect(up.status).toBe(200);
+      expect(((await up.json()) as { ready: boolean }).ready).toBe(true);
+    } finally {
+      h.ctx.sandboxSurfaces = surfaces;
+    }
   });
 
   it("tells any UI which API version it serves, without a session", async () => {
