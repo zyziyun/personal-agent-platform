@@ -24,7 +24,7 @@ const route = (method, path) => {
   const name = at < 0 ? String(path) : String(path).slice(0, at), query = at < 0 ? "" : String(path).slice(at);
   return PAGE_QUERY.test(query) && ROUTES.has(`${method} ${name}`) ? name : null;
 };
-const PASSED_HEADERS = ["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "x-pa-shell-session", "x-pa-task"];
+const PASSED_HEADERS = ["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "mcp-method", "mcp-name", "x-pa-shell-session", "x-pa-task"];
 const REPLY_HEADERS = ["content-type", "mcp-session-id"];
 const MAX_FRAME = 32 * 1024 * 1024;
 

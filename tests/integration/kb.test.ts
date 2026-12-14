@@ -242,3 +242,54 @@ it("saves a cited original into the asking account's workspace with kb_file, nev
     await h.shutdown();
   }
 });
+
+it("passes the transport headers of both MCP versions to the backend, and nothing else the client sent", async () => {
+  const h = await startHarness();
+  const seen: http.IncomingHttpHeaders[] = [];
+  const backend = http.createServer(async (req, res) => {
+    for await (const _ of req);
+    seen.push(req.headers);
+    res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "s-1" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} }));
+  });
+  await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+  const saved = process.env.KB_MCP_TOKEN;
+  process.env.KB_MCP_TOKEN = "host-kb-secret";
+  const backendUrl = `http://127.0.0.1:${(backend.address() as any).port}/mcp`;
+  const cfg = {
+    ...h.ctx.cfg,
+    memberModelPort: 0,
+    kbMcp: { backendUrl, secretsFile: path.join(h.dataDir, "none.env"), members: [] },
+  };
+  const kb = new KbGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null });
+  const gateway = new MemberModelGateway(cfg, h.ctx.log, { kb });
+  await gateway.start();
+  try {
+    const owner = Object.assign(cfg, { runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") });
+    kb.provision(owner);
+    const url = owner.kb!.url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
+    const post = (headers: Record<string, string>) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search" } }),
+      });
+    // 2025-11-25: a session id from the handshake, echoed back from the backend.
+    const old = await post({ "mcp-session-id": "s-1", "mcp-protocol-version": "2025-11-25", cookie: "pa_s=x" });
+    expect(old.headers.get("mcp-session-id")).toBe("s-1");
+    // 2026-07-28: no session, the method and tool name ride on every POST.
+    await post({ "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": "search" });
+    expect(seen.map((s) => [s["mcp-session-id"], s["mcp-protocol-version"], s["mcp-method"], s["mcp-name"]])).toEqual([
+      ["s-1", "2025-11-25", undefined, undefined],
+      [undefined, "2026-07-28", "tools/call", "search"],
+    ]);
+    expect(seen[0]!.cookie).toBeUndefined();
+  } finally {
+    if (saved !== undefined) process.env.KB_MCP_TOKEN = saved;
+    else delete process.env.KB_MCP_TOKEN;
+    gateway.close();
+    backend.closeAllConnections();
+    backend.close();
+    await h.shutdown();
+  }
+});

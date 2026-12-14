@@ -38,7 +38,7 @@ export interface McpGatewayOptions {
 export interface McpCall {
   username: string;
   body: Buffer<ArrayBuffer>;
-  /** mcp-session-id / mcp-protocol-version, when the client sent them. */
+  /** mcp-session-id / mcp-protocol-version from 2025-11-25 clients, mcp-method / mcp-name from 2026-07-28 ones, when sent. */
   headers: Record<string, string>;
 }
 
@@ -162,7 +162,12 @@ export class McpGateway {
       const call: McpCall = {
         username,
         body: Buffer.concat(chunks),
-        headers: { ...passed("mcp-session-id"), ...passed("mcp-protocol-version") },
+        headers: {
+          ...passed("mcp-session-id"),
+          ...passed("mcp-protocol-version"),
+          ...passed("mcp-method"),
+          ...passed("mcp-name"),
+        },
       };
       if (await this.forward(call, res)) return;
       const backend = await fetch(this.#opts.backendUrl, {
