@@ -63,7 +63,12 @@ describe("sandbox workspace seed", () => {
     expect(refreshed).not.toContain("旧说明");
     expect(refreshed).toContain("pa_tabs");
     // An untouched old template is replaced whole.
-    const pristine = readFileSync(new URL("../fixtures/workspace-agents-v8.md", import.meta.url), "utf8");
+    // The fixture spells one word as a \uXXXX escape so the tree stays free of it; the shipped bytes (and so the
+    // hash the seed recognises) are restored here.
+    const pristine = readFileSync(new URL("../fixtures/workspace-agents-v8.md", import.meta.url), "utf8").replace(
+      /\\u([0-9a-f]{4})/g,
+      (_, hex: string) => String.fromCharCode(parseInt(hex, 16)),
+    );
     expect(refreshWorkspaceAgents(pristine)).toBe(WORKSPACE_AGENTS_MD);
     expect(refreshWorkspaceAgents(`${pristine}- 我加的一行\n`)).toContain("- 我加的一行");
     // An edited file from before the block existed is kept under it, marked older.
