@@ -152,6 +152,47 @@ it("keeps Codex running for the next control plane, replaying what it did not ac
   expect(fs.existsSync(sock)).toBe(false);
 });
 
+it("reports a gap only for dropped messages no control plane acknowledged", async () => {
+  const { dir, bridge, sock } = setup();
+  const serve = spawn(
+    process.execPath,
+    [bridge, "serve", sock, "key-1", "--", process.execPath, path.join(dir, "codex.mjs")],
+    { stdio: "ignore" },
+  );
+  procs.push(serve);
+  for (let i = 0; i < 100 && !fs.existsSync(sock); i++) await new Promise((r) => setTimeout(r, 20));
+  // Two past the journal's 50000 entries, so the oldest two are dropped unacknowledged.
+  const flood = (id: number) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "emit",
+    params: { messages: Array.from({ length: 50002 }, () => ({ jsonrpc: "2.0", method: "x" })) },
+  });
+
+  // Dropped while attached, then acknowledged: an up-to-date reattach has no gap.
+  const first = attach(bridge, sock);
+  first.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
+  await first.waitFor((m) => m.method === "pa/bridge/hello");
+  first.send(flood(1));
+  await first.waitFor((m) => m.paSeq === 50002);
+  first.send({ jsonrpc: "2.0", method: "pa/bridge/ack", params: { seq: 50002 } });
+  await new Promise((r) => setTimeout(r, 100));
+  first.child.kill("SIGKILL");
+  await new Promise((r) => setTimeout(r, 200));
+  const second = attach(bridge, sock);
+  second.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
+  expect((await second.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ gap: false });
+
+  // Dropped with nobody acknowledging past them: a cursor behind them is stale.
+  second.send(flood(2));
+  await second.waitFor((m) => m.paSeq === 100004);
+  second.child.kill("SIGKILL");
+  await new Promise((r) => setTimeout(r, 200));
+  const third = attach(bridge, sock);
+  third.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 50002 } });
+  expect((await third.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ gap: true });
+}, 30_000);
+
 it("lets the control plane know at once when no bridge serves", async () => {
   const { bridge, sock } = setup();
   expect(await attach(bridge, sock).exited).toBe(3);

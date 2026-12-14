@@ -17,7 +17,9 @@
  * - The first message on every attachment is `pa/bridge/hello`: whether Codex
  *   was ever initialized, the key it was started with (the control plane starts a
  *   new one when idle if its own key differs), and whether the journal had to drop
- *   messages the attachment asked for (`gap`).
+ *   a message that was neither acknowledged nor covered by `after` (`gap`). A
+ *   message dropped while a control plane was attached and later acknowledged
+ *   was handled, so it does not count.
  * - `pa/bridge/retire` stops Codex and the bridge.
  *
  * Plain Node (the sandbox image ships it), no dependencies. No backticks or
@@ -66,7 +68,7 @@ if (mode === "attach") {
     let logged = 0;
     const child = spawn(argv[0], argv.slice(1), { stdio: ["pipe", "pipe", "pipe"] });
     child.stderr.on("data", (d) => { if (logged < 8 * 1024 * 1024) { logged += d.length; log.write(d); } });
-    let seq = 0, dropped = 0, bytes = 0, client = null, gen = 0, nextId = 1, initReply = null, initialized = false;
+    let seq = 0, dropped = 0, acked = 0, bytes = 0, client = null, gen = 0, nextId = 1, initReply = null, initialized = false;
     const journal = [];
     const unanswered = new Map();
     const ids = new Map();
@@ -117,14 +119,14 @@ if (mode === "attach") {
           client = socket;
           gen += 1;
           const after = Number(msg.params && msg.params.after) || 0;
-          send(JSON.stringify({ jsonrpc: "2.0", method: "pa/bridge/hello", params: { key, fresh: !initReply, gap: after < dropped, seq } }));
+          send(JSON.stringify({ jsonrpc: "2.0", method: "pa/bridge/hello", params: { key, fresh: !initReply, gap: dropped > Math.max(after, acked), seq } }));
           const replayed = new Set();
           for (const e of journal) if (e.seq > after) { replayed.add(e.seq); send(e.out); }
           for (const r of unanswered.values()) if (!replayed.has(r.seq)) send(r.out);
           return;
         }
         if (socket !== client) return;
-        if (msg.method === "pa/bridge/ack") { trim(Number(msg.params && msg.params.seq) || 0); return; }
+        if (msg.method === "pa/bridge/ack") { const upTo = Number(msg.params && msg.params.seq) || 0; if (upTo > acked) acked = upTo; trim(upTo); return; }
         if (msg.method === "pa/bridge/retire") { child.kill("SIGTERM"); return; }
         if (msg.method !== undefined && msg.id !== undefined && msg.id !== null) {
           if (msg.method === "initialize" && initReply) { send(JSON.stringify(Object.assign({}, initReply, { id: msg.id }))); return; }
