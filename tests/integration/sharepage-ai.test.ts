@@ -1,7 +1,7 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { startHarness } from "../helpers/harness.js";
 import { createMember } from "../../src/control/auth/owner.js";
-import { SharepageAi } from "../../src/control/sharepageAi.js";
+import { SharepageAi } from "../../src/control/share/sharepageAi.js";
 import { Logger } from "../../src/common/logger.js";
 
 afterEach(() => vi.unstubAllGlobals());

@@ -287,8 +287,8 @@ it("finds the sign-in form by itself when no steps are given, and empties the pa
   const chrome = await chromium.launch({ headless: true });
   const page = await chrome.newPage();
   try {
-    const { runMacLogin } = await import("../../src/control/macLogin.js");
-    const { CLEAR_PASSWORDS_SCRIPT } = await import("../../src/control/macLogin.js");
+    const { runMacLogin } = await import("../../src/control/mac/macLogin.js");
+    const { CLEAR_PASSWORDS_SCRIPT } = await import("../../src/control/mac/macLogin.js");
     // A form that ignores Enter: the boxes are filled, nothing leaves the page.
     await page.route("http://login.example/**", (route) =>
       route.fulfill({

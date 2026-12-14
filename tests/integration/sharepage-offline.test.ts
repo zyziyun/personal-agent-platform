@@ -8,8 +8,8 @@ import { SHARE_CLI_PY } from "../../src/control/sandbox/seed.js";
 import { login, startHarness, type TestHarness } from "../helpers/harness.js";
 import { createMember } from "../../src/control/auth/owner.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { ShareStore, type SharePage } from "../../src/control/share.js";
-import { SharepageData } from "../../src/control/sharepages.js";
+import { ShareStore, type SharePage } from "../../src/control/share/share.js";
+import { SharepageData } from "../../src/control/share/sharepages.js";
 
 let h: TestHarness;
 let store: ShareStore;

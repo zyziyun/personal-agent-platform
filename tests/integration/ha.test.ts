@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { startHarness } from "../helpers/harness.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { HaGateway, haMcpServers, haThreadServers } from "../../src/control/ha.js";
+import { HaGateway, haMcpServers, haThreadServers } from "../../src/control/ha/ha.js";
 import { codexRequirementsToml } from "../../src/control/sandbox/seed.js";
 import { memberConfig } from "../../src/control/tenants.js";
 

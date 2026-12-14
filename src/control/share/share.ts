@@ -3,13 +3,13 @@ import path from "node:path";
 import type http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import type { Config } from "./config.js";
+import type { Config } from "../config.js";
 import { SharepageData, DataError, type Caller, type TableSummary } from "./sharepages.js";
 import { AI_EFFORTS, AiError, type AiEffort, type AiMessage, type AiPart, type SharepageAi } from "./sharepageAi.js";
-import { DecisionError, decisionInput, type DecisionGateway } from "./decision.js";
-import { requestLocale, t } from "./i18n/index.js";
-import { WIDGET_NAME, type WidgetStore } from "./widgets.js";
-import type { Analytics } from "./analytics.js";
+import { DecisionError, decisionInput, type DecisionGateway } from "../decision.js";
+import { requestLocale, t } from "../i18n/index.js";
+import { WIDGET_NAME, type WidgetStore } from "../widgets/widgets.js";
+import type { Analytics } from "../analytics.js";
 
 /**
  * Public share pages: sharepages.

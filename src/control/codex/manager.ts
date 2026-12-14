@@ -21,10 +21,10 @@ import { CLAUDE_CODE_PROVIDER_ID, type ClaudeCodeHarness } from "../claudeCode.j
 import { withTabPolicy, type BrowserTask, type TabServerLike } from "../browser/tabs.js";
 import { DECISION_POLICY } from "../decision.js";
 import { KB_POLICY } from "../kb.js";
-import { HA_POLICY } from "../ha.js";
-import { PHONE_POLICY } from "../phone.js";
-import { USER_BROWSER_POLICY } from "../userBrowser.js";
-import { MAC_SHELL_POLICY } from "../macShell.js";
+import { HA_POLICY } from "../ha/ha.js";
+import { PHONE_POLICY } from "../phone/phone.js";
+import { USER_BROWSER_POLICY } from "../userBrowser/userBrowser.js";
+import { MAC_SHELL_POLICY } from "../mac/macShell.js";
 import { IOS_POLICY } from "../iosDevice.js";
 import { ENV_POLICY } from "../envs/policy.js";
 import { EXPERIENCE_POLICY } from "./experience.js";

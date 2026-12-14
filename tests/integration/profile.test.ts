@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import path from "node:path";
 import { startHarness, login, type TestHarness } from "../helpers/harness.js";
-import { ShareStore } from "../../src/control/share.js";
-import { SharepageData } from "../../src/control/sharepages.js";
+import { ShareStore } from "../../src/control/share/share.js";
+import { SharepageData } from "../../src/control/share/sharepages.js";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import { pageIdentity } from "../../src/control/profile.js";

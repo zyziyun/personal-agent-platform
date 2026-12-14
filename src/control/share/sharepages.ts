@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { t } from "./i18n/index.js";
+import { t } from "../i18n/index.js";
 
 /**
  * Sharepages' data: the tables a published page (a "sharepage", see share.ts) reads

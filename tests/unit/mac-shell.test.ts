@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 // @ts-expect-error plain ESM script without types
 import { applyEdits, createMacShell, findTmux, OFF, shellEnv, tail, TOOL_NAMES } from "../../bin/mac-shell.mjs";
-import { MAC_SHELL_TOOLS } from "../../src/control/macShell.js";
+import { MAC_SHELL_TOOLS } from "../../src/control/mac/macShell.js";
 
 type Result = { content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>; isError?: boolean };
 const tmux = findTmux();

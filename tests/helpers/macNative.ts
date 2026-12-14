@@ -1,10 +1,10 @@
 import type { Config } from "../../src/control/config.js";
 import type { Logger } from "../../src/common/logger.js";
 import type { DeviceLinks } from "../../src/control/deviceLink.js";
-import { PhoneGateway } from "../../src/control/phone.js";
-import { UserBrowserGateway } from "../../src/control/userBrowser.js";
-import { MacShellGateway } from "../../src/control/macShell.js";
-import { MacNativeGateway } from "../../src/control/macNative.js";
+import { PhoneGateway } from "../../src/control/phone/phone.js";
+import { UserBrowserGateway } from "../../src/control/userBrowser/userBrowser.js";
+import { MacShellGateway } from "../../src/control/mac/macShell.js";
+import { MacNativeGateway } from "../../src/control/mac/macNative.js";
 import type { Vault } from "../../src/control/vault.js";
 
 /** The Mac's three parts and the one MCP server (pa_mac_native) the executor reaches them through, as src/control/index.ts builds them. */

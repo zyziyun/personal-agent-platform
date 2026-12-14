@@ -21,8 +21,8 @@ import { KB_POLICY } from "../../src/control/kb.js";
 import { SCHEDULE_POLICY } from "../../src/control/scheduleTool.js";
 import { IMAGE_POLICY } from "../../src/control/imageTool.js";
 import type { Config } from "../../src/control/config.js";
-import { macNativeMcpServers, macNativeThreadServers } from "../../src/control/macNative.js";
-import { REQUEST_HUMAN_TOOL, USER_BROWSER_POLICY } from "../../src/control/userBrowser.js";
+import { macNativeMcpServers, macNativeThreadServers } from "../../src/control/mac/macNative.js";
+import { REQUEST_HUMAN_TOOL, USER_BROWSER_POLICY } from "../../src/control/userBrowser/userBrowser.js";
 
 class RecordingCodex extends FakeCodex {
   threadOpts: Array<{ browserTask?: BrowserTask; developerInstructions?: string }> = [];

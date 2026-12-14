@@ -1,4 +1,4 @@
-import type { ShareStore } from "./share.js";
+import type { ShareStore } from "./share/share.js";
 import type { Jev } from "./jev.js";
 import type { TabRecord, TabServerLike } from "./browser/tabs.js";
 import type { Config } from "./config.js";
@@ -19,9 +19,9 @@ import type { TaskService } from "./tasks/service.js";
 import type { SandboxIdle } from "./sandbox/idle.js";
 import type { OnDemandPrograms } from "./sandbox/programs.js";
 import type { PushService } from "./push.js";
-import type { PhoneGateway } from "./phone.js";
-import type { UserBrowserGateway } from "./userBrowser.js";
-import type { MacShellGateway } from "./macShell.js";
+import type { PhoneGateway } from "./phone/phone.js";
+import type { UserBrowserGateway } from "./userBrowser/userBrowser.js";
+import type { MacShellGateway } from "./mac/macShell.js";
 import type { HaCameras } from "./camera.js";
 import type { DeviceLinks } from "./deviceLink.js";
 import type { EnvRegistry } from "./envs/registry.js";

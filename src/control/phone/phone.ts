@@ -2,17 +2,17 @@ import type http from "node:http";
 import { EventEmitter } from "node:events";
 import type { Duplex } from "node:stream";
 import WebSocket, { WebSocketServer } from "ws";
-import type { Config } from "./config.js";
-import type { Logger } from "../common/logger.js";
-import type { Db } from "./db.js";
-import type { SessionStore } from "./auth/sessions.js";
-import { getUser } from "./auth/owner.js";
-import { originAllowed, resolveRequest } from "./http/security.js";
-import { endSocket } from "./http/proxy.js";
-import type { DeviceLinks, Tunnel, TunnelChannel } from "./deviceLink.js";
+import type { Config } from "../config.js";
+import type { Logger } from "../../common/logger.js";
+import type { Db } from "../db.js";
+import type { SessionStore } from "../auth/sessions.js";
+import { getUser } from "../auth/owner.js";
+import { originAllowed, resolveRequest } from "../http/security.js";
+import { endSocket } from "../http/proxy.js";
+import type { DeviceLinks, Tunnel, TunnelChannel } from "../deviceLink.js";
 import { PHONE_TOOLS } from "./phoneTools.js";
-import { requestLocale, t } from "./i18n/index.js";
-import type { Locale } from "./locale.js";
+import { requestLocale, t } from "../i18n/index.js";
+import type { Locale } from "../locale.js";
 
 /**
  * An account's Android phone: plugged into a Mac that runs the app, which runs

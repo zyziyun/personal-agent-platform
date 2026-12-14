@@ -6,7 +6,7 @@ import path from "node:path";
 import { WebSocketServer } from "ws";
 import { startHarness, login } from "../helpers/harness.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { HaGateway } from "../../src/control/ha.js";
+import { HaGateway } from "../../src/control/ha/ha.js";
 import {
   HaCameras,
   eventsOf,

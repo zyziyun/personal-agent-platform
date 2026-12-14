@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Logger } from "../../common/logger.js";
 import type { DeviceLinks, Tunnel } from "../deviceLink.js";
-import type { PhoneGateway } from "../phone.js";
-import type { UserBrowserGateway } from "../userBrowser.js";
-import { MAX_COMMAND_S, SLACK_MS, type MacShellGateway } from "../macShell.js";
+import type { PhoneGateway } from "../phone/phone.js";
+import type { UserBrowserGateway } from "../userBrowser/userBrowser.js";
+import { MAX_COMMAND_S, SLACK_MS, type MacShellGateway } from "../mac/macShell.js";
 import { TAB_TASK_HEADER } from "../browser/tabs.js";
 import {
   CAPABILITIES,

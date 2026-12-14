@@ -5,7 +5,7 @@ import type { TabRecord } from "../../browser/tabs.js";
 import { DocumentError } from "../../documents/service.js";
 import { t } from "../../i18n/index.js";
 import { requireWorkspaceFilePath } from "../../documents/paths.js";
-import { MAC_SHELL_TOOLS } from "../../macShell.js";
+import { MAC_SHELL_TOOLS } from "../../mac/macShell.js";
 import { ctxOf } from "./shared.js";
 import { interpretShellResult, type ShellOutcome } from "./shell.js";
 

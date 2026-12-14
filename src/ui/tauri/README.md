@@ -160,7 +160,7 @@ requests, and the wait was the check with the sandbox, which any cache has to ma
   until the person turns on "Let the AI use this Mac's terminal" in the workspace's Mac Terminal app inside this app; the console posts
   `{"type":"shell","enabled":…}`, the app keeps it in `device-link.json` (`shell`), restarts the bridge with
   `PA_MAC_SHELL=1` and reports `shell` in its `pa-device-link` events. Needs tmux on the Mac (Homebrew's is found;
-  `PA_TMUX` overrides). The control plane offers it as part of `pa_mac_native` (`src/control/macShell.ts`, `src/control/macNative.ts`).
+  `PA_TMUX` overrides). The control plane offers it as part of `pa_mac_native` (`src/control/mac/macShell.ts`, `src/control/mac/macNative.ts`).
 - iPhone abilities: `DeviceTools.swift` offers this iPhone's Photos, Reminders and Calendar to the agent of the
   account signed in here (`pa_ios`, `src/control/iosDevice.ts`; see "iPhone 上的相册、提醒事项与日历" in
   `docs/FEATURES.md`). The console's main frame posts JSON strings to `paDeviceTools` (a reply handler:

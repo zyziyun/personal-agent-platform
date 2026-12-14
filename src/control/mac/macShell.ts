@@ -1,8 +1,8 @@
 import type http from "node:http";
-import type { Config } from "./config.js";
-import type { Logger } from "../common/logger.js";
-import type { DeviceLinks, Tunnel } from "./deviceLink.js";
-import { TAB_TASK_HEADER } from "./browser/tabs.js";
+import type { Config } from "../config.js";
+import type { Logger } from "../../common/logger.js";
+import type { DeviceLinks, Tunnel } from "../deviceLink.js";
+import { TAB_TASK_HEADER } from "../browser/tabs.js";
 
 /**
  * A terminal on the account's Mac, the one it linked for its phones

@@ -1,12 +1,12 @@
 import type http from "node:http";
-import type { Config } from "./config.js";
-import type { Logger } from "../common/logger.js";
-import { McpGateway, type McpCall } from "./mcpGateway.js";
-import type { DeviceLinks } from "./deviceLink.js";
-import { TAB_TASK_HEADER, TAB_TOOL_TIMEOUT_SEC, type BrowserTask } from "./browser/tabs.js";
-import type { PhoneGateway } from "./phone.js";
-import { PHONE_SERVER } from "./phoneTools.js";
-import { USER_BROWSER_INSTRUCTIONS, type UserBrowserGateway } from "./userBrowser.js";
+import type { Config } from "../config.js";
+import type { Logger } from "../../common/logger.js";
+import { McpGateway, type McpCall } from "../mcpGateway.js";
+import type { DeviceLinks } from "../deviceLink.js";
+import { TAB_TASK_HEADER, TAB_TOOL_TIMEOUT_SEC, type BrowserTask } from "../browser/tabs.js";
+import type { PhoneGateway } from "../phone/phone.js";
+import { PHONE_SERVER } from "../phone/phoneTools.js";
+import { USER_BROWSER_INSTRUCTIONS, type UserBrowserGateway } from "../userBrowser/userBrowser.js";
 import { MAC_SHELL_INSTRUCTIONS, MAC_SHELL_TOOLS, MAX_COMMAND_S, SLACK_MS, type MacShellGateway } from "./macShell.js";
 
 /**

@@ -1,5 +1,5 @@
-import type { LoginStep } from "./browser/tabs.js";
-import { siteCovers } from "./vault.js";
+import type { LoginStep } from "../browser/tabs.js";
+import { siteCovers } from "../vault.js";
 
 /**
  * The password manager's sign-in in the AI's Chrome on the user's Mac. It runs

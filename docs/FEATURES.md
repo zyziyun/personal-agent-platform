@@ -602,7 +602,7 @@ owner 容器休眠期间新成员的端口隔离规则先记下，容器下次�
   控制台（`src/ui/src/widgetBlocks.ts`、`components/WidgetCard.tsx`）在卡片进入视野附近时申请伴随站票据，把 `https://<工作区域名>/u/<用户名>/widgets/<名字>/` 放进
   `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"` 的 iframe：只有该账号的工作区会话能取到（其他账号 401），响应带 `sandbox` CSP（不透明出处，
   拿不到工作区 cookie、不能同源调用）与只允许主站嵌入的 `frame-ancestors`；不读沙箱，显示消息不会唤醒沙箱。服务端在页面 `<head>` 最前注入运行时
-  （`src/control/widgetRuntime.ts`，`window.pa`），运行时只与外层控制台用 postMessage 通信（控制台只认来自该 iframe 的消息）：
+  （`src/control/widgets/widgetRuntime.ts`，`window.pa`），运行时只与外层控制台用 postMessage 通信（控制台只认来自该 iframe 的消息）：
   控制台交给它消息里的 `data`、标题、账号（`user`）、界面语言和主题（`--pa-bg`/`--pa-surface`/`--pa-text`/`--pa-accent` 等具体色值，跟随深浅切换）；高度随内容自适应（60–1600 px）；
   并代为调用本账号被允许的能力：`pa.ai.ask` → `POST /api/widgets/ai`（本账号的模型，与 sharepage `.ai` 相同：无工具、无记忆，用量记本账号，每分钟 20 次），
   `pa.ai.decide` → `POST /api/widgets/decide`（与 sharepage `.decide` 相同的 Jev 决策，记入本账号的 `decision_events`，每分钟 30 次），
@@ -947,13 +947,13 @@ Jev（TypeSafe System One）根据状态和选项返回选择、各选项概率�
 - **能力范围由 HA 决定**：只提供「暴露给 Assist」的实体，工具为 HA 意图（`HassTurnOn`、`HassLightSet`、`GetLiveContext` 等）。
   收窄设备范围在 HA 中修改暴露名单；收回授权可移出 `PA_HA_MCP_ACCOUNTS` 并重启，或在 HA 中删除令牌。
 - 执行会话只操作用户本次要求的设备，操作后读一次状态确认。
-- **历史**（`src/control/haHistory.ts`，同一 `pa_ha` 上追加的 `ha_history`，不经 HA 的 MCP Server，用同一令牌走 HA 的 WebSocket 接口）：
+- **历史**（`src/control/ha/haHistory.ts`，同一 `pa_ha` 上追加的 `ha_history`，不经 HA 的 MCP Server，用同一令牌走 HA 的 WebSocket 接口）：
   按实体 id 或名称（精确名称优先，否则包含即匹配，最多 10 个）查一段本地时间（默认最近 24 小时）的变化。有长期统计的测量型传感器（温度、湿度等）
   返回每段的平均 / 最低 / 最高与整段高低点，粒度按时长自动选（≤6 小时 5 分钟、≤5 天每小时、≤120 天每天，再长每周，也可指定）；
   HA 的小时与天统计长期保留、5 分钟统计约 10 天，当前未结束的一段还没有统计，以「现在」的读数补上。其他实体（温控器、灯、开关、二元传感器）
   返回状态变化与各状态累计时长，温控器另按 `hvac_action` 统计加热 / 制冷 / 空闲时长（逐条记录约保留 10 天，取决于 HA recorder）。
   只读「暴露给 Assist」的实体，与 HA 自己的 MCP 工具同一范围；数值保持 HA 的单位。
-- **看板备注**（`src/control/haDashboard.ts`）：HA 自己的工具只认集成给的名字（如 `H5100 2676 Temperature`），不知道它在哪个房间。
+- **看板备注**（`src/control/ha/haDashboard.ts`）：HA 自己的工具只认集成给的名字（如 `H5100 2676 Temperature`），不知道它在哪个房间。
   控制面读 HA 全部看板的配置（`lovelace/config`），记下每个暴露给 Assist 的实体在卡片上的名字与位置（视图 › 标题 › 小标题，如
   `婴儿卧室 — 家 › 房间温湿度 › 温度`；同名而位置更笼统的徽章不重复），缓存 5 分钟，改看板后自动跟上。每次 `GetLiveContext` 的回答末尾附上这份
   对照表；`ha_history` 也按看板名字找实体（如直接查「婴儿卧室」），并在结果里标出。读不到看板时沿用上次的结果，从未读到则不附加，不影响 HA 原本的回答。
@@ -1022,8 +1022,8 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
   一个账号连了多台 Mac 时用最近连上的那台。在浏览器里打开时「手机」只列出连过的 Mac 并说明要装 Mac App。
 - **授权**：每个账号只有自己的手机。成员网关只给连过 Mac 的账号发手机令牌：连上第一台 Mac 时该账号新开的执行会话获得 `pa_mac_native`，
   移除最后一台后失去；`/api/phone` 与画面接口只返回本账号的手机，没有时返回“不可用”。
-- **执行器工具**：一台 Mac 上的手机、浏览器和终端对执行器是同一个 MCP `pa_mac_native`（成员网关 `/mac-native/<运行时令牌>/mcp`，`src/control/macNative.ts`），按工具名分给三部分：`mobile_*` 归手机，`read`/`write`/`edit`/`bash` 归终端，其余（`list_pages`、`click`、`request_human` 等）归浏览器；工具名与 Mac 上桥接的接口都没变，Mac App 不用更新。手机工具即其中的 `mobile_*`。握手（`initialize`、工具列表）由网关回答，不依赖 Mac：Codex 每个线程只在开始时启动一次 MCP，
-  Mac 恰好不在线也不会让这个线程永久失去手机；工具列表在 Mac 在线时取自 Mac，否则用 `src/control/phoneTools.ts` 里记录的同一份。
+- **执行器工具**：一台 Mac 上的手机、浏览器和终端对执行器是同一个 MCP `pa_mac_native`（成员网关 `/mac-native/<运行时令牌>/mcp`，`src/control/mac/macNative.ts`），按工具名分给三部分：`mobile_*` 归手机，`read`/`write`/`edit`/`bash` 归终端，其余（`list_pages`、`click`、`request_human` 等）归浏览器；工具名与 Mac 上桥接的接口都没变，Mac App 不用更新。手机工具即其中的 `mobile_*`。握手（`initialize`、工具列表）由网关回答，不依赖 Mac：Codex 每个线程只在开始时启动一次 MCP，
+  Mac 恰好不在线也不会让这个线程永久失去手机；工具列表在 Mac 在线时取自 Mac，否则用 `src/control/phone/phoneTools.ts` 里记录的同一份。
   工具调用经网关自己与该 Mac 上 mobile-mcp 的会话转发（mobile-mcp 重启丢了会话时重开一次）；Mac 不在线时调用返回工具错误，提示用户打开那台 Mac 上的 App。后端是 mobile-mcp（固定版本，关闭遥测），桥接只放行作用在手机本身的工具：
   列设备与应用、启动/关闭应用、点按/长按/双击/滑动、读屏幕元素、截图（只回给调用方）、按键、打开网址、输入文字、方向、手机剪贴板、批量执行。
   会读写 Mac 上文件的（存截图到路径、从本机路径装 APK、录屏、存日志）、卸载应用、改定位以及 mobile-mcp 的云手机工具一律拒绝，批量执行里的步骤同样过滤。
@@ -1056,7 +1056,7 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
 - **每个页面一个窗口**：`new_page` 由桥接自己用 CDP 建一个新窗口（1280×800，后台）再导航，不用 chrome-devtools-mcp 的新标签页：标签页在别的任务的页面切到前面时会停止渲染。
   智能体的 `select_page` 一律不带到前台；`new_page` 的 `background`、`isolatedContext` 参数不提供。
 - **授权**：与手机相同，只给连过 Mac 的账号（执行器里是 `pa_mac_native` 的浏览器工具），连上第一台 Mac 时获得、移除最后一台后失去。
-  握手与工具列表由网关回答（Mac 不在线时用 `src/control/userBrowserTools.ts` 里记录的一份），线程开始时 Mac 不在线也不会丢掉它。
+  握手与工具列表由网关回答（Mac 不在线时用 `src/control/userBrowser/userBrowserTools.ts` 里记录的一份），线程开始时 Mac 不在线也不会丢掉它。
 - **优先与回退**：执行会话先调 `list_pages`；Mac 不在线、没装 Chrome、或 Mac 上的 App 旧到没有浏览器时，工具立即返回写明「改用沙箱浏览器（pa_tabs）」的错误，
   执行会话在本任务余下部分改用 `pa_tabs`，并在回复里说一句。要上传或下载工作区文件、或用户指定沙箱浏览器时直接用 `pa_tabs`。
 - **只放行作用在浏览器里的工具**：列/开/切/关页面、导航（只允许 http(s) 与 `about:blank`，挡 `file://`、`chrome://` 等）、读页面结构、截图（只回给调用方）、
@@ -1064,7 +1064,7 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
   模拟设备与改窗口大小、性能追踪、Lighthouse、堆快照一律拒绝，工具描述里也去掉这些参数。
 - 执行会话用 `new_page` 开自己的页面并带 `pageId` 操作，不动别的任务的页面，用完关掉自己开的页面；付款、下单、发消息、删除、改账号设置前先确认。
   同一账号的多个任务共用这一个 Chrome；除了被接管的页面，页面归属靠执行规则约束，不像 `pa_tabs` 那样由服务强制。
-- **密码器**：`pa_mac_native` 也有 `browser_login` / `browser_login_report`（`src/control/macLogin.ts`），规则与沙箱浏览器相同：AI 写步骤、用 `{{username}}` / `{{password}}` 占位，
+- **密码器**：`pa_mac_native` 也有 `browser_login` / `browser_login_report`（`src/control/mac/macLogin.ts`），规则与沙箱浏览器相同：AI 写步骤、用 `{{username}}` / `{{password}}` 占位，
   从重新加载的页面开始，密码只填进 `type=password` 的框，每次输入前核对页面仍在保存账号的网站（含子域名），结束后清空页面上的密码框，同一页面最多失败 3 次，
   成功的步骤按网站记下（与沙箱浏览器共用一份）。由控制面调用桥接已有的工具执行（`navigate_page`、`evaluate_script` 聚焦输入框、`type_text` 键入、`press_key`），
   Mac App 无需更新；账号密码只在这些调用里，不进任务记录、日志或 AI 的回复。登录期间该账号的其他浏览器调用不能碰这个页面（不带 `pageId` 的也拒绝）。
@@ -1091,14 +1091,14 @@ Android 手机用 USB 接在装了 Mac App 的 Mac 上，由 App 运行的 `bin/
 ### Mac 上的终端
 
 同一条 Mac 连接还可以提供那台 Mac 的终端（`pa_mac_native` 的终端工具），像 pi 一样只有四个工具：`read`、`write`、`edit`、`bash`。
-由同一个 `bin/phone-bridge.mjs` 经 `bin/mac-shell.mjs` 提供（`POST /shell/mcp`、`GET /shell/status`），控制面 `src/control/macShell.ts` 经 `pa_mac_native`（成员网关 `/mac-native/<运行时令牌>/mcp`）转发。
+由同一个 `bin/phone-bridge.mjs` 经 `bin/mac-shell.mjs` 提供（`POST /shell/mcp`、`GET /shell/status`），控制面 `src/control/mac/macShell.ts` 经 `pa_mac_native`（成员网关 `/mac-native/<运行时令牌>/mcp`）转发。
 
 - **工作区「Mac 终端」**：单独的一个应用（图标是带提示符的笔记本电脑，与沙箱的「终端」分开），显示连接的 Mac 的终端状态：没连 Mac（带「去连接 Mac」，转到「手机」）、Mac 不在线、Mac 上的 App 太旧、已打开或已关闭，Mac 没装 tmux 时另有提示。
   状态来自 `GET /api/mac-shell/status`（经设备连接问 Mac 的 `GET /shell/status`，只回本账号的 Mac；接口版本因此升到 10，`src/common/version.ts`），打开时每 4 秒刷新。
 - **默认关闭，只能在那台 Mac 上打开**：开关「允许 AI 使用这台 Mac 的终端」只出现在「Mac 终端」里，而且只在 Mac App 内、这台 Mac 持有的是本账号的连接时（别的账号连的 Mac、网页版、手机上都只显示状态）。
   选择存在 App 数据目录的 `device-link.json`（与设备令牌同一个 0600 文件），App 以 `PA_MAC_SHELL=1` 重启桥接才生效；控制面、网页版和别的设备都改不了它。
   关着时调用返回“终端没打开，请用户在那台 Mac 的 App 里打开，或改在沙箱里做”。旧版 App 不报告这个开关，控制台就不显示它，调用返回“Mac 没有应答（App 可能需要更新），结果未知”。
-- **授权**：与手机、Mac 浏览器相同，只给连过 Mac 的账号，连上第一台 Mac 时获得、移除最后一台后失去；握手和工具列表由网关回答（定义在 `src/control/macShell.ts`），Mac 不在线也不会让线程丢掉它。
+- **授权**：与手机、Mac 浏览器相同，只给连过 Mac 的账号，连上第一台 Mac 时获得、移除最后一台后失去；握手和工具列表由网关回答（定义在 `src/control/mac/macShell.ts`），Mac 不在线也不会让线程丢掉它。
   它和用户本人一样有这台 Mac 的权限：执行规则要求删除或覆盖不是自己创建的文件、改系统或应用设置、装卸软件、sudo、把数据发出 Mac 之前先确认，不主动读密钥类文件。
 - **bash 跑在 tmux 里**：专用的 tmux 服务器（socket `personal-agent`，`-f /dev/null` 不读用户的 tmux.conf），每个任务一个会话 `pa-<执行会话>`（不带任务身份的调用共用 `pa-main`），
   所以 `cd` 和 `export` 在同一任务的多次调用之间保留。每次调用把命令写进会话目录（`$TMPDIR/pa-mac-shell/<会话>/`，0700）再在会话里 source，

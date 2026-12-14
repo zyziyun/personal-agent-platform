@@ -12,8 +12,8 @@ import { SHAREPAGE_STYLE_CSS, SHAREPAGE_STYLE_PALETTES } from "../../src/control
 import { login, startHarness, type TestHarness } from "../helpers/harness.js";
 import { createMember } from "../../src/control/auth/owner.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { ShareStore } from "../../src/control/share.js";
-import { SharepageData, RATE_LIMITS } from "../../src/control/sharepages.js";
+import { ShareStore } from "../../src/control/share/share.js";
+import { SharepageData, RATE_LIMITS } from "../../src/control/share/sharepages.js";
 import { memberConfig } from "../../src/control/tenants.js";
 
 let h: TestHarness;

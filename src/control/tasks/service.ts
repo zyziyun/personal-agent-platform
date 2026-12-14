@@ -62,8 +62,8 @@ import {
 import type { PlanningSchedule, ScheduleActionName } from "./planning.js";
 import { checkCondition, validateCondition, type ConditionCheck, type ScheduleCondition } from "./scheduleCondition.js";
 import { answerLanguage, isLocale, messageLocale, readLocale, writeLocale, type Locale } from "../locale.js";
-import type { SharePage } from "../share.js";
-import type { Widget } from "../widgets.js";
+import type { SharePage } from "../share/share.js";
+import type { Widget } from "../widgets/widgets.js";
 import { runInLocaleOr, t } from "../i18n/index.js";
 import { kbAboutPerson, kbBrief, kbEnabled } from "../taskKb/read.js";
 import { MAX_ATTACHMENTS } from "../../common/attachments.js";

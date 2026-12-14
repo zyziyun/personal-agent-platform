@@ -8,7 +8,7 @@ import { SHARE_CLI_PY } from "../../src/control/sandbox/seed.js";
 import { startHarness } from "../helpers/harness.js";
 import { createMember } from "../../src/control/auth/owner.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { ShareStore } from "../../src/control/share.js";
+import { ShareStore } from "../../src/control/share/share.js";
 import { memberConfig } from "../../src/control/tenants.js";
 
 const b64 = (text: string | Buffer) => Buffer.from(text).toString("base64");

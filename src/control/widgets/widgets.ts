@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import type { Config } from "./config.js";
-import { ShareError, safeSegments, CONTENT_TYPES, type ShareFile } from "./share.js";
+import type { Config } from "../config.js";
+import { ShareError, safeSegments, CONTENT_TYPES, type ShareFile } from "../share/share.js";
 import { WIDGET_RUNTIME_JS } from "./widgetRuntime.js";
 
 /**

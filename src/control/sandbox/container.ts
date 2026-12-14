@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { WIDGET_RUNTIME_JS } from "../widgetRuntime.js";
+import { WIDGET_RUNTIME_JS } from "../widgets/widgetRuntime.js";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { TAB_TOOL_TIMEOUT_SEC } from "../browser/tabs.js";

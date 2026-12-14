@@ -1,4 +1,4 @@
-import type { Logger } from "../common/logger.js";
+import type { Logger } from "../../common/logger.js";
 
 /** A failure worth telling the executor as is (HA unreachable, refused, a bad argument). */
 export class HaError extends Error {}

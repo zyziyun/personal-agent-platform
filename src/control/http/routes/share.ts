@@ -1,8 +1,8 @@
 import type { Request, Response, Router } from "express";
 import type { AppContext } from "../../context.js";
-import { DataError, SANDBOX_SIGN_IN_MS, type Visitor } from "../../sharepages.js";
+import { DataError, SANDBOX_SIGN_IN_MS, type Visitor } from "../../share/sharepages.js";
 import { pageIdentity } from "../../profile.js";
-import { SHARE_NAME } from "../../share.js";
+import { SHARE_NAME } from "../../share/share.js";
 import { getUser } from "../../auth/owner.js";
 import { serializeCookie } from "../../auth/sessions.js";
 import { ctxOf, requireKind, requireSession } from "./shared.js";

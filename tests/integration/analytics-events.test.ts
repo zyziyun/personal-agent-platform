@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import path from "node:path";
 import { startHarness, login, type TestHarness } from "../helpers/harness.js";
-import { ShareStore } from "../../src/control/share.js";
+import { ShareStore } from "../../src/control/share/share.js";
 import { ScheduleGateway } from "../../src/control/scheduleTool.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
 

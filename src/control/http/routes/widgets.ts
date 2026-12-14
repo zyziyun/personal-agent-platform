@@ -1,8 +1,8 @@
 import type { Request, Response, Router } from "express";
-import { DataError } from "../../sharepages.js";
-import { aiInput, parseJsonAnswer } from "../../share.js";
+import { DataError } from "../../share/sharepages.js";
+import { aiInput, parseJsonAnswer } from "../../share/share.js";
 import { DecisionError, decisionInput } from "../../decision.js";
-import { AiError } from "../../sharepageAi.js";
+import { AiError } from "../../share/sharepageAi.js";
 import { DocumentError, WEB_FETCH_LIMITS, type WebFetchRequest } from "../../documents/service.js";
 import { ctxOf, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";

@@ -12,7 +12,7 @@
  * `tmux -L personal-agent attach`. The shell gets a clean environment (none of the
  * bridge's tokens), Homebrew on its PATH and no profile of the user's.
  *
- * Each call is one JSON-RPC request from the gateway (src/control/macShell.ts,
+ * Each call is one JSON-RPC request from the gateway (src/control/mac/macShell.ts,
  * which also answers the handshake and the tool list); the task's session is
  * named by the X-PA-Shell-Session header.
  */

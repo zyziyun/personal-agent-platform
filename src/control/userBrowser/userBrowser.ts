@@ -2,20 +2,20 @@ import type http from "node:http";
 import { EventEmitter } from "node:events";
 import type { Duplex } from "node:stream";
 import WebSocket, { WebSocketServer } from "ws";
-import type { Config } from "./config.js";
-import type { Logger } from "../common/logger.js";
-import type { Db } from "./db.js";
-import type { SessionStore } from "./auth/sessions.js";
-import { getUser } from "./auth/owner.js";
-import { originAllowed, resolveRequest } from "./http/security.js";
-import { endSocket } from "./http/proxy.js";
-import type { DeviceLinks, Tunnel, TunnelChannel } from "./deviceLink.js";
-import { HUMAN_WAIT_HINT, TAB_TASK_HEADER } from "./browser/tabs.js";
+import type { Config } from "../config.js";
+import type { Logger } from "../../common/logger.js";
+import type { Db } from "../db.js";
+import type { SessionStore } from "../auth/sessions.js";
+import { getUser } from "../auth/owner.js";
+import { originAllowed, resolveRequest } from "../http/security.js";
+import { endSocket } from "../http/proxy.js";
+import type { DeviceLinks, Tunnel, TunnelChannel } from "../deviceLink.js";
+import { HUMAN_WAIT_HINT, TAB_TASK_HEADER } from "../browser/tabs.js";
 import { USER_BROWSER_TOOLS } from "./userBrowserTools.js";
-import { siteCovers, siteOfUrl, type Vault } from "./vault.js";
-import { CLEAR_PASSWORDS_SCRIPT, loginSteps, MAX_MAC_LOGIN_TRIES, runMacLogin } from "./macLogin.js";
-import type { LoginStep } from "./browser/tabs.js";
-import type { EnvAnswer } from "./envs/catalog.js";
+import { siteCovers, siteOfUrl, type Vault } from "../vault.js";
+import { CLEAR_PASSWORDS_SCRIPT, loginSteps, MAX_MAC_LOGIN_TRIES, runMacLogin } from "../mac/macLogin.js";
+import type { LoginStep } from "../browser/tabs.js";
+import type { EnvAnswer } from "../envs/catalog.js";
 
 /**
  * An account's AI Chrome, on the Mac it linked for its phones (DeviceLinks):

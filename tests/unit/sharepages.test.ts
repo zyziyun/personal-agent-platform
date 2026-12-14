@@ -2,7 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SharepageData, DATA_LIMITS, DataError, OWNER_LINK_MS, RATE_LIMITS } from "../../src/control/sharepages.js";
+import {
+  SharepageData,
+  DATA_LIMITS,
+  DataError,
+  OWNER_LINK_MS,
+  RATE_LIMITS,
+} from "../../src/control/share/sharepages.js";
 
 const owner = { owner: true };
 const visitor = { owner: false };

@@ -188,7 +188,7 @@ const RUNTIME_WIDGET = `<!doctype html><html><head><meta charset="utf-8"><title>
 test("the server's injected runtime drives the card: data, theme variables, AI, decisions, fetch, send and its own height", async ({
   page,
 }) => {
-  const { injectRuntime } = await import("../../src/control/widgets.js");
+  const { injectRuntime } = await import("../../src/control/widgets/widgets.js");
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) =>
     r.fulfill({

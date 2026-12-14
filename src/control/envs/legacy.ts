@@ -1,8 +1,8 @@
 import type http from "node:http";
 import type { Capability, EnvAnswer } from "./catalog.js";
-import type { PhoneGateway } from "../phone.js";
-import type { UserBrowserGateway } from "../userBrowser.js";
-import type { MacShellGateway } from "../macShell.js";
+import type { PhoneGateway } from "../phone/phone.js";
+import type { UserBrowserGateway } from "../userBrowser/userBrowser.js";
+import type { MacShellGateway } from "../mac/macShell.js";
 
 /**
  * Devices from before protocol 1 (docs/EXEC-ENVS.md, "Old devices keep working"): the Mac app's bridge
