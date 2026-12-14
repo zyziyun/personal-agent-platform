@@ -57,6 +57,8 @@ export class HostTokenSource {
   #peer: JsonRpcPeer | null = null;
   #ready: Promise<JsonRpcPeer> | null = null;
   #cache: HostTokens | null = null;
+  /** When the cached token was fetched: its lifetime bounds how early it is refreshed. */
+  #cachedAt = 0;
   #inflight: Promise<HostTokens> | null = null;
   #lastError: string | null = null;
   #lastStatus: HostAuthStatus | null = null;
@@ -123,8 +125,7 @@ export class HostTokenSource {
    */
   async getTokens(opts: { force?: boolean } = {}): Promise<HostTokens> {
     if (!this.#cfg.hostCodex.enabled) throw new Error(t().agent.hostCodex.off);
-    const skew = this.#cfg.hostCodex.tokenRefreshSkewMs;
-    if (!opts.force && this.#cache && this.#cache.expiresAt - Date.now() > skew) {
+    if (!opts.force && this.#cache && this.#cache.expiresAt - Date.now() > this.#refreshMargin(this.#cache)) {
       return this.#cache;
     }
     if (this.#inflight) return this.#inflight;
@@ -132,6 +133,15 @@ export class HostTokenSource {
       this.#inflight = null;
     });
     return this.#inflight;
+  }
+
+  /**
+   * How long before expiry a cached token counts as stale: the configured skew, but
+   * never more than half the token's lifetime, so a short-lived token (or one with no
+   * `exp`, given 30 minutes) is still reused for a while instead of refetched every call.
+   */
+  #refreshMargin(tokens: HostTokens): number {
+    return Math.min(this.#cfg.hostCodex.tokenRefreshSkewMs, (tokens.expiresAt - this.#cachedAt) / 2);
   }
 
   async #refresh(): Promise<HostTokens> {
@@ -150,7 +160,8 @@ export class HostTokenSource {
       const claims = decodeJwtClaims(status.authToken);
       const accountId = claims?.["https://api.openai.com/auth"]?.chatgpt_account_id ?? this.#readAuthFileAccountId();
       if (!accountId) throw new Error("could not determine chatgpt account id from host token claims");
-      const expiresAt = claims?.exp ? claims.exp * 1000 : Date.now() + 30 * 60_000;
+      const fetchedAt = Date.now();
+      const expiresAt = claims?.exp ? claims.exp * 1000 : fetchedAt + 30 * 60_000;
       if (expiresAt <= Date.now()) {
         throw new Error("host Codex returned an already-expired access token; please re-run `codex login`");
       }
@@ -161,6 +172,7 @@ export class HostTokenSource {
         expiresAt,
       };
       this.#cache = tokens;
+      this.#cachedAt = fetchedAt;
       this.#lastError = null;
       this.#lastStatus = {
         ok: true,
