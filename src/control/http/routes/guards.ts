@@ -107,10 +107,7 @@ export function mountGuards(router: Router, scope: ApiScope): void {
     }
     const approval = /^\/approvals\/([^/]+)\/respond/i.exec(req.path);
     if (approval) {
-      const row = db
-        .prepare("SELECT c.owner_id FROM server_requests r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?")
-        .get(decodeURIComponent(approval[1])) as { owner_id: string } | undefined;
-      if (row?.owner_id !== user.id) {
+      if (agent.requestOwner(decodeURIComponent(approval[1])) !== user.id) {
         res.status(404).json({ error: "not_found" });
         return;
       }

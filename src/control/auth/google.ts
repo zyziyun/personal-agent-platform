@@ -184,6 +184,10 @@ export class GoogleLogin {
     row.status = "ready";
     return row;
   }
+  /** The flow is spent: the sign-in finished or was refused. */
+  consume(row: GoogleFlow): void {
+    this.db.prepare("DELETE FROM google_login_flows WHERE state_hash=?").run(row.state_hash);
+  }
   discard(client: string): void {
     if (client) this.db.prepare("DELETE FROM google_login_flows WHERE client_hash=?").run(sha256Hex(client));
   }

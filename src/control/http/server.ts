@@ -6,6 +6,7 @@ import { endSocket, handleProxyHttp, handleProxyUpgrade } from "./proxy.js";
 import { resolveRequest, type RequestContext } from "./security.js";
 import { COOKIE_NAMES, sessionCookies } from "../auth/sessions.js";
 import { safeRedirectPath } from "../auth/tickets.js";
+import { listUsers } from "../auth/owner.js";
 import { audit } from "../db.js";
 import { currentLocale, requestLocale, runInLocale, t } from "../i18n/index.js";
 
@@ -46,9 +47,7 @@ function resolveAppRequest(ctx: AppContext, req: import("node:http").IncomingMes
   const rec = resolveRequest({ cfg: ctx.cfg, sessions: ctx.sessions, req });
   if (rec?.kind !== "workspace" || !ctx.runtimeForUser) return rec;
   const match = WORKSPACE_PREFIX.exec(req.url ?? "");
-  const users = match
-    ? (ctx.db.prepare("SELECT id,username,role FROM owners").all() as { id: string; username: string; role: string }[])
-    : [];
+  const users = match ? listUsers(ctx.db) : [];
   const account = match
     ? (users.find((u) => u.username === match[1]) ??
       users.find((u) => u.role === "member" && userNamespace(u.id) === match[1]))
@@ -185,14 +184,12 @@ export function createApp(ctx: AppContext): express.Express {
         .send(notice(t().http.pages.ticketTitle, t().http.pages.ticketHeading, t().http.pages.ticketBody));
       return;
     }
-    const parent = ctx.db
-      .prepare("SELECT owner_id FROM sessions WHERE id=? AND kind='primary'")
-      .get(consumed.sessionId) as { owner_id: string } | undefined;
-    if (!parent || (rec.workspaceUserId && rec.workspaceUserId !== parent.owner_id)) {
+    const parentOwner = ctx.sessions.primaryOwner(consumed.sessionId);
+    if (!parentOwner || (rec.workspaceUserId && rec.workspaceUserId !== parentOwner)) {
       res.status(403).send("Invalid parent session");
       return;
     }
-    const { session, token, csrfToken } = ctx.sessions.create(parent.owner_id, "workspace", {
+    const { session, token, csrfToken } = ctx.sessions.create(parentOwner, "workspace", {
       ip: rec.ip,
       userAgent: req.get("user-agent") ?? undefined,
       parentSessionId: consumed.sessionId,

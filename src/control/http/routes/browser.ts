@@ -52,7 +52,7 @@ export function browserStateLabel(state: string): string {
 
 /** Task and personal browser tabs, the Mac's browser and terminal, and the sandbox browser lifecycle. */
 export function mountBrowserRoutes(router: Router, scope: ApiScope): void {
-  const { context, cfg, pa, db, log, track, personal, checkedDocumentPath, documentHandler } = scope;
+  const { context, cfg, pa, log, track, personal, checkedDocumentPath, documentHandler } = scope;
   // A task's browser tabs: what its agent is doing there, and the person taking over or handing back.
   const taskBrowserKey = (req: Request): string | null => {
     const id = param(req, "id");
@@ -440,14 +440,11 @@ export function mountBrowserRoutes(router: Router, scope: ApiScope): void {
         return;
       }
       const { state, pages } = await context.userBrowser.macPages(ctxOf(req).session!.ownerId);
-      const taskOf = db.prepare(
-        `SELECT id, title FROM tasks WHERE COALESCE(execution_conversation_id, conversation_id)=? ORDER BY created_at DESC LIMIT 1`,
-      );
       res.setHeader("Cache-Control", "no-store");
       res.json({
         state,
         pages: pages.map(({ taskKey, ...page }) => {
-          const task = taskKey ? (taskOf.get(taskKey) as { id: string; title: string } | undefined) : undefined;
+          const task = taskKey ? context.tasks.taskForConversation(taskKey) : null;
           return { ...page, task: task ? { id: task.id, title: task.title } : null };
         }),
       });

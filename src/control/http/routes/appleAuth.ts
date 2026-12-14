@@ -108,7 +108,7 @@ export function appleRouter(context: AppContext, apple = new AppleLogin(context.
         res.json({ authenticated: false, pending: { email: row.email } });
         return;
       }
-      db.prepare("DELETE FROM apple_login_flows WHERE client_hash=?").run(row.client_hash);
+      apple.consume(row);
       if (isSuspended(db, user.id)) {
         audit(db, "login_suspended", user.username, req.paCtx!.ip);
         res.status(403).json({ error: "account_suspended", message: t().http.auth.accountSuspended });

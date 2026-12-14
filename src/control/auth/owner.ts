@@ -115,6 +115,12 @@ export interface User {
 export function getUser(db: Db, id: string): User | null {
   return (db.prepare("SELECT id,username,role FROM owners WHERE id=?").get(id) as User | undefined) ?? null;
 }
+export function getUserByName(db: Db, username: string): User | null {
+  return (db.prepare("SELECT id,username,role FROM owners WHERE username=?").get(username) as User | undefined) ?? null;
+}
+export function listUsers(db: Db): User[] {
+  return db.prepare("SELECT id,username,role FROM owners").all() as unknown as User[];
+}
 export async function createMember(db: Db, username: string, password: string): Promise<User> {
   if (!/^[a-zA-Z0-9_-]{2,40}$/.test(username) || username === BOOTSTRAP_USERNAME) throw new Error("invalid username");
   if (password.length < 12) throw new Error("the password needs at least 12 characters");

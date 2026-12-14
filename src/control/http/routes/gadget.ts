@@ -7,7 +7,7 @@ import { readFirmware } from "../../gadgetFirmware.js";
 import { DictationError, DICTATION_MAX_CHARS } from "../../dictation.js";
 import type { AppContext } from "../../context.js";
 import { TurnConflictError } from "../../codex/manager.js";
-import { getUser } from "../../auth/owner.js";
+import { getUser, getUserByName } from "../../auth/owner.js";
 import { t } from "../../i18n/index.js";
 import { asyncHandler, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
@@ -22,9 +22,7 @@ export function mountGadgetRoutes(router: Router, scope: ApiScope): void {
   /** The account the gadget speaks for: the one PA_GADGET_USER names, else the owner. */
   const gadgetUser = (): { id: string; username: string; role: string } | undefined => {
     const named = readSecretFile(cfg.gadgetTokenPath, "PA_GADGET_USER");
-    if (named.ok)
-      return db.prepare("SELECT id,username,role FROM owners WHERE username=?").get(named.value) as
-        { id: string; username: string; role: string } | undefined;
+    if (named.ok) return getUserByName(db, named.value) ?? undefined;
     const owner = getUser(db, cfg.runtimeUserId ?? "owner_1");
     return owner?.role === "owner" ? owner : undefined;
   };

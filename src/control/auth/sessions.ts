@@ -201,6 +201,13 @@ export class SessionStore {
     return rows.length;
   }
 
+  /** The account of a primary session, live or not; null when the id names no primary session. */
+  primaryOwner(sessionId: string): string | null {
+    const row = this.#db.prepare("SELECT owner_id FROM sessions WHERE id=? AND kind='primary'").get(sessionId) as
+      { owner_id: string } | undefined;
+    return row?.owner_id ?? null;
+  }
+
   /** Drop sessions whose expiry has passed, returning the affected ids. */
   collectExpiredIds(now = Date.now()): string[] {
     const rows = this.#db.prepare("SELECT id FROM sessions WHERE expires_at <= ? AND revoked_at IS NULL").all(now) as {

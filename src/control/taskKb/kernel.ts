@@ -789,6 +789,13 @@ export function reindexNode(db: Db, id: string): void {
  * The person's own deletion: the node, its claims and edges, and the sources only they
  * cited, gone for good. The ledger keeps only that it happened.
  */
+/** The ids of an account's nodes in one domain. */
+export function kbNodeIdsInDomain(db: Db, ownerId: string, domain: string): string[] {
+  return (
+    db.prepare("SELECT id FROM kb_nodes WHERE owner_id=? AND domain=?").all(ownerId, domain) as Array<{ id: string }>
+  ).map((r) => r.id);
+}
+
 export function deleteKbNode(db: Db, ownerId: string, id: string, by: string, change?: ChangeMeta): boolean {
   const node = db.prepare("SELECT id FROM kb_nodes WHERE id=? AND owner_id=?").get(id, ownerId);
   if (!node) return false;

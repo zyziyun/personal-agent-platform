@@ -1,6 +1,6 @@
 import type { Request, Response, Router } from "express";
 import { t } from "../../i18n/index.js";
-import { deleteKbNode } from "../../taskKb/kernel.js";
+import { deleteKbNode, kbNodeIdsInDomain } from "../../taskKb/kernel.js";
 import { getKbNode, kbEnabled, listKb, setKbEnabled } from "../../taskKb/read.js";
 import { SharedKbError, type SharedKbs } from "../../taskKb/shared.js";
 import { listChanges, nodeChanges, restoreNode, undoChange } from "../../taskKb/ledger.js";
@@ -47,11 +47,7 @@ export function mountKbRoutes(router: Router, scope: ApiScope): void {
   });
   router.delete("/knowledge/domains/:name", requireKind("primary"), requireSession, (req, res) => {
     const userId = ctxOf(req).session!.ownerId;
-    const ids = (
-      context.db
-        .prepare("SELECT id FROM kb_nodes WHERE owner_id=? AND domain=?")
-        .all(userId, param(req, "name")) as Array<{ id: string }>
-    ).map((r) => r.id);
+    const ids = kbNodeIdsInDomain(context.db, userId, param(req, "name"));
     for (const id of ids) deleteKbNode(context.db, userId, id, "person");
     context.taskKb?.markChanged();
     track(req, "knowledge_delete", { what: "domain" });

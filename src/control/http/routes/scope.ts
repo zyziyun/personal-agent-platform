@@ -33,13 +33,7 @@ export function createApiScope(context: AppContext) {
   // (or the Mac's Chrome), a wait is about that browser, not the phone.
   const usedPhone = (conversationId: string): boolean => {
     if (!context.phone) return false;
-    const calls = db
-      .prepare(
-        `SELECT payload FROM events WHERE conversation_id=? AND type='item/started' AND (payload LIKE '%"server":"pa_phone"%' OR payload LIKE '%"server":"pa_tabs"%' OR payload LIKE '%"server":"pa_mac_native"%') ORDER BY id DESC`,
-      )
-      .iterate(conversationId) as Iterable<{ payload: string }>;
-    for (const { payload } of calls) {
-      const item = (JSON.parse(payload) as { item?: { server?: string; tool?: string } }).item;
+    for (const item of agent.deviceToolCalls(conversationId)) {
       // pa_phone: tasks from before the Mac's tools were one server.
       if (item?.server === "pa_phone" || item?.tool?.startsWith("mobile_")) return true;
       // The Mac's terminal is neither a phone nor a browser.

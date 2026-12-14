@@ -105,9 +105,7 @@ export function mountSettingsRoutes(router: Router, scope: ApiScope): void {
   // Owner debug: how one message was dispatched, step by step (owner only, like all of /settings).
   router.get("/settings/dispatch-log/:taskId", requireKind("primary"), requireSession, (req, res) => {
     const ownerId = ctxOf(req).session!.ownerId;
-    const task = db
-      .prepare("SELECT id,title,input_text,status FROM tasks WHERE id=?")
-      .get(String(req.params.taskId)) as { id: string; title: string; input_text: string; status: string } | undefined;
+    const task = context.tasks.get(String(req.params.taskId));
     res.setHeader("Cache-Control", "no-store");
     if (!task || !context.tasks.belongsTo(task.id, ownerId)) {
       res.status(404).json({ error: "not_found", message: t().http.tasks.notFound });

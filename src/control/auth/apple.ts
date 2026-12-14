@@ -133,6 +133,10 @@ export class AppleLogin {
         .get(row.subject) as User | undefined) ?? null
     );
   }
+  /** The flow is spent: the sign-in finished or was refused. */
+  consume(row: AppleFlow): void {
+    this.db.prepare("DELETE FROM apple_login_flows WHERE client_hash=?").run(row.client_hash);
+  }
   discard(client: string): void {
     if (client) this.db.prepare("DELETE FROM apple_login_flows WHERE client_hash=?").run(sha256Hex(client));
   }

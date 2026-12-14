@@ -1,8 +1,8 @@
 import type { Request, Response, Router } from "express";
 import { ProfileError, finishOnboarding, readProfile, saveProfile, syncProfileMemory } from "../../profile.js";
 import { getUser } from "../../auth/owner.js";
-import { emailTaken, normalizeEmail, visibleEmail } from "../../auth/email.js";
-import { consumeAccountCode, verifyAccountCode } from "../../auth/accountCode.js";
+import { normalizeEmail, visibleEmail } from "../../auth/email.js";
+import { changePasswordWithCode, verifyAccountCode } from "../../auth/accountCode.js";
 import { hashPassword } from "../../auth/passwords.js";
 import { MIN_PASSWORD } from "../../auth/invites.js";
 import { audit } from "../../db.js";
@@ -100,37 +100,9 @@ export function mountAccountRoutes(router: Router, scope: ApiScope): void {
         return;
       }
       const rec = await hashPassword(password);
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        // Only a race gets past this with a taken address: one that was taken when asked got no code.
-        const ok =
-          consumeAccountCode(db, a.user.id, a.purpose, check.hash) &&
-          (a.purpose === "password" ||
-            (!emailTaken(db, a.email) &&
-              Number(
-                db
-                  .prepare("UPDATE owners SET email=?,email_placeholder=0 WHERE id=? AND email_placeholder=1")
-                  .run(a.email, a.user.id).changes,
-              ) > 0));
-        if (!ok) {
-          db.exec("ROLLBACK");
-          res.status(400).json({ error: "email_code_invalid", message: t().http.auth.emailCode.invalid });
-          return;
-        }
-        db.prepare("UPDATE owners SET password_hash=?,password_salt=?,password_params=? WHERE id=?").run(
-          rec.hash,
-          rec.salt,
-          rec.params,
-          a.user.id,
-        );
-        db.exec("COMMIT");
-      } catch (err) {
-        try {
-          db.exec("ROLLBACK");
-        } catch {
-          /* already rolled back */
-        }
-        throw err;
+      if (!changePasswordWithCode(db, a.user.id, a.purpose, a.email, check.hash, rec)) {
+        res.status(400).json({ error: "email_code_invalid", message: t().http.auth.emailCode.invalid });
+        return;
       }
       // Every other login of the account ends; this one stays.
       const revoked = sessions.revokeOthersForOwner(a.user.id, ctx.session!.id);

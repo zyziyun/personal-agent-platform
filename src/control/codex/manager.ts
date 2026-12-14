@@ -802,6 +802,29 @@ export class AgentManager {
     return rows;
   }
 
+  /** The account whose conversation an approval request belongs to; null for an unknown request. */
+  requestOwner(requestId: string): string | null {
+    const row = this.#db
+      .prepare("SELECT c.owner_id FROM server_requests r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?")
+      .get(requestId) as { owner_id: string } | undefined;
+    return row?.owner_id ?? null;
+  }
+
+  /**
+   * The phone, browser and Mac tool calls a conversation started, newest first, read lazily:
+   * the caller usually stops at the first one.
+   */
+  *deviceToolCalls(conversationId: string): Generator<{ server?: string; tool?: string }> {
+    const rows = this.#db
+      .prepare(
+        `SELECT payload FROM events WHERE conversation_id=? AND type='item/started' AND (payload LIKE '%"server":"pa_phone"%' OR payload LIKE '%"server":"pa_tabs"%' OR payload LIKE '%"server":"pa_mac_native"%') ORDER BY id DESC`,
+      )
+      .iterate(conversationId) as Iterable<{ payload: string }>;
+    for (const { payload } of rows) {
+      yield (JSON.parse(payload) as { item?: { server?: string; tool?: string } }).item ?? {};
+    }
+  }
+
   getConversation(id: string): ConversationRow | null {
     return (
       (this.#db.prepare("SELECT * FROM conversations WHERE id = ?").get(id) as ConversationRow | undefined) ?? null

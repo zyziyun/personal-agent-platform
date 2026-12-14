@@ -1,5 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import type { Db } from "../db.js";
+import { emailTaken } from "./email.js";
+import type { PasswordRecord } from "./passwords.js";
 import type { Logger } from "../../common/logger.js";
 import { t } from "../i18n/index.js";
 import {
@@ -156,4 +158,51 @@ export function consumeAccountCode(db: Db, userId: string, purpose: AccountCodeP
         .run(userId, purpose, codeHash).changes,
     ) > 0
   );
+}
+
+/**
+ * Spend the code and set the new password in one transaction. A "bind" also claims
+ * the email, only while the account still has the hidden placeholder and nobody else
+ * took the address in the meantime. False, with nothing changed, when either went.
+ */
+export function changePasswordWithCode(
+  db: Db,
+  userId: string,
+  purpose: AccountCodePurpose,
+  email: string,
+  codeHash: string,
+  rec: PasswordRecord,
+): boolean {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    // Only a race gets past this with a taken address: one that was taken when asked got no code.
+    const ok =
+      consumeAccountCode(db, userId, purpose, codeHash) &&
+      (purpose === "password" ||
+        (!emailTaken(db, email) &&
+          Number(
+            db
+              .prepare("UPDATE owners SET email=?,email_placeholder=0 WHERE id=? AND email_placeholder=1")
+              .run(email, userId).changes,
+          ) > 0));
+    if (!ok) {
+      db.exec("ROLLBACK");
+      return false;
+    }
+    db.prepare("UPDATE owners SET password_hash=?,password_salt=?,password_params=? WHERE id=?").run(
+      rec.hash,
+      rec.salt,
+      rec.params,
+      userId,
+    );
+    db.exec("COMMIT");
+    return true;
+  } catch (err) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      /* already rolled back */
+    }
+    throw err;
+  }
 }

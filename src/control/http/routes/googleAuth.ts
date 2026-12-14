@@ -88,7 +88,7 @@ export function googleRouter(context: AppContext): Router {
     const ctx = req.paCtx!;
     if (isSuspended(db, user.id)) {
       audit(db, "login_suspended", user.username, ctx.ip);
-      db.prepare("DELETE FROM google_login_flows WHERE state_hash=?").run(row.state_hash);
+      google.consume(row);
       if (redirect) res.redirect(303, "/login?google=suspended");
       else res.status(403).json({ error: "account_suspended", message: t().http.auth.accountSuspended });
       return;
@@ -98,7 +98,7 @@ export function googleRouter(context: AppContext): Router {
       ...sessionCookies("primary", auth.token, auth.csrfToken, { secure: ctx.secure, ttlMs: cfg.sessionTtlMs }),
       cookie(GOOGLE_CLIENT_COOKIE, "", ctx.secure),
     ]);
-    db.prepare("DELETE FROM google_login_flows WHERE state_hash=?").run(row.state_hash);
+    google.consume(row);
     limiter.recordSuccess(ctx.ip);
     audit(db, "google_login_ok", user.username, ctx.ip);
     context.analytics?.track("login", {
