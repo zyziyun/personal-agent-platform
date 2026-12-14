@@ -68,6 +68,26 @@ describe("sharepage tables", () => {
     expect([...data.overview("u1").keys()]).toEqual(["b"]);
   });
 
+  it("drops a page all or nothing: a failing delete leaves its tables, records, collaborators and grants", () => {
+    data.put("u1", "a", "t1", "k", "a", owner);
+    data.addCollaborator("u1", "a", "helper");
+    data.grant("u1", "a", { id: "v1", name: "Visitor" }, "acct1");
+    data.db.exec(
+      "CREATE TRIGGER fail_grant_delete BEFORE DELETE ON cp_grants BEGIN SELECT RAISE(ABORT, 'grant delete failed'); END",
+    );
+    expect(() => data.dropPage("u1", "a")).toThrow(/grant delete failed/);
+    expect(data.tables("u1", "a").map((t) => t.name)).toEqual(["t1"]);
+    expect(data.get("u1", "a", "t1", "k", owner).value).toBe("a");
+    expect(data.collaborators("u1", "a").map((c) => c.label)).toEqual(["helper"]);
+    expect(data.granted("u1", "a", "v1")).toBe(true);
+
+    data.db.exec("DROP TRIGGER fail_grant_delete");
+    data.dropPage("u1", "a");
+    expect(data.tables("u1", "a")).toEqual([]);
+    expect(data.collaborators("u1", "a")).toEqual([]);
+    expect(data.granted("u1", "a", "v1")).toBe(false);
+  });
+
   it("merges, increments, lists in insertion order with a cursor, and keeps counts and sizes", () => {
     data.put("u1", "p", "items", "x", { a: { b: 1, c: [1, 2] }, keep: true }, owner);
     expect(data.patch("u1", "p", "items", "x", { a: { b: 2, c: [3] } }, owner).value).toEqual({

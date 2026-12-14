@@ -82,7 +82,7 @@ export class PageTables {
     return this.#summary(this.row(userId, page, name)!);
   }
 
-  drop(userId: string, page: string, name: string): boolean {
+  dropTable(userId: string, page: string, name: string): boolean {
     this.db.exec("BEGIN");
     try {
       const gone =
@@ -95,5 +95,10 @@ export class PageTables {
       this.db.exec("ROLLBACK");
       throw err;
     }
+  }
+
+  /** A deleted page's tables; the caller holds the transaction. */
+  drop(userId: string, page: string): void {
+    this.db.prepare("DELETE FROM cp_tables WHERE user_id=? AND page=?").run(userId, page);
   }
 }

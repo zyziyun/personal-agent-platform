@@ -90,12 +90,19 @@ export class SharepageData {
     this.db.close();
   }
 
-  /** A deleted page takes its data, its collaborators and who signed in to it with it. */
+  /** A deleted page takes its data, its collaborators and who signed in to it with it, all or nothing. */
   dropPage(userId: string, page: string): void {
-    this.db.prepare("DELETE FROM cp_tables WHERE user_id=? AND page=?").run(userId, page);
-    this.db.prepare("DELETE FROM cp_records WHERE user_id=? AND page=?").run(userId, page);
-    this.db.prepare("DELETE FROM cp_collaborators WHERE user_id=? AND page=?").run(userId, page);
-    this.db.prepare("DELETE FROM cp_grants WHERE user_id=? AND page=?").run(userId, page);
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.#tables.drop(userId, page);
+      this.#records.drop(userId, page);
+      this.#collaborators.drop(userId, page);
+      this.#tokens.drop(userId, page);
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
   }
 
   // ------------------------------------------------------------------ owner links, visitors, grants (data/tokens.ts)
@@ -182,7 +189,7 @@ export class SharepageData {
     return this.#tables.setPermission(userId, page, name, permission);
   }
   dropTable(userId: string, page: string, name: string): boolean {
-    return this.#tables.drop(userId, page, name);
+    return this.#tables.dropTable(userId, page, name);
   }
 
   // ------------------------------------------------------------------ records (data/records.ts)

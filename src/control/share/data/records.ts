@@ -325,6 +325,11 @@ export class PageRecords {
     return { table, permission: t.permission, records };
   }
 
+  /** A deleted page's records; the caller holds the transaction. */
+  drop(userId: string, page: string): void {
+    this.db.prepare("DELETE FROM cp_records WHERE user_id=? AND page=?").run(userId, page);
+  }
+
   /** Upsert many records at once, all or nothing (owner only). */
   importTable(userId: string, page: string, table: string, records: unknown): { imported: number } {
     if (!isObject(records)) throw new DataError(400, "INVALID_IMPORT", "records must be an object of key: value");

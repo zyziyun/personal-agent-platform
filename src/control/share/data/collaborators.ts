@@ -67,6 +67,11 @@ export class PageCollaborators {
     );
   }
 
+  /** A deleted page's collaborators; the caller holds the transaction. */
+  drop(userId: string, page: string): void {
+    this.db.prepare("DELETE FROM cp_collaborators WHERE user_id=? AND page=?").run(userId, page);
+  }
+
   /** The collaborator a token belongs to, if it is a live token for exactly this account's page; marks it used. */
   of(token: string, userId: string, page: string, now = Date.now()): Collaborator | null {
     if (!COLLABORATOR_TOKEN.test(token)) return null;

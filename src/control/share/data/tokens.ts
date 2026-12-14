@@ -114,6 +114,11 @@ export class PageTokens {
     ).map((r) => ({ id: r.visitor_id, name: r.name, grantedAt: r.granted_at, lastSeenAt: r.last_seen_at }));
   }
 
+  /** A deleted page's grants; the caller holds the transaction. */
+  drop(userId: string, page: string): void {
+    this.db.prepare("DELETE FROM cp_grants WHERE user_id=? AND page=?").run(userId, page);
+  }
+
   // ------------------------------------------------------------------ visitor tokens
 
   /** A token naming a signed-in visitor on one page, signed apart from owner links (they never pass for one another). */
