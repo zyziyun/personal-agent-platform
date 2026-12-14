@@ -38,7 +38,7 @@ export interface McpGatewayOptions {
 export interface McpCall {
   username: string;
   body: Buffer<ArrayBuffer>;
-  /** mcp-session-id / mcp-protocol-version from 2025-11-25 clients, mcp-method / mcp-name from 2026-07-28 ones, when sent. */
+  /** mcp-protocol-version from either version, mcp-session-id from 2025-11-25 clients, mcp-method / mcp-name from 2026-07-28 ones, when sent. */
   headers: Record<string, string>;
 }
 
