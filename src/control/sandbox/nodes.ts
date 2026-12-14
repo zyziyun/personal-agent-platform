@@ -42,8 +42,13 @@ export class SandboxNodes {
       if (!node) throw new Error(`the account's sandbox is on node ${row.value}, which is not in PA_SANDBOX_NODES`);
       return node;
     }
-    const node = existing || this.nodes.length === 1 ? this.nodes[0]! : await this.#roomiest();
-    db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING").run(key, node.name);
+    const picked = existing || this.nodes.length === 1 ? this.nodes[0]! : await this.#roomiest();
+    db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING").run(key, picked.name);
+    // Two first calls can race through #roomiest() and pick different nodes. Only
+    // one INSERT wins, so both read the stored row back and agree on that node.
+    const stored = db.prepare("SELECT value FROM meta WHERE key=?").get(key) as { value: string };
+    const node = this.get(stored.value);
+    if (!node) throw new Error(`the account's sandbox is on node ${stored.value}, which is not in PA_SANDBOX_NODES`);
     return node;
   }
 
