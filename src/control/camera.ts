@@ -6,9 +6,28 @@ import { Readable } from "node:stream";
 import type http from "node:http";
 import type { Config, HaCameraSpec } from "./config.js";
 import type { Logger } from "../common/logger.js";
-import { expandHome, readSecretFile } from "../common/secrets.js";
-import type { AppContext } from "./context.js";
 import { requireWorkspaceFilePath } from "./documents/paths.js";
+import { eventsOf, PIECE, piecesOf } from "./camera/recordings.js";
+import { rebaseFragments, segmentOf, playlistOf, syncPointsOf, videoTrackOf } from "./camera/mp4.js";
+import {
+  CameraError,
+  CLIP_TIMEOUT_MS,
+  DIRECTIONS,
+  formatLocal,
+  parseLocal,
+  HLS_IDLE_MS,
+  LIST_TTL_MS,
+  MAX_CLIP_SECONDS,
+  MAX_SEGMENT_BYTES,
+  STEP,
+  type CameraEvent,
+  type CameraInfo,
+  type Direction,
+  type PieceIndex,
+  type RecordingPiece,
+} from "./camera/shared.js";
+import { haAccess, text, type ClipFiles, type ToolResult, type WsMessage } from "./camera/tools.js";
+import { toolHandlers } from "./camera/toolHandlers.js";
 
 /**
  * Home Assistant cameras beyond what Assist offers: a look at the picture now,
@@ -20,453 +39,24 @@ import { requireWorkspaceFilePath } from "./documents/paths.js";
  * or a browser directly. Recordings and pan/tilt are per camera (PA_HA_CAMERAS).
  */
 
-const TOKEN_KEY = "HA_MCP_TOKEN";
-const LIST_TTL_MS = 30_000;
-/** A recording piece's length when the folder does not tell (cam-record writes 10 minutes). */
-const PIECE_SECONDS = 600;
-/** An HLS session HA handed out stays usable this long after its last request. */
-const HLS_IDLE_MS = 10 * 60_000;
-const MAX_FRAMES = 6;
-/** The most one playlist segment may hold: a key frame interval at many times the cameras' bit rate. */
-const MAX_SEGMENT_BYTES = 32 * 1024 * 1024;
-/** The longest clip cut from the recording: about 110 MB at the cameras' bit rate. */
-const MAX_CLIP_SECONDS = 600;
-/** One ffmpeg run while cutting a clip. */
-const CLIP_TIMEOUT_MS = 180_000;
-const STEP = 10; // the Tapo App's single tap on a direction
-const DIRECTIONS = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] } as const;
-type Direction = keyof typeof DIRECTIONS;
-
-export class CameraError extends Error {}
-
-export interface CameraInfo {
-  entity: string;
-  name: string;
-  state: string;
-  /** HA serves it as HLS (live video in a card); otherwise the card refreshes snapshots. */
-  live: boolean;
-  ptz: boolean;
-  recordings: boolean;
-  events: boolean;
-}
-
-export interface RecordingPiece {
-  file: string;
-  start: number;
-  end: number;
-}
-
-/** What a recording piece's index (mfra) tells: its init segment, video track and key frames. */
-interface PieceIndex {
-  head: Buffer;
-  track: { trackId: number; timescale: number; initEnd: number };
-  points: Array<{ time: number; offset: number }>;
-  /** Where the fragments end (the index follows). */
-  dataEnd: number;
-}
-
-export interface CameraEvent {
-  file: string;
-  at: number;
-  label: string;
-}
-
-/** A local wall-clock time, as the cameras' file names and the people in this house write it. */
-export function formatLocal(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-
-/** "2026-10-13 20:38", "2026-10-13 20:38:10", "2026-10-13T20:38:10" (local) or an ISO time with a zone. */
-export function parseLocal(raw: unknown): number | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
-  if (m) {
-    const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v ?? 0)) as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    const t = new Date(y, mo - 1, d, h, mi, s).getTime();
-    return Number.isFinite(t) ? t : null;
-  }
-  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(text)) {
-    const t = Date.parse(text);
-    return Number.isFinite(t) ? t : null;
-  }
-  return null;
-}
-
-const PIECE = /^[\w-]+_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.mp4$/;
-const EVENT = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_([^/]{1,40})\.mp4$/;
-const stamp = (m: RegExpExecArray) => {
-  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number];
-  return new Date(y, mo - 1, d, h, mi, s).getTime();
-};
-
-/** Recording pieces from their file names, each ending where the next begins (or after its usual length). */
-export function piecesOf(files: string[], now = Date.now()): RecordingPiece[] {
-  const starts = files
-    .flatMap((file) => {
-      const m = PIECE.exec(file);
-      return m ? [{ file, start: stamp(m) }] : [];
-    })
-    .sort((a, b) => a.start - b.start);
-  const gaps = starts
-    .slice(1)
-    .map((p, i) => (p.start - starts[i]!.start) / 1000)
-    .filter((g) => g > 0)
-    .sort((a, b) => a - b);
-  const usual = (gaps.length ? gaps[Math.floor((gaps.length - 1) / 2)]! : PIECE_SECONDS) * 1000;
-  return starts.map((p, i) => {
-    const next = starts[i + 1]?.start;
-    const end =
-      next !== undefined && next - p.start <= usual * 1.5
-        ? next
-        : Math.min(p.start + usual, next ?? (now - p.start < usual * 1.5 ? now : p.start + usual));
-    return { ...p, end: Math.max(end, p.start) };
-  });
-}
-
-export function eventsOf(files: string[]): CameraEvent[] {
-  return files
-    .flatMap((file) => {
-      const m = EVENT.exec(file);
-      return m ? [{ file, at: stamp(m), label: m[7]! }] : [];
-    })
-    .sort((a, b) => a.at - b.at);
-}
-
-/** The boxes directly inside `buf[from, to)`: type and where the payload is. */
-function* boxes(
-  buf: Buffer,
-  from = 0,
-  to = buf.length,
-): Generator<{ type: string; start: number; body: number; end: number }> {
-  let at = from;
-  while (at + 8 <= to) {
-    let size = buf.readUInt32BE(at);
-    let body = at + 8;
-    if (size === 1) {
-      if (at + 16 > to) return;
-      size = Number(buf.readBigUInt64BE(at + 8));
-      body = at + 16;
-    } else if (size === 0) size = to - at;
-    if (size < body - at || at + size > to) return;
-    yield { type: buf.toString("latin1", at + 4, at + 8), start: at, body, end: at + size };
-    at += size;
-  }
-}
-
-const childBox = (buf: Buffer, parent: { body: number; end: number }, type: string) =>
-  [...boxes(buf, parent.body, parent.end)].find((b) => b.type === type);
-
-/** A fragmented MP4's video track (id and timescale) and where its init segment (ftyp + moov) ends. */
-export function videoTrackOf(head: Buffer): { trackId: number; timescale: number; initEnd: number } | null {
-  const moov = [...boxes(head)].find((b) => b.type === "moov");
-  if (!moov) return null;
-  for (const trak of boxes(head, moov.body, moov.end)) {
-    if (trak.type !== "trak") continue;
-    const tkhd = childBox(head, trak, "tkhd");
-    const mdia = childBox(head, trak, "mdia");
-    const mdhd = mdia && childBox(head, mdia, "mdhd");
-    const hdlr = mdia && childBox(head, mdia, "hdlr");
-    if (!tkhd || !mdhd || !hdlr || head.toString("latin1", hdlr.body + 8, hdlr.body + 12) !== "vide") continue;
-    const v1 = (b: { body: number }) => head[b.body] === 1;
-    const trackId = head.readUInt32BE(tkhd.body + (v1(tkhd) ? 20 : 12));
-    const timescale = head.readUInt32BE(mdhd.body + (v1(mdhd) ? 20 : 12));
-    return timescale > 0 ? { trackId, timescale, initEnd: moov.end } : null;
-  }
-  return null;
-}
-
-/**
- * Move fragments cut out of a file to `shift` bytes earlier: ffmpeg's muxer writes
- * each track fragment's base data offset (tfhd) as an absolute file position.
- */
-export function rebaseFragments(body: Buffer, shift: number): Buffer {
-  const out = Buffer.from(body);
-  for (const moof of boxes(out)) {
-    if (moof.type !== "moof") continue;
-    for (const traf of boxes(out, moof.body, moof.end)) {
-      const tfhd = traf.type === "traf" ? childBox(out, traf, "tfhd") : undefined;
-      if (!tfhd || !(out.readUInt32BE(tfhd.body) & 0x000001) || tfhd.body + 16 > tfhd.end) continue;
-      out.writeBigUInt64BE(out.readBigUInt64BE(tfhd.body + 8) - BigInt(shift), tfhd.body + 8);
-    }
-  }
-  return out;
-}
-
-/**
- * Fragments cut out of a file at byte `at`, as a media segment a browser's player takes: ffmpeg's muxer
- * writes each track fragment's data position as an absolute file offset (tfhd base data offset), which
- * players refuse in a segment, so it is rewritten relative to the fragment (default-base-is-moof).
- */
-export function segmentOf(body: Buffer, at: number): Buffer {
-  const parts: Buffer[] = [];
-  let copied = 0;
-  for (const moof of boxes(body)) {
-    if (moof.type !== "moof") continue;
-    const out = Buffer.from(body.subarray(moof.start, moof.end));
-    const cuts: number[] = []; // where, in `out`, an 8-byte base data offset is dropped
-    const runs: Array<{ field: number; base: number }> = [];
-    for (const traf of boxes(body, moof.body, moof.end)) {
-      const tfhd = traf.type === "traf" ? childBox(body, traf, "tfhd") : undefined;
-      if (!tfhd || !(body.readUInt32BE(tfhd.body) & 0x000001) || tfhd.body + 16 > tfhd.end) continue;
-      const base = Number(body.readBigUInt64BE(tfhd.body + 8));
-      out.writeUInt32BE((body.readUInt32BE(tfhd.body) & ~0x000001) | 0x020000, tfhd.body - moof.start);
-      for (const box of [tfhd, traf]) out.writeUInt32BE(box.end - box.start - 8, box.start - moof.start);
-      cuts.push(tfhd.body + 8 - moof.start);
-      for (const trun of boxes(body, traf.body, traf.end)) {
-        if (trun.type === "trun" && body.readUInt32BE(trun.body) & 0x000001)
-          runs.push({ field: trun.body + 8 - moof.start, base });
-      }
-    }
-    if (!cuts.length) continue;
-    // The data moves closer to the fragment's start by what was dropped before it.
-    for (const run of runs)
-      out.writeInt32BE(run.base + out.readInt32BE(run.field) - (at + moof.start) - cuts.length * 8, run.field);
-    out.writeUInt32BE(out.length - cuts.length * 8, 0);
-    parts.push(body.subarray(copied, moof.start));
-    let from = 0;
-    for (const cut of cuts) {
-      parts.push(out.subarray(from, cut));
-      from = cut + 8;
-    }
-    parts.push(out.subarray(from));
-    copied = moof.end;
-  }
-  parts.push(body.subarray(copied));
-  return Buffer.concat(parts);
-}
-
-/**
- * A finished piece as an HLS playlist, one segment per key frame, each a part of the piece by its byte offsets.
- * A browser given the bare file has to read it from the start to reach a moment (the fragments carry no
- * index a player uses); with the playlist it fetches only the init segment and the fragments it plays.
- */
-export function playlistOf(
-  index: Pick<PieceIndex, "track" | "points" | "dataEnd">,
-  uri: string,
-  seconds: number,
-): string {
-  const starts = index.points.filter((p, i, all) => i === 0 || p.offset > all[i - 1]!.offset);
-  const time = (i: number) => starts[i]!.time / index.track.timescale;
-  const lengths = starts.map((_, i) =>
-    Math.max(0.001, (i + 1 < starts.length ? time(i + 1) : Math.max(seconds, time(i) + 0.001)) - time(i)),
-  );
-  const lines = [
-    "#EXTM3U",
-    "#EXT-X-VERSION:7",
-    `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(...lengths))}`,
-    "#EXT-X-PLAYLIST-TYPE:VOD",
-    "#EXT-X-INDEPENDENT-SEGMENTS",
-    `#EXT-X-MAP:URI="${uri}",BYTERANGE="${index.track.initEnd}@0"`,
-  ];
-  starts.forEach((p, i) => {
-    const end = starts[i + 1]?.offset ?? index.dataEnd;
-    lines.push(`#EXTINF:${lengths[i]!.toFixed(3)},`, `${uri}?part=${p.offset}-${end}`);
-  });
-  return [...lines, "#EXT-X-ENDLIST", ""].join("\n");
-}
-
-/** A track's random access points from an mfra box: (time in the track's timescale, moof offset), by time. */
-export function syncPointsOf(mfra: Buffer, trackId: number): Array<{ time: number; offset: number }> {
-  const root = [...boxes(mfra)].find((b) => b.type === "mfra");
-  if (!root) return [];
-  for (const tfra of boxes(mfra, root.body, root.end)) {
-    if (tfra.type !== "tfra" || mfra.readUInt32BE(tfra.body + 4) !== trackId) continue;
-    const v1 = mfra[tfra.body] === 1;
-    const sizes = mfra.readUInt32BE(tfra.body + 8);
-    const skip = ((sizes >> 4) & 3) + ((sizes >> 2) & 3) + (sizes & 3) + 3;
-    const count = mfra.readUInt32BE(tfra.body + 12);
-    const points: Array<{ time: number; offset: number }> = [];
-    let at = tfra.body + 16;
-    for (let i = 0; i < count && at + (v1 ? 16 : 8) + skip <= tfra.end; i += 1) {
-      const time = v1 ? Number(mfra.readBigUInt64BE(at)) : mfra.readUInt32BE(at);
-      const offset = v1 ? Number(mfra.readBigUInt64BE(at + 8)) : mfra.readUInt32BE(at + 4);
-      points.push({ time, offset });
-      at += (v1 ? 16 : 8) + skip;
-    }
-    return points.sort((a, b) => a.time - b.time);
-  }
-  return [];
-}
-
-const CARD_HINT =
-  "To let the user watch, write a camera card in your reply: a fenced block ```camera holding " +
-  '{"camera": "<entity>"} for live video, or {"camera": "<entity>", "at": "YYYY-MM-DD HH:MM:SS"} to play the recording from that moment.';
-
-export const CAMERA_TOOLS = [
-  {
-    name: "camera_list",
-    description:
-      "List the home's cameras with what each can do: live video, pan/tilt, continuous recording (and how far back it goes), event clips. " +
-      CARD_HINT,
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "camera_snapshot",
-    description:
-      "Look at what a camera sees right now: returns the current picture. Use it to answer questions about the scene; to let the user watch, give them a camera card instead.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        camera: { type: "string", description: "The camera entity, e.g. camera.c201_go2rtc (from camera_list)" },
-      },
-      required: ["camera"],
-    },
-  },
-  {
-    name: "camera_ptz",
-    description:
-      "Turn a pan/tilt camera: a direction (each step is one tap of the official app's arrow, a small turn) or a preset saved in the camera's app. " +
-      "Returns the picture after it moved, so you can check where it points and turn again if needed.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        camera: { type: "string", description: "The camera entity" },
-        direction: { type: "string", enum: Object.keys(DIRECTIONS), description: "Which way to turn" },
-        steps: { type: "integer", minimum: 1, maximum: 5, description: "How many taps, default 1" },
-        preset: {
-          type: "string",
-          description: "Instead of a direction: the name of a preset position saved in the camera's app",
-        },
-      },
-      required: ["camera"],
-    },
-  },
-  {
-    name: "camera_recordings",
-    description:
-      "What a camera recorded: the span the continuous recording covers (and any gaps), and the event clips (person or motion detections) in a time range. " +
-      "Times are local, YYYY-MM-DD HH:MM:SS. Use it to find when something happened, then look with camera_recording_frames or give the user a camera card at that time.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        camera: { type: "string", description: "The camera entity" },
-        from: { type: "string", description: "Start of the range, local time; default 24 hours ago" },
-        to: { type: "string", description: "End of the range, local time; default now" },
-        label: {
-          type: "string",
-          description: "Only events whose label contains this, e.g. 人形 (person) or 移动 (motion)", // i18n-exempt: the labels the cameras report
-        },
-      },
-      required: ["camera"],
-    },
-  },
-  {
-    name: "camera_recording_frames",
-    description:
-      "Look at the continuous recording: returns pictures from the given local time, one every interval_seconds (up to 6), each labeled with its time. " +
-      "Use it to see what happened at a past moment, e.g. around an event from camera_recordings.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        camera: { type: "string", description: "The camera entity" },
-        at: { type: "string", description: "Local time of the first picture, YYYY-MM-DD HH:MM:SS" },
-        count: { type: "integer", minimum: 1, maximum: MAX_FRAMES, description: "How many pictures, default 1" },
-        interval_seconds: {
-          type: "integer",
-          minimum: 1,
-          maximum: 600,
-          description: "Seconds between pictures, default 10",
-        },
-      },
-      required: ["camera", "at"],
-    },
-  },
-  {
-    name: "camera_recording_clip",
-    description:
-      "Cut a video clip, with its sound, out of the continuous recording and save it as an MP4 in the user's workspace: from and to are local times, YYYY-MM-DD HH:MM:SS, at most " +
-      MAX_CLIP_SECONDS / 60 +
-      " minutes apart. " +
-      "The clip is copied from the recording without re-encoding, so it starts at the key frame just before from (it reports the exact times). " +
-      "This is how to export, download, send or edit a recording: never open the console's playback page in the browser for it. Put the returned path in your reply as a link on a line of its own, which the console shows as a player.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        camera: { type: "string", description: "The camera entity" },
-        from: { type: "string", description: "Start, local time YYYY-MM-DD HH:MM:SS" },
-        to: { type: "string", description: "End, local time YYYY-MM-DD HH:MM:SS" },
-        path: {
-          type: "string",
-          description:
-            "Where to save it: an absolute .mp4 path in the workspace, e.g. in this task's folder; default a new file under camera/",
-        },
-      },
-      required: ["camera", "from", "to"],
-    },
-  },
-];
-
-export const CAMERA_TOOL_NAMES = new Set(CAMERA_TOOLS.map((t) => t.name));
-
-/** Saving a clip in one account's workspace. */
-export interface ClipFiles {
-  write(path: string, bytes: Buffer): Promise<void>;
-}
-
-/** An account's workspace, reached through its own sandbox. */
-export function sandboxClipFiles(ctx: Pick<AppContext, "container">): ClipFiles {
-  return {
-    async write(file, bytes) {
-      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], {
-        timeoutMs: 30_000,
-      });
-      if (mkdir.code !== 0) throw new Error(`Failed to create the folder: ${mkdir.stderr.trim().slice(0, 200)}`);
-      const form = new FormData();
-      form.append("file", new Blob([new Uint8Array(bytes)]), path.posix.basename(file));
-      form.append("path", file);
-      const res = await ctx.container.fetch("/v1/file/upload", {
-        method: "POST",
-        body: form,
-        signal: AbortSignal.timeout(300_000),
-      });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string };
-      if (!res.ok || json.success === false) throw new Error(`Failed to save the clip: ${json.message ?? res.status}`);
-    },
-  };
-}
-
-export const CAMERA_POLICY =
-  "Cameras are on pa_ha too: when the user wants to see a camera, check on a room, turn a camera, or find out what happened earlier, use camera_list, camera_snapshot, camera_ptz, camera_recordings, camera_recording_frames and camera_recording_clip. " +
-  'To let the user watch, put a camera card in your reply (a fenced ```camera block with {"camera": "<entity>"} for live video, adding "at": "YYYY-MM-DD HH:MM:SS" to play the recording from that moment) rather than only describing it. ' +
-  "When asked what happened, find the events with camera_recordings, look at the frames before answering, say what you actually saw with times, and add a card at the moment so the user can watch it. " +
-  "When the user wants a recording exported, downloaded, sent or edited, cut it with camera_recording_clip and link the saved file; the console's playback page is not for the browser, and never ask the user to sign in to the console. " +
-  "Turn a camera only when the user asks, and say where it points afterwards; do not switch camera detection or privacy settings unless asked.";
-
-type ToolResult = {
-  content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>;
-  isError?: boolean;
-};
-type WsMessage = Record<string, unknown> & { type: string };
-
-/** HA's address from PA_HA_MCP_URL and its token from HA_MCP_TOKEN (read on first use); null without a usable URL. */
-export function haAccess(cfg: Config): { baseUrl: string; token: () => string | null } | null {
-  if (!cfg.haMcp.backendUrl) return null;
-  let origin: string;
-  try {
-    origin = new URL(cfg.haMcp.backendUrl).origin;
-  } catch {
-    return null;
-  }
-  let token: string | null | undefined;
-  const read = () => {
-    if (token !== undefined) return token;
-    const fromEnv = process.env[TOKEN_KEY]?.trim();
-    if (fromEnv) return (token = fromEnv);
-    const file = readSecretFile(expandHome(cfg.haMcp.secretsFile), TOKEN_KEY);
-    return (token = file.ok ? file.value : null);
-  };
-  return { baseUrl: origin, token: read };
-}
+export {
+  CameraError,
+  formatLocal,
+  parseLocal,
+  type CameraEvent,
+  type CameraInfo,
+  type RecordingPiece,
+} from "./camera/shared.js";
+export { eventsOf, piecesOf } from "./camera/recordings.js";
+export { playlistOf, rebaseFragments, segmentOf, syncPointsOf, videoTrackOf } from "./camera/mp4.js";
+export {
+  CAMERA_POLICY,
+  CAMERA_TOOLS,
+  CAMERA_TOOL_NAMES,
+  haAccess,
+  sandboxClipFiles,
+  type ClipFiles,
+} from "./camera/tools.js";
 
 export class HaCameras {
   #base: string;
@@ -1094,15 +684,15 @@ export class HaCameras {
         case "camera_recording_clip":
           return text(await this.#toolClip(args, username, files));
         case "camera_list":
-          return text(await this.#toolList(username));
+          return text(await toolHandlers.toolList.call(this, username));
         case "camera_snapshot":
-          return await this.#toolSnapshot(args, username);
+          return await toolHandlers.toolSnapshot.call(this, args, username);
         case "camera_ptz":
-          return await this.#toolPtz(args, username);
+          return await toolHandlers.toolPtz.call(this, args, username);
         case "camera_recordings":
-          return text(await this.#toolRecordings(args, username));
+          return text(await toolHandlers.toolRecordings.call(this, args, username));
         case "camera_recording_frames":
-          return await this.#toolFrames(args, username);
+          return await toolHandlers.toolFrames.call(this, args, username);
         default:
           return { content: [{ type: "text", text: `unknown tool ${name}` }], isError: true };
       }
@@ -1111,105 +701,6 @@ export class HaCameras {
       if (!(err instanceof CameraError)) this.#log.warn("camera tool failed", { tool: name, error: message });
       return { content: [{ type: "text", text: message }], isError: true };
     }
-  }
-
-  async #toolList(username: string): Promise<string> {
-    const cameras = await this.list(username);
-    if (!cameras.length) return "Home Assistant has no cameras.";
-    const lines = await Promise.all(
-      cameras.map(async (c) => {
-        const can = [c.live ? "live video" : "snapshots only (no live video here)"];
-        if (c.ptz) can.push("pan/tilt");
-        if (c.recordings) {
-          const pieces = await this.pieces(c.entity).catch(() => []);
-          can.push(
-            pieces.length
-              ? `continuous recording ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)}`
-              : "continuous recording (none yet)",
-          );
-        }
-        if (c.events) {
-          const events = await this.events(c.entity).catch(() => []);
-          const last = events.at(-1);
-          can.push(`${events.length} event clips${last ? `, latest ${formatLocal(last.at)} ${last.label}` : ""}`);
-        }
-        return `- ${c.entity} "${c.name}" (${c.state}): ${can.join("; ")}`;
-      }),
-    );
-    return [`Cameras (now ${formatLocal(Date.now())}):`, ...lines, "", CARD_HINT].join("\n");
-  }
-
-  async #toolSnapshot(args: Record<string, unknown>, username: string): Promise<ToolResult> {
-    const camera = await this.camera(args.camera, username);
-    const shot = await this.snapshot(camera.entity);
-    return image(shot, `${camera.name} at ${formatLocal(Date.now())}`);
-  }
-
-  async #toolPtz(args: Record<string, unknown>, username: string): Promise<ToolResult> {
-    const camera = await this.camera(args.camera, username);
-    const done = await this.ptz(camera.entity, args);
-    // The picture after the motor stops (a tap turns for well under a second; a preset takes longer).
-    await new Promise((r) => setTimeout(r, typeof args.preset === "string" && args.preset.trim() ? 4000 : 1500));
-    const shot = await this.snapshot(camera.entity).catch(() => null);
-    const note = `${camera.name} ${done}.`;
-    return shot
-      ? image(shot, `${note} The picture now (${formatLocal(Date.now())}):`)
-      : text(`${note} The picture is not available right now.`);
-  }
-
-  async #toolRecordings(args: Record<string, unknown>, username: string): Promise<string> {
-    const camera = await this.camera(args.camera, username);
-    if (!camera.recordings && !camera.events) return `${camera.name} has no recordings here.`;
-    const now = Date.now();
-    const to = args.to === undefined ? now : parseLocal(args.to);
-    const from = args.from === undefined ? (to ?? now) - 24 * 3600_000 : parseLocal(args.from);
-    if (from === null || to === null) throw new CameraError("from/to must be local times like 2026-10-13 20:30:00");
-    if (to <= from) throw new CameraError("to must be after from");
-    const out: string[] = [`${camera.name}, ${formatLocal(from)} to ${formatLocal(to)}:`];
-    if (camera.recordings) {
-      const pieces = await this.pieces(camera.entity);
-      if (!pieces.length) out.push("Continuous recording: none yet.");
-      else {
-        out.push(
-          `Continuous recording kept: ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)} (older pieces are deleted as space runs out).`,
-        );
-        const inRange = pieces.filter((p) => p.end > from && p.start < to);
-        const gaps: string[] = [];
-        let cursor = Math.max(from, pieces[0]!.start);
-        for (const p of inRange) {
-          if (p.start - cursor > 60_000) gaps.push(`${formatLocal(cursor)} to ${formatLocal(p.start)}`);
-          cursor = Math.max(cursor, p.end);
-        }
-        if (Math.min(to, now) - cursor > 60_000)
-          gaps.push(`${formatLocal(cursor)} to ${formatLocal(Math.min(to, now))}`);
-        if (gaps.length)
-          out.push(
-            `Not recorded in this range: ${gaps.slice(0, 10).join("; ")}${gaps.length > 10 ? ` (+${gaps.length - 10} more)` : ""}.`,
-          );
-      }
-    }
-    if (camera.events) {
-      const label = typeof args.label === "string" ? args.label.trim() : "";
-      const events = (await this.events(camera.entity)).filter(
-        (e) => e.at >= from && e.at <= to && (!label || e.label.includes(label)),
-      );
-      const counts = new Map<string, number>();
-      for (const e of events) counts.set(e.label, (counts.get(e.label) ?? 0) + 1);
-      out.push(
-        events.length
-          ? `Events: ${events.length} (${[...counts].map(([l, n]) => `${l} ${n}`).join(", ")})`
-          : "Events: none.",
-      );
-      const shown = events.slice(-60);
-      if (events.length > shown.length)
-        out.push(`(the latest ${shown.length} shown; narrow the range for earlier ones)`);
-      for (const e of shown) out.push(`- ${formatLocal(e.at)} ${e.label}`);
-    }
-    out.push(
-      "",
-      "Event times are when the detection fired; the clip and the continuous recording start a few seconds earlier.",
-    );
-    return out.join("\n");
   }
 
   async #toolClip(args: Record<string, unknown>, username: string, target: ClipTarget | undefined): Promise<string> {
@@ -1247,41 +738,6 @@ export class HaCameras {
     out.push(`Put it in your reply as a link on a line of its own: [description](${file})`);
     return out.join("\n");
   }
-
-  async #toolFrames(args: Record<string, unknown>, username: string): Promise<ToolResult> {
-    const camera = await this.camera(args.camera, username);
-    const at = parseLocal(args.at);
-    if (at === null) throw new CameraError("at must be a local time like 2026-10-13 20:38:10");
-    const count = args.count === undefined ? 1 : Number(args.count);
-    const interval = args.interval_seconds === undefined ? 10 : Number(args.interval_seconds);
-    if (!Number.isInteger(count) || count < 1 || count > MAX_FRAMES)
-      throw new CameraError(`count must be an integer from 1 to ${MAX_FRAMES}`);
-    if (!Number.isInteger(interval) || interval < 1 || interval > 600)
-      throw new CameraError("interval_seconds must be an integer from 1 to 600");
-    const content: ToolResult["content"] = [];
-    const failed: string[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const t = at + i * interval * 1000;
-      if (t > Date.now()) break;
-      try {
-        const bytes = await this.frame(camera.entity, t);
-        content.push(
-          { type: "text", text: `${camera.name} at ${formatLocal(t)}:` },
-          { type: "image", data: bytes.toString("base64"), mimeType: "image/jpeg" },
-        );
-      } catch (err) {
-        if (count === 1) throw err;
-        failed.push(`${formatLocal(t)}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-    if (!content.length) throw new CameraError(failed[0] ?? `No pictures: ${formatLocal(at)} is in the future`);
-    if (failed.length) content.push({ type: "text", text: `Missing: ${failed.join("; ")}` });
-    content.push({
-      type: "text",
-      text: `To let the user watch from there, put this card in your reply:\n\`\`\`camera\n{"camera": "${camera.entity}", "at": "${formatLocal(at)}"}\n\`\`\``,
-    });
-    return { content };
-  }
 }
 
 /** Where a clip is saved: the account's workspace. */
@@ -1302,20 +758,3 @@ function clipPath(raw: unknown, workspace: string, entity: string, at: number): 
 }
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
-function text(value: string): ToolResult {
-  return { content: [{ type: "text", text: value }] };
-}
-
-function image(shot: { bytes: Buffer; contentType: string }, caption: string): ToolResult {
-  return {
-    content: [
-      { type: "text", text: caption },
-      {
-        type: "image",
-        data: shot.bytes.toString("base64"),
-        mimeType: shot.contentType.split(";")[0]!.trim() || "image/jpeg",
-      },
-    ],
-  };
-}
