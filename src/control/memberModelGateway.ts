@@ -69,7 +69,7 @@ function pause(ms:number,signal:AbortSignal):Promise<void>{
   });
 }
 
-/** Pass an backend answer on: a stream as it comes; an error read first so the log says why (it never holds a token). */
+/** Pass a backend answer on: a stream as it comes; an error read first so the log says why (it never holds a token). */
 async function relay(backend:Response,res:http.ServerResponse,log:Logger,userId:string):Promise<void>{
   const headers:Record<string,string>={'content-type':backend.headers.get('content-type')??'application/json','cache-control':'no-store'};
   const retry=backend.headers.get('retry-after');if(retry)headers['retry-after']=retry;

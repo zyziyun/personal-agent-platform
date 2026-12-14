@@ -204,7 +204,7 @@ describe("DocumentService path and revision handling", () => {
       finally {fetcher.mockRestore();}
     }
   });
-  it("rejects multipart ranges and cancels an backend that ignores the probe range",async()=>{
+  it("rejects multipart ranges and cancels a backend that ignores the probe range",async()=>{
     const {svc}=service(baseHandler({realPath:`${ROOT}/a.mp4`}));const cancel=vi.fn();
     const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(new ReadableStream({cancel}),{status:200}));
     try {

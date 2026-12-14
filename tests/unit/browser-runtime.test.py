@@ -1140,7 +1140,7 @@ def test_start_refuses_when_an_orphan_browser_already_runs() -> None:
 
 
 @test
-def test_start_refuses_without_backend_config() -> None:
+def test_start_refuses_without_supervisor_config() -> None:
     fake = FakeProc()
     restore = with_fake_proc(fake)
     try:
@@ -1160,8 +1160,8 @@ def test_start_refuses_without_backend_config() -> None:
                 )
             finally:
                 os.listdir = saved_listdir  # type: ignore[assignment]
-            assert_false(result["ok"], "缺少后端配置时必须拒绝启动")
-            assert_true("refusing to make one up" in result["message"], "不得自行编造后端配置")
+            assert_false(result["ok"], "缺少镜像 supervisor 配置时必须拒绝启动")
+            assert_true("refusing to make one up" in result["message"], "不得自行编造 supervisor 配置")
     finally:
         restore()
 
@@ -1413,10 +1413,10 @@ def test_status_and_check_do_not_require_a_lock() -> None:
 
 
 @test
-def test_stop_path_documents_backend_escalation() -> None:
-    """The docstring must state the real backend behaviour, not a false promise."""
+def test_stop_path_documents_supervisor_escalation() -> None:
+    """The docstring must state the image supervisor's real behaviour, not a false promise."""
     doc = rt.stop_browser.__doc__ or ""
-    assert_true("SIGKILL" in doc, "必须如实说明后端助手可能升级为 SIGKILL")
+    assert_true("SIGKILL" in doc, "必须如实说明镜像 supervisor 可能升级为 SIGKILL")
     assert_true("SIGTERM" in doc, "必须说明本脚本只发送 SIGTERM")
     top = rt.__doc__ or ""
     assert_true("SIGKILL" in top, "模块文档也必须说明该边界")

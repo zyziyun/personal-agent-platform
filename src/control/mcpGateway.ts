@@ -11,7 +11,7 @@ import { expandHome, readSecretFile } from "../common/secrets.js";
  * An MCP server on the host (streamable HTTP) offered to some accounts'
  * executors through the member gateway: the knowledge base, Home Assistant. A
  * granted runtime gets its own capability URL (`/<name>/<token>/mcp`); the
- * gateway forwards each call backend with the bearer token, which stays in
+ * gateway forwards each call to the backend with the bearer token, which stays in
  * this process. Any other account has no URL and no way to reach the backend.
  */
 export interface McpGatewayOptions {
@@ -34,7 +34,7 @@ export interface McpGatewayOptions {
   onToolCall?: (username: string, tool: unknown) => void;
 }
 
-/** One authorized call, already read: the account and what goes backend. */
+/** One authorized call, already read: the account and what goes to the backend. */
 export interface McpCall {
   username: string;
   body: Buffer<ArrayBuffer>;
@@ -46,7 +46,7 @@ export class McpGateway {
   #opts: McpGatewayOptions;
   #log: Logger;
   #secret: string | null | undefined;
-  /** capability token -> the account's username, sent backend as X-Pa-User for its audit log */
+  /** capability token -> the account's username, sent to the backend as X-Pa-User for its audit log */
   #tokens = new Map<string, string>();
 
   constructor(opts: McpGatewayOptions) {
@@ -68,12 +68,12 @@ export class McpGateway {
     return this.#token();
   }
 
-  /** A JSON-RPC message the subclass answers itself (its own tools); undefined forwards it backend. */
+  /** A JSON-RPC message the subclass answers itself (its own tools); undefined forwards it to the backend. */
   protected async local(_message: unknown, _username: string, _headers: http.IncomingHttpHeaders): Promise<unknown> {
     return undefined;
   }
 
-  /** One JSON-RPC request to the backend, for a subclass that adds to its answer (an backend that replies in JSON). */
+  /** One JSON-RPC request to the backend, for a subclass that adds to its answer (a backend that replies in JSON). */
   protected async rpcBackend(message: unknown, username: string): Promise<unknown> {
     const res = await fetch(this.#opts.backendUrl, {
       method: "POST",

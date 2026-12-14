@@ -4,7 +4,7 @@
  * The control plane never signals a process itself: it writes the managed helper
  * into the persistent tool directory and invokes it, one subcommand per call.
  * The helper is the only thing that touches `/proc`, the pid files and the
- * backend supervisor, so the ownership checks live next to the signal.
+ * image's supervisor, so the ownership checks live next to the signal.
  *
  * Three properties matter more than throughput here:
  *  - `status()` is read-only. It never starts, wakes or extends anything, so a

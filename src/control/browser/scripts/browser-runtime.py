@@ -3,7 +3,7 @@
 
 This helper is written by the control plane into the persistent CODEX_HOME volume
 and executed INSIDE the sandbox container. It never modifies the image, never
-touches backend files under /opt/gem, never stops the container, and never
+touches the image's files under /opt/gem, never stops the container, and never
 signals a process it cannot attribute exactly.
 
 Subcommands (all print a single JSON object on stdout):
@@ -23,12 +23,12 @@ match (interpreter + script path / browser binary + profile argument), by UID,
 by parent, and by start time. If any check fails we return an explicit error
 instead of guessing, and a PID that was recycled can never be signalled.
 
-Exit behaviour of the backend helper (stated honestly, because it bounds what
+Exit behaviour of the image's helper (stated honestly, because it bounds what
 this script can promise): /opt/gem/browser-supervisor.py terminates Chromium on
 SIGTERM and, if the child does not exit, escalates to SIGKILL after a grace
 period. This script therefore always tries the graceful path first and never
 force-kills anything itself, but it cannot promise that no SIGKILL ever happens
-inside the backend helper. A stop that leaves processes alive is reported as a
+inside the image's helper. A stop that leaves processes alive is reported as a
 failure; it is never reported as success.
 """
 
@@ -2020,7 +2020,7 @@ def stop_browser(
          verified before calling;
       5. the parent/child relationship and both start times are re-read
          immediately before the signal.
-    The supervisor is then signalled with SIGTERM only. Backend may escalate to
+    The supervisor is then signalled with SIGTERM only. The image's supervisor may escalate to
     SIGKILL internally after its grace period; that behaviour belongs to
     /opt/gem/browser-supervisor.py and is not something this helper can promise
     away. Anything still alive after the timeout is reported as a failure.
@@ -2165,7 +2165,7 @@ def start_supervisor(
     is stale (invalid or recycled) never blocks a start, and is never deleted on
     behalf of another process.
 
-    The backend config is required and never fabricated: if it is missing we
+    The image's supervisor config is required and never fabricated: if it is missing we
     return an explicit error so an operator can restore it.
     """
     existing = verify_helper(helper_pid_file, helper_script)
@@ -2185,9 +2185,9 @@ def start_supervisor(
             orphanPids=candidates[:5],
         )
     if not os.path.exists(helper_script):
-        return err(f"backend browser supervisor script not found: {helper_script}")
+        return err(f"image browser supervisor script not found: {helper_script}")
     if not os.path.exists(helper_config):
-        return err(f"backend browser supervisor config missing: {helper_config}; refusing to make one up")
+        return err(f"image browser supervisor config missing: {helper_config}; refusing to make one up")
 
     log_dir = os.path.dirname(helper_log)
     if log_dir:
@@ -2826,7 +2826,7 @@ def restore_pending(
     # by itself mean a restore is owed. The one
     # positive signal available is identity: a snapshot recorded for a *different*
     # process than the one running was never applied to it. That covers the case
-    # where the backend supervisor restarted Chromium on its own - the tabs are
+    # where the image's supervisor restarted Chromium on its own - the tabs are
     # gone even though nothing here asked for a stop.
     if browser_pid is None or source_pid is None:
         return False

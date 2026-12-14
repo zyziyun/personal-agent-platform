@@ -297,7 +297,7 @@ export class ImageGateway {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (!(err instanceof ImageError)) this.#log.warn("image generation failed", { userId, error: message, ms: Date.now() - started });
-      // Only a generation that failed backend: a request the tool refused is the executor's mistake, not the feature failing.
+      // Only a generation that failed at the backend: a request the tool refused is the executor's mistake, not the feature failing.
       if (!(err instanceof ImageError)) this.#analytics?.track("image_generate", { userId, props: { via: "agent", ok: false, animated: args.animated === true } });
       return text(message, true);
     }

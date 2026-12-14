@@ -97,7 +97,7 @@ export function filterBackendCookie(header: string | undefined): string | undefi
 }
 
 /**
- * Sanitize an backend Set-Cookie so sandbox cookies stay host-only on the
+ * Sanitize a backend Set-Cookie so sandbox cookies stay host-only on the
  * companion origin and match the request scheme. Returns null when the cookie
  * name collides with a control-plane cookie (cookie-tossing defence).
  */

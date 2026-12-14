@@ -16,7 +16,7 @@ const KEY = "terminal_sessions";
  * The interactive terminals this console created.
  *
  * The sandbox's terminal page attaches only to sessions from
- * `/v1/shell/terminal-url`, and nothing backend lists those (the
+ * `/v1/shell/terminal-url`, and nothing in the image lists those (the
  * `/v1/shell/sessions` list is the agent's command shells, which the page cannot
  * open). So the runtime remembers its own. A container start ends every
  * terminal, so records older than the container's current start are dropped.

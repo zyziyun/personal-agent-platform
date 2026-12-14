@@ -301,7 +301,7 @@ describe("proxy browser lease while the browser is being restored", () => {
     const before = (await statusCalls(ph)).leases.calls;
     await whileAsleep(async () => {
       // Hold the restore open: this is the window in which the proxy has reserved
-      // a lease but has not opened an backend yet.
+      // a lease but has not opened a backend yet.
       let releaseWake: () => void = () => undefined;
       ph.browserRuntime.wakeGate = new Promise<void>((resolve) => {
         releaseWake = resolve;
@@ -366,7 +366,7 @@ describe("proxy browser lease while the browser is being restored", () => {
     const wakesBefore = ph.browserRuntime.calls.wake;
     await whileAsleep(async () => {
       // A direct CDP/VNC client must be able to connect to a released browser,
-      // because the proxy restores it before opening backend.
+      // because the proxy restores it before opening the backend connection.
       const res = await withTimeout(
         rawUpgrade(ph.primaryPort, "/json/version", {
           Origin: `http://127.0.0.1:${ph.primaryPort}`,

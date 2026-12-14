@@ -919,7 +919,7 @@ print("venv" if venv_python else "novenv")
     }
     const url = `/v1/file/download?path=${encodeURIComponent(stat.realPath)}`;
     const probe = await this.#container.fetch(url, { headers: { Range: "bytes=0-31" }, signal });
-    // Never buffer a full file when an backend stops honoring Range.
+    // Never buffer a full file when a backend stops honoring Range.
     if (probe.status !== 206 || Number(probe.headers.get("content-length")) > 32) {
       await probe.body?.cancel();
       throw new DocumentError("sandbox_unreachable", t().documents.mediaRangeFailed(kind), 502);

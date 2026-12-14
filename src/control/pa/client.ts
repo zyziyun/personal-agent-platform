@@ -33,7 +33,7 @@ export interface CapabilityInventory {
 /**
  * Live view of the sandbox capabilities. The endpoint list is fetched from the
  * sandbox's own OpenAPI document so the inventory always reflects the pinned
- * image instead of backend documentation.
+ * image instead of the image's published documentation.
  */
 export class PaClient {
   #sandbox: SandboxWeb;

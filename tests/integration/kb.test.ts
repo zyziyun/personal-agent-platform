@@ -74,7 +74,7 @@ it("offers the knowledge base to the owner and the listed members only, keeping 
     expect(seen.map((s) => [s.auth, s.user])).toEqual([["Bearer host-kb-secret", "cora"], ["Bearer host-kb-secret", "owner"]]);
     expect(seen[0]!.body).toEqual(call);
 
-    // A token the backend rejects, or an backend that is down, is this side's fault: 502, never 401.
+    // A token the backend rejects, or a backend that is down, is this side's fault: 502, never 401.
     status = 401;
     expect((await rpc(granted.kb!.url, call)).status).toBe(502);
     backend.closeAllConnections();
@@ -89,7 +89,7 @@ it("offers the knowledge base to the owner and the listed members only, keeping 
   }
 });
 
-it("offers no knowledge base without an backend URL or without its token", async () => {
+it("offers no knowledge base without a backend URL or without its token", async () => {
   const h = await startHarness();
   const saved = process.env.KB_MCP_TOKEN;
   delete process.env.KB_MCP_TOKEN;
@@ -157,7 +157,7 @@ it("saves a cited original into the asking account's workspace with kb_file, nev
     const rpc = async (body: unknown) => (await (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json()) as any;
     const fileCall = (args: Record<string, unknown>) => rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kb_file", arguments: args } });
 
-    // The backend's tools, plus kb_file; other calls still go backend as they are.
+    // The backend's tools, plus kb_file; other calls still go to the backend as they are.
     expect((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((t: { name: string }) => t.name)).toEqual(["kb_source", "kb_file"]);
     expect((await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "kb_source", arguments: {} } })).result).toEqual({ echoed: "kb_source" });
 

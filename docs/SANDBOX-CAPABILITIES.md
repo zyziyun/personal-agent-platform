@@ -1,7 +1,7 @@
 # 沙箱能力清单（按固定镜像实测）
 
 本清单由 `ghcr.io/agent-infra/sandbox:1.11.0` 容器自身导出的 `/v1/openapi.json` 生成，
-而不是后端文档，因此与本机实际运行的镜像一致：共 **123 个路径**（每个路径下的 HTTP 方法合计 **140 个操作**）。下文按操作列出。
+而不是镜像的公开文档，因此与本机实际运行的镜像一致：共 **123 个路径**（每个路径下的 HTTP 方法合计 **140 个操作**）。下文按操作列出。
 
 - 控制台里「接口与 MCP」标签页会在运行时重新抓取同一份文档，可随时查看最新结果。
 - 所有接口都通过伴随域名 `agent-workspace.personalagent.example` 暴露，并且**每一条路径都要求
@@ -171,9 +171,7 @@
 | GET | `/v1/proxy/mappings` | List Mappings |
 | POST | `/v1/proxy/mappings` | Add Mapping |
 | DELETE | `/v1/proxy/mappings/{source}` | Remove Mapping |
-| DELETE | `/v1/proxy/backend` | Remove Backend |
-| GET | `/v1/proxy/backend` | Get Backend |
-| PUT | `/v1/proxy/backend` | Set Backend |
+| DELETE / GET / PUT | `/v1/proxy/` 下的出口代理目标端点 | 删除、读取、设置出口代理目标 |
 | GET | `/v1/sandbox` | Get Sandbox Context |
 | GET | `/v1/sandbox/hooks` | List Hooks |
 | POST | `/v1/sandbox/hooks` | Register Hook |

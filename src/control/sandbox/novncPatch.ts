@@ -1,6 +1,6 @@
 /**
- * Fixes to the image's noVNC (1.4.0 in the pinned image, unchanged backend
- * since) for people operating the sandbox desktop from a phone. The control
+ * Fixes to the image's noVNC (1.4.0 in the pinned image, unchanged in the noVNC
+ * project since) for people operating the sandbox desktop from a phone. The control
  * plane applies them to the container's files at sandbox start; each piece is
  * idempotent, so a container patched by an older version just gets what is new.
  *
