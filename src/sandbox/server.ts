@@ -19,6 +19,7 @@ import {
 } from "../common/protocol.js";
 import { SANDBOX_PROTOCOL } from "../common/version.js";
 import { SandboxRefusal, type SandboxDriver } from "./driver.js";
+import { DEFAULT_SANDBOX_MEMORY, memoryBytes } from "./config.js";
 
 const OUR_HEADERS = new Set([NODE_TOKEN_HEADER, PROTOCOL_HEADER, SANDBOX_HEADER]);
 const MAX_BODY = 64 * 1024 * 1024;
@@ -36,6 +37,8 @@ export interface SandboxdOptions {
   log: Logger;
   token: string;
   version: string;
+  /** The memory cap of one sandbox in bytes (PA_SANDBOXD_MEMORY); defaults to 2 GB. */
+  sandboxMemory?: number;
 }
 
 /**
@@ -45,6 +48,7 @@ export interface SandboxdOptions {
  */
 export function createSandboxd(opts: SandboxdOptions): http.Server {
   const { driver, log } = opts;
+  const perSandbox = opts.sandboxMemory ?? memoryBytes(DEFAULT_SANDBOX_MEMORY);
   const token = Buffer.from(opts.token);
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY });
 
@@ -70,8 +74,8 @@ export function createSandboxd(opts: SandboxdOptions): http.Server {
         if (req.method === "GET" && url.pathname === "/v1/node") {
           const info = await driver.info();
           const running = info.sandboxes.filter((s) => s.running).length;
-          // Every sandbox may use 2 GB; what is left is what a new one can count on.
-          const memAvailable = info.memTotal === null ? null : Math.max(0, info.memTotal - running * 2 * 1024 ** 3);
+          // Every running sandbox may use its full memory cap; what is left is what a new one can count on.
+          const memAvailable = info.memTotal === null ? null : Math.max(0, info.memTotal - running * perSandbox);
           return send(res, 200, { ...version(), ...info, memAvailable } satisfies NodeInfo);
         }
         const route = ROUTE.exec(url.pathname);

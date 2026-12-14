@@ -31,10 +31,20 @@ function env(name: string, fallback = ""): string {
   return v === undefined || v === "" ? fallback : v;
 }
 
+/** The memory cap a sandbox gets when PA_SANDBOXD_MEMORY is not set. */
+export const DEFAULT_SANDBOX_MEMORY = "2g";
+
+/** `2g` or `4096m` (docker's `--memory` syntax, as PA_SANDBOXD_MEMORY accepts it) in bytes. */
+export function memoryBytes(memory: string): number {
+  const match = /^([1-9][0-9]*)([mg])$/i.exec(memory);
+  if (!match) throw new Error(`memory must look like 2g or 4096m, got ${memory}`);
+  return Number(match[1]) * 1024 ** (match[2]!.toLowerCase() === "g" ? 3 : 2);
+}
+
 export function loadSandboxdConfig(): SandboxdConfig {
   const backend = env("PA_SANDBOXD_GATEWAY_BACKEND");
   const dataDir = env("PA_SANDBOXD_DATA_DIR");
-  const memory = env("PA_SANDBOXD_MEMORY", "2g");
+  const memory = env("PA_SANDBOXD_MEMORY", DEFAULT_SANDBOX_MEMORY);
   if (!/^[1-9][0-9]*[mg]$/i.test(memory)) throw new Error(`PA_SANDBOXD_MEMORY must look like 2g or 4096m, got ${memory}`);
   return {
     port: Number.parseInt(env("PA_SANDBOXD_PORT", "4994"), 10),

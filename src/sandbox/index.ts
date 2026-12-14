@@ -1,7 +1,7 @@
 import { appVersion } from "../common/build.js";
 import { Logger } from "../common/logger.js";
 import { readSecretFile } from "../common/secrets.js";
-import { loadSandboxdConfig, NODE_TOKEN_KEY } from "./config.js";
+import { loadSandboxdConfig, memoryBytes, NODE_TOKEN_KEY } from "./config.js";
 import { DockerCli } from "./docker.js";
 import { SandboxDriver } from "./driver.js";
 import { createGatewayRelay } from "./relay.js";
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   if (!token || token.length < 32) throw new Error(`node token unavailable: ${file && !file.ok ? file.reason : "shorter than 32 characters"}`);
   const driver = new SandboxDriver(cfg, log, new DockerCli());
   const version = appVersion();
-  const server = createSandboxd({ driver, log, token, version });
+  const server = createSandboxd({ driver, log, token, version, sandboxMemory: memoryBytes(cfg.memory) });
   await new Promise<void>((resolve) => server.listen(cfg.port, cfg.bind, resolve));
   log.info("sandboxd listening", { bind: cfg.bind, port: cfg.port, version, containerHost: cfg.containerHost });
   const relay = cfg.gateway ? createGatewayRelay(cfg.gateway.backend, log) : null;
