@@ -1,36 +1,18 @@
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { MEMBER_GPT_MODEL } from "../auth/policy.js";
-import { tabThreadConfig, type BrowserTask } from "../browser/tabs.js";
-import { decisionThreadServers } from "../decision.js";
-import { kbThreadServers } from "../kb.js";
-import { haThreadServers } from "../ha/ha.js";
-import { macNativeThreadServers } from "../mac/macNative.js";
-import { iosThreadServers } from "../iosDevice.js";
-import { envThreadServers } from "../envs/gateway.js";
-import { scheduleThreadServers } from "../scheduleTool.js";
-import { taskKbThreadServers } from "../taskKb/gateway.js";
-import { imageThreadServers } from "../imageTool.js";
-import { printerThreadServers } from "../printer/gateway.js";
-import { ttsThreadServers } from "../ttsTool.js";
-import { opsThreadServers } from "../opsTool.js";
+import type { BrowserTask } from "../browser/tabs.js";
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
 import type { SandboxContainer } from "../sandbox/container.js";
 import type { BridgeModel } from "../bridgeModel.js";
-import { JsonRpcPeer, JsonRpcTimeoutError } from "./jsonrpc.js";
-import { DispatchTimeoutError, type DispatchTimingSink } from "./dispatchTiming.js";
+import { JsonRpcPeer } from "./jsonrpc.js";
+import type { DispatchTimingSink } from "./dispatchTiming.js";
 import type { HostTokenSource } from "./hostTokens.js";
 import type { UsageLedger } from "../usage.js";
-import { t } from "../i18n/index.js";
+import { AuxThreads, AuxiliaryRuns, MAX_DISCARDED_THREADS } from "./auxiliaryRuns.js";
+import { executionThreadConfig } from "./executionConfig.js";
 
-/** Whether Codex says the model service failed a turn (usage limit, rate limit, outage), not that the turn was too long for the model. */
-export function modelServiceFailed(info: unknown): boolean {
-  return (
-    info != null &&
-    !(typeof info === "string" ? info : (Object.keys(info as object)[0] ?? "")).startsWith("contextWindow")
-  );
-}
+export { modelServiceFailed } from "./auxiliaryRuns.js";
 
 /** After the connection to a bridged Codex breaks, how long to keep joining it again (sandboxd may be restarting). */
 const REJOIN_FOR_MS = 60_000;
@@ -84,26 +66,15 @@ export class SandboxCodexSession {
   #onNotification: ((method: string, params: unknown) => void) | null = null;
   #onServerRequest: ((id: string, method: string, params: unknown) => void) | null = null;
   #onClosed: ((reason: string) => void) | null = null;
-  /**
-   * Auxiliary ephemeral threads (the dispatcher) and the listeners that own their
-   * notifications. Routing by thread id keeps their events, approvals and deltas
-   * completely out of the user's main conversation stream.
-   */
-  #threadSubscribers = new Map<string, Set<(method: string, params: unknown) => void>>();
-  /**
-   * Auxiliary threads whose run ended from our point of view (timeout / error)
-   * but which may still emit late notifications. Their events are dropped — never
-   * attributed to the active user conversation — until a real `turn/completed`
-   * proves the run is over. Insertion order is used for bounded eviction.
-   */
-  #discardedThreads = new Map<string, true>();
+  /** Threads whose notifications go to their own listener, never to the user's conversation. */
+  #threads = new AuxThreads();
   /** Maximum number of tombstoned auxiliary threads kept for late-event dropping. */
-  static readonly MAX_DISCARDED_THREADS = 64;
+  static readonly MAX_DISCARDED_THREADS = MAX_DISCARDED_THREADS;
   #account: SandboxAccount | null = null;
   #lastError: string | null = null;
   #retired: JsonRpcPeer | null = null;
-  /** Dispatcher, title and maintainer runs in progress, from before their thread exists. */
-  #auxRunning = 0;
+  /** Dispatcher, title and maintainer runs. */
+  #aux: AuxiliaryRuns;
   #onHello: ((hello: BridgeHello) => void) | null = null;
   #reattached = false;
   #stale = false;
@@ -124,6 +95,16 @@ export class SandboxCodexSession {
     this.#container = container;
     this.#hostTokens = hostTokens;
     this.#bridge = bridge;
+    this.#aux = new AuxiliaryRuns({
+      cfg,
+      log: this.#log,
+      bridge,
+      threads: this.#threads,
+      start: () => this.start(),
+      peer: () => this.#peer,
+      planTimeoutMs,
+      startTimeoutMs: auxiliaryStartTimeoutMs,
+    });
   }
 
   get ready(): boolean {
@@ -288,7 +269,7 @@ export class SandboxCodexSession {
       // rather than letting it be attributed to the active user conversation.
       // Tombstoned threads keep being denied so a late approval cannot leak either.
       const auxThreadId = (params as { threadId?: unknown } | undefined)?.threadId;
-      if (typeof auxThreadId === "string" && this.#isAuxThread(auxThreadId)) {
+      if (typeof auxThreadId === "string" && this.#threads.has(auxThreadId)) {
         return Promise.resolve(denyForAuxThread(method));
       }
       const key = String(id);
@@ -355,26 +336,6 @@ export class SandboxCodexSession {
     throw new Error("sandbox codex bridge did not start");
   }
 
-  #isAuxThread(threadId: string): boolean {
-    return this.#threadSubscribers.has(threadId) || this.#discardedThreads.has(threadId);
-  }
-
-  /**
-   * Keep dropping notifications for an auxiliary thread whose run we stopped
-   * waiting on. A `turn/completed` is the only proof the run is over, at which
-   * point the tombstone is released; the set is bounded so a thread that never
-   * completes cannot leak memory.
-   */
-  #discardThread(threadId: string): void {
-    this.#discardedThreads.delete(threadId);
-    this.#discardedThreads.set(threadId, true);
-    while (this.#discardedThreads.size > SandboxCodexSession.MAX_DISCARDED_THREADS) {
-      const oldest = this.#discardedThreads.keys().next().value as string | undefined;
-      if (oldest === undefined) break;
-      this.#discardedThreads.delete(oldest);
-    }
-  }
-
   #routeNotification(method: string, params: unknown): void {
     // thread/started can arrive before thread/start's reply (even after timeout).
     // An ephemeral classifier is never a user conversation.
@@ -389,7 +350,7 @@ export class SandboxCodexSession {
     }
     const threadId = (params as { threadId?: unknown } | undefined)?.threadId;
     if (typeof threadId === "string") {
-      const subscribers = this.#threadSubscribers.get(threadId);
+      const subscribers = this.#threads.subscribers.get(threadId);
       if (subscribers) {
         for (const subscriber of subscribers) {
           try {
@@ -402,335 +363,37 @@ export class SandboxCodexSession {
         }
         return;
       }
-      if (this.#discardedThreads.has(threadId)) {
+      if (this.#threads.discarded.has(threadId)) {
         // Still dropped; once the turn truly ends the tombstone can be released.
-        if (method === "turn/completed") this.#discardedThreads.delete(threadId);
+        if (method === "turn/completed") this.#threads.discarded.delete(threadId);
         return;
       }
     }
     this.#onNotification?.(method, params);
   }
 
-  /**
-   * Run one throwaway, tool-free turn and return the assistant text.
-   *
-   * The thread is `ephemeral` (never persisted), `read-only` and `never`
-   * approval, on a dedicated model, so it cannot touch the sandbox or the user's
-   * conversation. Text is captured from live notifications because ephemeral
-   * threads cannot be re-read afterwards (`thread/read` rejects `includeTurns`).
-   */
   /** Read-only main-agent planning; receives bounded metadata, never executes a task. */
-  async planTask(
+  planTask(
     prompt: string,
     developerInstructions?: string,
     model?: string,
     onTiming?: DispatchTimingSink,
   ): Promise<string | null> {
-    const started = Date.now();
-    // Dispatch is one short JSON answer: low effort on GPT-6.2 Sol (the owner's
-    // default and every GPT member's; the member gateway lets a request ask for
-    // less than high, never more) and on Luna. Other dispatch models keep high.
-    const effort =
-      (model ?? this.#cfg.agent.titleModel) === MEMBER_GPT_MODEL ||
-      (!model && this.#cfg.agent.titleModel === "gpt-6-luna")
-        ? "low"
-        : "high";
-    onTiming?.({ model: model ?? this.#cfg.agent.titleModel, effort, attempts: 1 });
-    let result;
-    let attempts = 1;
-    try {
-      try {
-        result = await this.#auxiliaryText(prompt, effort, this.planTimeoutMs, developerInstructions, model, onTiming);
-      } catch (err) {
-        // Only thread creation is safe to repeat: no turn has been sent. Never
-        // replay turn/start or task execution after unknown delivery.
-        if (!(err instanceof JsonRpcTimeoutError) || err.method !== "thread/start") throw err;
-        this.#log.warn("dispatcher thread creation timed out; retrying once");
-        onTiming?.({ attempts: ++attempts });
-        result = await this.#auxiliaryText(prompt, effort, this.planTimeoutMs, developerInstructions, model, onTiming);
-      }
-      // A model at capacity refuses the turn outright, and dispatch is read-only,
-      // so answer once more: an owner on another model of their own login (Sol and
-      // Luna stand in for each other), a member on their one assigned model (the
-      // gateway serves no other).
-      if (result.error && /at capacity/i.test(result.error)) {
-        const ownModel = model
-          ? undefined
-          : this.#cfg.agent.titleModel === MEMBER_GPT_MODEL
-            ? "gpt-6-luna"
-            : MEMBER_GPT_MODEL;
-        this.#log.warn("dispatcher model at capacity; retrying once", {
-          model: model ?? this.#cfg.agent.titleModel,
-          retryModel: ownModel ?? model ?? this.#cfg.agent.titleModel,
-        });
-        onTiming?.({ attempts: ++attempts, ...(ownModel ? { model: ownModel, effort: "low" } : {}) });
-        result = await this.#auxiliaryText(
-          prompt,
-          ownModel ? "low" : effort,
-          this.planTimeoutMs,
-          developerInstructions,
-          model,
-          onTiming,
-          ownModel,
-        );
-      }
-    } finally {
-      onTiming?.({ classifierMs: Date.now() - started });
-    }
-    const { text, error, service, timedOut } = result;
-    // A failure of the model service (usage limit, rate limit, outage) is only told as maintenance, as on a run;
-    // another reported reason is shown on the task instead of a generic "try again".
-    if (error && service) this.#log.warn("model service failed dispatch", { error: error.slice(0, 300) });
-    if (error) throw new Error(service ? t().agent.turn.maintenance : t().agent.dispatch.failed(error));
-    if (timedOut) throw new DispatchTimeoutError(Math.round(this.planTimeoutMs / 1000));
-    return text;
+    return this.#aux.planTask(prompt, developerInstructions, model, onTiming);
   }
 
-  /** A short task title on Luna (the owner's own login) or a member's assigned model; null on any failure. */
-  async titleTask(prompt: string, model?: string): Promise<string | null> {
-    try {
-      const { text, error, timedOut } = await this.#auxiliaryText(
-        prompt,
-        "low",
-        30_000,
-        undefined,
-        model,
-        undefined,
-        model ? undefined : "gpt-6-luna",
-      );
-      return error || timedOut ? null : text;
-    } catch (err) {
-      this.#log.warn("title call failed", { error: err instanceof Error ? err.message : String(err) });
-      return null;
-    }
+  /** A short task title; null on any failure. */
+  titleTask(prompt: string, model?: string): Promise<string | null> {
+    return this.#aux.titleTask(prompt, model);
   }
 
-  /**
-   * One run of the account's knowledge maintainer (docs/TASK-KB.md): GPT-6.2 Sol at low
-   * effort for every account (a member's through its gateway, the owner's on its own
-   * login), in a read-only ephemeral thread that may read the sandbox and use the given
-   * read-only tools. It answers with text; only the control plane's kernel writes.
-   */
-  async maintainKb(
+  /** One run of the account's knowledge maintainer, in a read-only ephemeral thread. */
+  maintainKb(
     prompt: string,
     developerInstructions: string,
     opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number },
   ): Promise<{ text: string | null; error: string | null; timedOut?: boolean }> {
-    return this.#auxiliaryText(
-      prompt,
-      "low",
-      opts.timeoutMs,
-      developerInstructions,
-      opts.member ? MEMBER_GPT_MODEL : undefined,
-      undefined,
-      opts.member ? undefined : MEMBER_GPT_MODEL,
-      opts.servers,
-    );
-  }
-
-  /** `ownModel` picks another model on the owner's own login; `requestedModel` goes through the gateway; `servers` are the only MCP servers the thread gets. */
-  async #auxiliaryText(
-    prompt: string,
-    effort: string | null,
-    timeoutMs: number,
-    developerInstructions?: string,
-    requestedModel?: string,
-    onTiming?: DispatchTimingSink,
-    ownModel?: string,
-    servers: Record<string, unknown> = {},
-  ): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
-    this.#auxRunning += 1;
-    try {
-      return await this.#runAuxiliary(
-        prompt,
-        effort,
-        timeoutMs,
-        developerInstructions,
-        requestedModel,
-        onTiming,
-        ownModel,
-        servers,
-      );
-    } finally {
-      this.#auxRunning -= 1;
-    }
-  }
-
-  async #runAuxiliary(
-    prompt: string,
-    effort: string | null,
-    timeoutMs: number,
-    developerInstructions?: string,
-    requestedModel?: string,
-    onTiming?: DispatchTimingSink,
-    ownModel?: string,
-    servers: Record<string, unknown> = {},
-  ): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
-    const connectionStarted = Date.now();
-    await this.start();
-    onTiming?.({ connectionMs: Date.now() - connectionStarted });
-    const peer = this.#peer;
-    if (!peer?.alive) return { text: null, error: null };
-    const model = requestedModel ?? ownModel ?? this.#cfg.agent.titleModel;
-    if (requestedModel && (this.#bridge?.providerForModel(model) ?? "openai") === "openai")
-      throw new Error(t().agent.turn.serviceUnavailable);
-    const modelProvider = requestedModel ? this.#bridge!.providerForModel(model) : undefined;
-    const threadStarted = Date.now();
-    const threadRes = (await peer.request(
-      "thread/start",
-      {
-        ...(developerInstructions !== undefined ? { developerInstructions } : {}),
-        ...(modelProvider ? { modelProvider } : {}),
-        ephemeral: true,
-        sandbox: "read-only",
-        approvalPolicy: "never",
-        model,
-        cwd: this.#cfg.sandbox.containerWorkspaceDir,
-        // Dispatch needs only supplied metadata. Do not initialize the legacy
-        // shared browser MCP or load unrelated CLI memories during thread/start.
-        config: {
-          features: { memories: false },
-          mcp_servers: {
-            pa_browser: { enabled: false, url: "http://127.0.0.1:8080/mcp" },
-            ...servers,
-          },
-        },
-      },
-      this.auxiliaryStartTimeoutMs,
-    )) as { thread: { id: string } };
-    onTiming?.({ threadStartMs: Date.now() - threadStarted });
-    const threadId = threadRes.thread.id;
-
-    const deltas: string[] = [];
-    let finalText = "";
-    let firstTextAt: number | null = null;
-    let turnSubmittedAt: number | null = null;
-    // Only a real `turn/completed {status:"completed"}` may produce a title.
-    let turnStatus: string | null = null;
-    let failure: string | null = null;
-    let service = false;
-    let timedOut = false;
-    let startFailed = false;
-    let startError: unknown = null;
-    let turnId: string | null = null;
-    let settled = false;
-    let resolveDone!: () => void;
-    const done = new Promise<void>((resolve) => {
-      resolveDone = resolve;
-    });
-    const settle = () => {
-      if (settled) return;
-      settled = true;
-      resolveDone();
-    };
-    const listener = (method: string, params: unknown) => {
-      const p = (params ?? {}) as Record<string, unknown>;
-      if (method === "item/agentMessage/delta" && typeof p.delta === "string") {
-        if (firstTextAt === null) {
-          firstTextAt = Date.now();
-          if (turnSubmittedAt !== null) onTiming?.({ firstTextMs: firstTextAt - turnSubmittedAt });
-        }
-        deltas.push(p.delta);
-        return;
-      }
-      if (method === "item/completed") {
-        const item = p.item as { type?: string; text?: string } | undefined;
-        if (item?.type === "agentMessage" && typeof item.text === "string") finalText = item.text;
-        return;
-      }
-      if (method === "turn/completed") {
-        if (firstTextAt !== null) onTiming?.({ finishMs: Date.now() - firstTextAt });
-        const turn = p.turn as
-          | {
-              status?: string;
-              items?: Array<{ type?: string; text?: string }>;
-              error?: { message?: unknown; codexErrorInfo?: unknown } | null;
-            }
-          | undefined;
-        turnStatus = typeof turn?.status === "string" ? turn.status : "unknown";
-        if (typeof turn?.error?.message === "string" && turn.error.message) failure = turn.error.message;
-        service = modelServiceFailed(turn?.error?.codexErrorInfo);
-        const message = (turn?.items ?? []).find((it) => it?.type === "agentMessage" && typeof it.text === "string");
-        if (message?.text) finalText = message.text;
-        settle();
-      }
-    };
-    this.#threadSubscribers.set(threadId, new Set([listener]));
-    const timer = setTimeout(() => {
-      timedOut = true;
-      settle();
-    }, timeoutMs);
-    timer.unref?.();
-    // The start promise always settles the wait (success, failure or timeout) so
-    // this method never outlives its configured budget waiting on the turn.
-    turnSubmittedAt = Date.now();
-    const startPromise = (
-      peer.request(
-        "turn/start",
-        {
-          threadId,
-          input: [{ type: "text", text: prompt }],
-          model,
-          ...(effort ? { effort } : {}),
-        },
-        60_000,
-      ) as Promise<{ turn?: { id?: string } }>
-    ).then(
-      (res) => {
-        onTiming?.({ turnStartMs: Date.now() - turnSubmittedAt! });
-        turnId = res?.turn?.id ?? null;
-      },
-      (err) => {
-        startFailed = true;
-        startError = err;
-        settle();
-      },
-    );
-    try {
-      await done;
-    } finally {
-      clearTimeout(timer);
-      this.#threadSubscribers.delete(threadId);
-    }
-    if (turnStatus === null) {
-      // No completion notification: the run may still be going on the server, so
-      // keep dropping its events instead of letting a late delta reach the main
-      // conversation (the delta buffer is keyed by active conversation, not thread).
-      this.#discardThread(threadId);
-      if (startFailed) {
-        this.#log.warn("title turn failed", {
-          error: startError instanceof Error ? startError.message : String(startError),
-        });
-      } else if (timedOut) {
-        // Best effort: ask the server to stop so the tombstone is released soon.
-        await this.#interruptAuxTurn(threadId, startPromise, () => turnId);
-      }
-    }
-    if (turnStatus !== "completed") return { text: null, error: failure, service, timedOut };
-    return { text: finalText || deltas.join("") || null, error: null };
-  }
-
-  /** Stop a timed-out auxiliary turn without ever blocking on a dead session. */
-  async #interruptAuxTurn(threadId: string, startPromise: Promise<void>, turnId: () => string | null): Promise<void> {
-    const peer = this.#peer;
-    if (!peer?.alive) return;
-    // The turn id may not have arrived yet; give it a short bounded window.
-    await Promise.race([
-      startPromise,
-      new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, 2000);
-        t.unref?.();
-      }),
-    ]);
-    const id = turnId();
-    if (!id || !this.#peer?.alive) return;
-    try {
-      // Best effort and short: the tombstone already blocks late events, so never
-      // let a slow interrupt delay the next title task for long.
-      await this.#peer.request("turn/interrupt", { threadId, turnId: id }, 5_000);
-    } catch (err) {
-      this.#log.warn("title interrupt failed", { error: err instanceof Error ? err.message : String(err) });
-    }
+    return this.#aux.maintainKb(prompt, developerInstructions, opts);
   }
 
   async #refreshTokens(params: { previousAccountId?: string | null }): Promise<unknown> {
@@ -769,32 +432,6 @@ export class SandboxCodexSession {
     }));
   }
 
-  /** An execution thread (one with a task identity) gets its tab tools, the decision and schedule tools and the knowledge base. */
-  #executionConfig(task: BrowserTask | undefined): { config?: Record<string, unknown> } {
-    if (!task) return {};
-    const tabs = tabThreadConfig(task) as { mcp_servers: Record<string, unknown> };
-    return {
-      config: {
-        ...tabs,
-        mcp_servers: {
-          ...tabs.mcp_servers,
-          ...decisionThreadServers(this.#cfg),
-          ...scheduleThreadServers(this.#cfg),
-          ...taskKbThreadServers(this.#cfg),
-          ...imageThreadServers(this.#cfg),
-          ...ttsThreadServers(this.#cfg),
-          ...kbThreadServers(this.#cfg),
-          ...haThreadServers(this.#cfg),
-          ...printerThreadServers(this.#cfg),
-          ...opsThreadServers(this.#cfg),
-          ...macNativeThreadServers(this.#cfg, task),
-          ...iosThreadServers(this.#cfg),
-          ...envThreadServers(this.#cfg, task),
-        },
-      },
-    };
-  }
-
   async startThread(
     opts: {
       cwd?: string;
@@ -808,7 +445,7 @@ export class SandboxCodexSession {
     const res = (await this.#peer!.request(
       "thread/start",
       {
-        ...this.#executionConfig(opts.browserTask),
+        ...executionThreadConfig(this.#cfg, opts.browserTask),
         cwd: opts.cwd ?? this.#cfg.sandbox.containerWorkspaceDir,
         approvalPolicy: "never",
         sandbox: "danger-full-access",
@@ -843,7 +480,7 @@ export class SandboxCodexSession {
       "thread/fork",
       {
         threadId,
-        ...this.#executionConfig(opts.browserTask),
+        ...executionThreadConfig(this.#cfg, opts.browserTask),
         approvalPolicy: "never",
         sandbox: "danger-full-access",
         ...(opts.cwd ? { cwd: opts.cwd } : {}),
@@ -865,7 +502,7 @@ export class SandboxCodexSession {
         approvalPolicy: "never",
         sandbox: "danger-full-access",
         ...(developerInstructions !== undefined ? { developerInstructions } : {}),
-        ...this.#executionConfig(browserTask),
+        ...executionThreadConfig(this.#cfg, browserTask),
       },
       60_000,
     );
@@ -924,7 +561,7 @@ export class SandboxCodexSession {
       finish = resolve;
     });
     const onClosed = () => finish("closed");
-    this.#threadSubscribers.set(
+    this.#threads.subscribers.set(
       threadId,
       new Set([
         (method, params) => {
@@ -947,7 +584,7 @@ export class SandboxCodexSession {
     } finally {
       clearTimeout(timer);
       peer.off("closed", onClosed);
-      this.#threadSubscribers.delete(threadId);
+      this.#threads.subscribers.delete(threadId);
     }
   }
 
@@ -1002,7 +639,7 @@ export class SandboxCodexSession {
   restartIdle(): boolean {
     const peer = this.#peer;
     if (!peer) return true;
-    if (this.#auxRunning || this.#threadSubscribers.size || this.#pendingRequests.size) return false;
+    if (this.#aux.running || this.#threads.subscribers.size || this.#pendingRequests.size) return false;
     this.#retired = peer;
     this.#peer = null;
     // Under the bridge, closing only detaches: the bridge is told to stop Codex.
@@ -1015,9 +652,7 @@ export class SandboxCodexSession {
 
   close(): void {
     this.cancelAllPending();
-    for (const subscribers of this.#threadSubscribers.values()) subscribers.clear();
-    this.#threadSubscribers.clear();
-    this.#discardedThreads.clear();
+    this.#threads.clear();
     this.#peer?.close();
     this.#peer = null;
     this.#account = null;
