@@ -7,7 +7,7 @@ import type { Logger } from "../common/logger.js";
 import type { Db } from "./db.js";
 import type { SessionStore } from "./auth/sessions.js";
 import { getUser } from "./auth/owner.js";
-import { resolveRequest } from "./http/security.js";
+import { originAllowed, resolveRequest } from "./http/security.js";
 import { endSocket } from "./http/proxy.js";
 import type { DeviceLinks, Tunnel, TunnelChannel } from "./deviceLink.js";
 import { HUMAN_WAIT_HINT, TAB_TASK_HEADER } from "./browser/tabs.js";
@@ -680,8 +680,7 @@ export class UserBrowserGateway {
     head: Buffer,
   ): void {
     const rec = resolveRequest({ cfg: this.#cfg, sessions: deps.sessions, req });
-    const origin = (rec?.origin ?? "").replace(/\/+$/, "");
-    const fromConsole = this.#cfg.primaryOrigins.some((o) => o.replace(/\/+$/, "") === origin);
+    const fromConsole = originAllowed(this.#cfg, "primary", rec?.origin ?? null);
     const session = rec?.kind === "primary" ? rec.session : null;
     const user = session && deps.sessions.isLive(session.id) ? getUser(deps.db, session.ownerId) : null;
     if (!fromConsole || !user) {

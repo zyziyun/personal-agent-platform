@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction, Router } from "express";
 import { publicPayload } from "../../auth/policy.js";
 import { getUser } from "../../auth/owner.js";
 import { t } from "../../i18n/index.js";
-import { UNSAFE_METHODS, guardUnsafe } from "../security.js";
+import { UNSAFE_METHODS, guardUnsafe, originAllowed } from "../security.js";
 import { ctxOf } from "./shared.js";
 import type { ApiScope } from "./scope.js";
 
@@ -25,8 +25,8 @@ export function mountGuards(router: Router, scope: ApiScope): void {
       next();
       return;
     }
-    const origin = req.get("origin");
-    if (origin && cfg.primaryOrigins.some((o) => o.replace(/\/+$/, "") === origin.replace(/\/+$/, ""))) {
+    const origin = req.get("origin") ?? null;
+    if (origin && originAllowed(cfg, "primary", origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Vary", "Origin");
@@ -50,10 +50,7 @@ export function mountGuards(router: Router, scope: ApiScope): void {
       // Companion renewal is invoked from the control-plane origin; it is the one
       // explicitly allowed cross-origin write and carries no user payload.
       const isCompanionRenew =
-        req.path === "/workspace/refresh" &&
-        ctx.kind === "workspace" &&
-        Boolean(ctx.origin) &&
-        cfg.primaryOrigins.some((o) => o.replace(/\/+$/, "") === (ctx.origin ?? "").replace(/\/+$/, ""));
+        req.path === "/workspace/refresh" && ctx.kind === "workspace" && originAllowed(cfg, "primary", ctx.origin);
       if (isCompanionRenew) {
         next();
         return;

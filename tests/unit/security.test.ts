@@ -49,6 +49,7 @@ describe("origin allowlisting", () => {
     expect(originAllowed(c, "primary", "https://evil.example.com")).toBe(false);
     expect(originAllowed(c, "primary", "null")).toBe(false);
     expect(originAllowed(c, "primary", null)).toBe(false);
+    expect(originAllowed(c, "primary", "HTTPS://Agent.PersonalAgent.example")).toBe(true);
   });
 });
 

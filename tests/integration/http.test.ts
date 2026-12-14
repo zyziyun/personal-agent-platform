@@ -1078,6 +1078,26 @@ describe("companion session renewal across origins", () => {
     ).toBe(200);
   });
 
+  it("matches the control-plane origin case-insensitively, as the write guard does", async () => {
+    const boot = await bootstrapWorkspaceWithSession(h);
+    const mixedCase = `HTTP://LocalHost:${h.primaryPort}/`;
+
+    const session = await h.request("/api/workspace/session", {
+      host: "workspace",
+      headers: { cookie: boot.cookie, origin: mixedCase },
+    });
+    expect(session.status).toBe(200);
+    expect(session.headers.get("access-control-allow-origin")).toBe(mixedCase);
+
+    const renew = await h.request("/api/workspace/refresh", {
+      host: "workspace",
+      method: "POST",
+      headers: { cookie: boot.cookie, origin: mixedCase, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(renew.status).toBe(200);
+  });
+
   it("refuses a foreign origin on the renewal endpoint", async () => {
     const boot = await bootstrapWorkspaceWithSession(h);
     const res = await h.request("/api/workspace/refresh", {
