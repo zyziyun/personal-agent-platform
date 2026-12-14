@@ -928,6 +928,24 @@ describe("main inbox delegation", () => {
     expect(tasks.list().tasks[0]?.error).toContain("unknown");
     expect(codex.startedTurns).toHaveLength(0);
   });
+  it("never carries on a task the person stopped, when the restart cuts its turn off before the stop lands", async () => {
+    const a = submit("a");
+    await tick();
+    await tasks.stop(a.id);
+    expect(tasks.get(a.id)?.status).toBe("stopping");
+    tasks.close();
+    agent.shutdown();
+    const cfg = testConfig("/tmp/pa-main-tasks", 1);
+    codex = new PlanningCodex();
+    agent = new AgentManager({ db, cfg, codex, log: new Logger("error", undefined, false) });
+    await agent.init();
+    tasks = new TaskService(db, cfg, agent, codex);
+    tasks.init();
+    await tick();
+    await tick();
+    expect(tasks.get(a.id)?.status).toBe("unknown");
+    expect(codex.startedTurns).toHaveLength(0);
+  });
   it("keeps executor commentary folded until an actual terminal result", async () => {
     const a = submit("a");
     await tick();

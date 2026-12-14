@@ -117,9 +117,11 @@ export class RecoveryService {
    * same session instead of waiting for the person: the session holds what it already did, and the
    * executor checks what took effect before going on, so nothing is done twice. A turn that never
    * reached Codex is given its whole prompt again. False when the task has used its resumes, or is
-   * the gadget's (a spoken answer that late is no use); its result then waits to be checked.
+   * the gadget's (a spoken answer that late is no use), or was being stopped: the person asked for
+   * it to end, so it is never carried on. Its result then waits to be checked.
    */
   private resumeAfterRestart(row: TaskRow): boolean {
+    if (row.status === "stopping") return false;
     if (row.merged_into || !row.plan_json || row.client_message_id.startsWith(GADGET_PREFIX)) return false;
     const plan = JSON.parse(row.plan_json) as TaskPlan;
     const resumes = plan.restartResumes ?? 0;
