@@ -37,7 +37,7 @@ PID 在 `.pids/personal-agent.pid`（即 `bin/serve`）。日志：`.logs/person
 # 停止
 <svc> stop
 
-# 健康：ready 需要 dependenciesReady && servicesReady && agentReady 同时为真；compatible = 能驱动沙箱节点
+# 健康：ready = dependenciesReady && agentReady，不 ready 时回 503；compatible = 能驱动沙箱节点
 curl -s http://127.0.0.1:4992/healthz
 # {"ok":true,"dependenciesReady":true,"servicesReady":true,"agentReady":true,"ready":true,"compatible":true,...}
 curl -s http://127.0.0.1:4991/healthz       # 界面层：控制层提供它需要的 API 版本
@@ -48,9 +48,9 @@ curl -s -o /dev/null -w '%{http_code}\n' https://agent.personalagent.example/   
 curl -s -o /dev/null -w '%{http_code}\n' https://agent-workspace.personalagent.example/terminal  # 401（未登录）
 ```
 
-`ready` 的语义：`dependenciesReady` = 沙箱健康 + 宿主机 Codex 登录有效 + 原生表面
-（terminal / code-server / Jupyter）可达；`servicesReady` = 三个表面都返回 <500；
-`agentReady` = 沙箱内 Codex 会话已建立。详细分解在登录后的 `/api/status`（含 `sandbox.surfaces`）。
+`ready` 的语义：`ready` = `dependenciesReady && agentReady`，为 false 时 HTTP 状态是 503；
+`dependenciesReady` = 沙箱健康 + 宿主机 Codex 登录有效 + `servicesReady`；`servicesReady` 只看 terminal
+是否可达，code-server 与 Jupyter 按需启动，不计入；`agentReady` = 沙箱内 Codex 会话已建立。详细分解在登录后的 `/api/status`（含 `sandbox.surfaces`）。
 
 ## 3. 构建与升级
 
