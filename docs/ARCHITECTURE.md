@@ -200,7 +200,7 @@ HTTP、SSE、WebSocket、文件预览、上传、终端与浏览器都走同一�
 随构建复制到 `dist`，接管时以 root 写进持久卷并校验 digest）按子命令调用，归属核对与信号都在
 helper 内、紧挨着信号发生。
 
-- **状态机**（`src/control/browser/lifecycle.ts`）：`awake / idle / snapshotting / asleep / restoring / error`。
+- **状态机**（`src/control/browser/lifecycle/browserLifecycle.ts`）：`awake / idle / snapshotting / asleep / restoring / error`。
   聚合五类占用：主 turn（整轮同步租约）、观看者（可见面板心跳、TTL 过期）、进行中的浏览器
   HTTP/WS 调用、显式 hold、以及操作者 pin。默认空闲 180 秒后进入 `snapshotting`。
 - **竞态防护**：租约同步预留在任何 `await` 之前；快照后再**重新核对**租约，若中途有新增占用则
