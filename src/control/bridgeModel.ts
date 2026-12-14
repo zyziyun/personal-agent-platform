@@ -3,6 +3,7 @@ import type { Logger } from "../common/logger.js";
 import type { CodexModel } from "./codex/sandboxCodex.js";
 import { expandHome, readSecretFile } from "../common/secrets.js";
 import { t } from "./i18n/index.js";
+import { parseEnabledSetting, type EnabledSetting } from "../common/enabledSetting.js";
 
 /**
  * Provider id Codex uses for its own ChatGPT-account provider. A conversation
@@ -54,7 +55,7 @@ function bridgeModelSpec(model: string): BridgeModelSpec {
   );
 }
 
-export type BridgeEnabledSetting = "auto" | "on" | "off";
+export type BridgeEnabledSetting = EnabledSetting;
 
 export interface BridgeStatus {
   /** Final decision: the bridge is only usable when a key could be read. */
@@ -70,16 +71,6 @@ export interface BridgeStatus {
   /** Environment variable name the sandbox Codex reads the key from. */
   envKey: string;
   setting: BridgeEnabledSetting;
-}
-
-/** Modes accepted for `bridge.enabled`; anything else degrades to auto. */
-function parseEnabledSetting(raw: string): BridgeEnabledSetting {
-  const value = raw.trim().toLowerCase();
-  if (value === "" || value === "auto") return "auto";
-  if (value === "0" || value === "false" || value === "no" || value === "off") return "off";
-  if (value === "1" || value === "true" || value === "yes" || value === "on") return "on";
-  // An unrecognised value must not silently switch on an outbound bridge.
-  return "auto";
 }
 
 /**

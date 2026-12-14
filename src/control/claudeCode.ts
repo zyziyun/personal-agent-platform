@@ -3,6 +3,7 @@ import type { Logger } from "../common/logger.js";
 import type { CodexModel } from "./codex/sandboxCodex.js";
 import { expandHome, readSecretFile } from "../common/secrets.js";
 import { t } from "./i18n/index.js";
+import { parseEnabledSetting, type EnabledSetting } from "../common/enabledSetting.js";
 
 /**
  * Provider id recorded on conversations that run on the Claude Code harness.
@@ -35,14 +36,7 @@ const CLAUDE_MODELS: Array<{ id: string; name: string; description: "claudeOpus"
   { id: "claude-fable-5-1", name: "Claude Fable 5.1", description: "claudeFable" },
 ];
 
-export type ClaudeCodeEnabledSetting = "auto" | "on" | "off";
-
-function parseEnabledSetting(raw: string): ClaudeCodeEnabledSetting {
-  const value = raw.trim().toLowerCase();
-  if (value === "0" || value === "false" || value === "no" || value === "off") return "off";
-  if (value === "1" || value === "true" || value === "yes" || value === "on") return "on";
-  return "auto";
-}
+export type ClaudeCodeEnabledSetting = EnabledSetting;
 
 export interface ClaudeCodeStatus {
   enabled: boolean;
