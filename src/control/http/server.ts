@@ -348,16 +348,9 @@ export function createApp(ctx: AppContext): express.Express {
     })();
   });
 
-  // The console itself is the UI layer's (src/ui, served by its edge); this process only answers the API.
-
-  // Final fallbacks.
-  app.use((req: Request, res: Response) => {
-    const rec = req.paCtx!;
-    if (req.path.startsWith("/api")) {
-      res.status(404).json({ error: "not_found" });
-      return;
-    }
-    res.status(rec.kind === "primary" ? 404 : 404).json({ error: "not_found" });
+  // Final fallback: the console is served by the UI edge, so anything unmatched here is a 404.
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: "not_found" });
   });
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
