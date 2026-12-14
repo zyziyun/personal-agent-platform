@@ -34,7 +34,6 @@ import type {
   SnapshotWarning,
   ViewerLease,
 } from "../types.js";
-import { systemClock, wakeFailureReason } from "./events.js";
 import type {
   LifecycleClock,
   LifecycleEventType,
@@ -43,25 +42,16 @@ import type {
   WakeFailureReason,
 } from "./events.js";
 import { LeaseTable } from "./leases.js";
-import { blockMessage, errorMessage, sanitizeDetail, WakeRefused } from "./messages.js";
+import { blockMessage, errorMessage, sanitizeDetail } from "./messages.js";
 import { DEFAULTS } from "./options.js";
 import type { BrowserLifecycleOptions, Lease, LeaseKind, SleepOutcome, SleepVerdict } from "./options.js";
 import { PinTable } from "./pins.js";
-import { matchesKnownIdentity, snapshotRefusalCode, stopRefusalCode, stopSourceOf } from "./probes.js";
-import type { StopSource } from "./probes.js";
-import type { BrowserRuntimeLike, RuntimeStatus } from "./runtime.js";
+import { observeRuntimeStatus, runReconcile } from "./reconcile.js";
+import { LifecycleFields } from "./state.js";
+import type { LifecycleOps } from "./state.js";
 import { OneShotTimer } from "./timer.js";
+import { runWake, sleepCycle } from "./transitions.js";
 import { ViewerTable } from "./viewers.js";
-
-/**
- * Restores of one snapshot after which the runtime gives up a tab that keeps
- * failing (browser-runtime.py RESTORE_TAB_MAX_ATTEMPTS), so the browser comes back
- * without it. A wake spends them at once: spread over separate wakes, every try
- * would fail the task that needed the browser (a daily task, for days). A restore that ran out of
- * time is resumed the same way: its progress is kept, and a cold start on a slow sandbox host (the
- * container, Chromium, then every tab) can take longer than one budget.
- */
-const WAKE_TAB_TRIES = 3;
 
 /**
  * Owns the awake/idle/snapshotting/asleep/restoring/error state for one sandbox
@@ -69,7 +59,25 @@ const WAKE_TAB_TRIES = 3;
  * single-flight, and `ready()` is the only call that can bring the browser back.
  */
 export class BrowserLifecycle {
-  #runtime: BrowserRuntimeLike;
+  /** Shared with the delegates in `reconcile.ts` and `transitions.ts`. */
+  #s: LifecycleFields;
+  #ops: LifecycleOps = {
+    fail: (code, raw) => this.#fail(code, raw),
+    clearError: () => this.#clearError(),
+    errorText: () => this.#errorText(),
+    setState: (next) => this.#setState(next),
+    emit: (type, message, reason) => this.#emit(type, message, reason),
+    cancelIdle: () => this.#cancelIdle(),
+    cancelRetry: () => this.#cancelRetry(),
+    scheduleIdle: () => this.#scheduleIdle(),
+    scheduleRetry: () => this.#scheduleRetry(),
+    armExpiry: () => this.#armExpiry(),
+    hasHolders: () => this.#hasHolders(),
+    resumeUsable: () => this.#resumeUsable(),
+    reconcile: () => this.#reconcile(),
+    waitExclusive: () => this.#waitExclusive(),
+    status: () => this.status(),
+  };
   #clock: LifecycleClock;
   #log: LifecycleLogger;
   #onEvent: ((event: LifecycleEvent) => void) | undefined;
@@ -78,22 +86,7 @@ export class BrowserLifecycle {
   #releaseWhenIdle: boolean;
   #viewerTtlMs: number;
   #retryDelayMs: number;
-  #dirtyInputGraceMs: number;
-  #snapshotTimeoutMs: number;
-  #stopTimeoutMs: number;
-  #wakeTimeoutMs: number;
-  #reconcileTimeoutMs: number;
-  #reconcileRetryMs: number;
-
-  #state: BrowserLifecycleState;
-  #epoch = 0;
   #since: number;
-  /** The snapshot refusal that names the real problem behind `#lastErrorCode`, if any. */
-  #lastErrorReason: string | null = null;
-  #lastErrorCode: LifecycleErrorCode | null = null;
-
-  /** Physical truth: true only after a stop confirmed the browser is gone. */
-  #asleep = false;
 
   #leases = new LeaseTable();
   #viewers: ViewerTable;
@@ -105,88 +98,24 @@ export class BrowserLifecycle {
   /** Re-evaluates holders when the earliest viewer/pin lease expires. */
   #expiryTimer: OneShotTimer;
 
-  #sleepPromise: Promise<SleepOutcome> | null = null;
-  #wakePromise: Promise<void> | null = null;
-  /**
-   * One-shot read-only reconcile that every real browser use awaits first. It
-   * exists because a freshly constructed lifecycle starts out trusting its own
-   * optimistic `awake`/`idle` state, while the container may actually hold a
-   * *sleeping* browser or a browser a previous control plane still owes a restore
-   * for. Without it the first `ready()` after a restart would hand out a browser
-   * that has to be rebuilt. Coalesced: concurrent callers share one probe.
-   */
-  #reconciled: Promise<void> | null = null;
-
-  #snapshotAt: number | null = null;
-  #snapshotSchema: number | null = null;
-  #snapshotHasStorage = false;
-  #storageCounts: NonNullable<RuntimeStatus["storageCounts"]> | null = null;
-  #transitionBusy = false;
-  #warnings: SnapshotWarning[] = [];
-  /** Set when `#warnings` is the one refusal the lifecycle itself describes, so it is told in the reader's language. */
-  #warningReason: string | null = null;
-  #unrestoredTabCount: number | null = null;
-  /** First release blocked by unsubmitted input since the browser was last held. */
-  #dirtySince: number | null = null;
-
-  #browserRunning: boolean | null = null;
-  #probedAt: number | null = null;
-  /**
-   * Set when the container reports a running browser whose snapshot has not been
-   * rebuilt into it yet (the usual state right after a control-plane restart).
-   * The browser is not handed to a caller until the restore ran, and the idle
-   * path refuses to snapshot-and-stop it so the pre-sleep tabs cannot be lost.
-   */
-  #pendingRestore = false;
-  /** savedAt of the snapshot the running browser was built from. */
-  #restoredSnapshotAt: number | null = null;
-  /** Browser process identity the pending restore belongs to (from the snapshot). */
-  #pendingRestorePid: number | null = null;
-  #pendingRestoreStarttime: number | null = null;
-  /**
-   * Identity of the browser a stop is being attempted against, captured from a
-   * fresh read-only probe immediately before the stop. A post-failure probe is
-   * only allowed to declare the browser "still usable" when it reports this exact
-   * process, so a recycled PID or a replacement browser is never adopted.
-   */
-  #stopSourcePid: number | null = null;
-  #stopSourceStarttime: number | null = null;
-
-  /**
-   * True while the sandbox container itself is stopped (the whole-container idle
-   * stop). Nothing in it can be probed, snapshotted or stopped, so every timer is
-   * off until `containerStarted()`.
-   */
-  #suspended = false;
-  /** Set by a container stop: no sleep cycle may run before a reconcile succeeds again. */
-  #unproven = false;
   /** Bumped on every container stop, so a reconcile from before it cannot vouch for after. */
   #containerGen = 0;
-  /** True while a sleep cycle waits on the reconcile it requires first. */
-  #sleepGating = false;
   /** Held by `runExclusive`; wake/restore and sleep cycles wait for it. */
   #exclusive: Promise<void> | null = null;
 
-  #disposed = false;
   #nextId: () => string;
   #seq = 0;
 
   constructor(opts: BrowserLifecycleOptions) {
-    this.#runtime = opts.runtime;
-    this.#clock = opts.clock ?? systemClock;
-    this.#log = opts.log ?? {};
+    this.#s = new LifecycleFields(opts);
+    this.#clock = this.#s.clock;
+    this.#log = this.#s.log;
     this.#onEvent = opts.onEvent;
-    this.#enabled = opts.enabled ?? DEFAULTS.enabled;
+    this.#enabled = this.#s.enabled;
     this.#idleMs = Math.max(0, opts.idleMs ?? DEFAULTS.idleMs);
     this.#releaseWhenIdle = opts.releaseWhenIdle ?? DEFAULTS.releaseWhenIdle;
     this.#viewerTtlMs = Math.max(0, opts.viewerTtlMs ?? DEFAULTS.viewerTtlMs);
     this.#retryDelayMs = Math.max(0, opts.retryDelayMs ?? DEFAULTS.retryDelayMs);
-    this.#dirtyInputGraceMs = Math.max(0, opts.dirtyInputGraceMs ?? DEFAULTS.dirtyInputGraceMs);
-    this.#snapshotTimeoutMs = opts.snapshotTimeoutMs ?? DEFAULTS.snapshotTimeoutMs;
-    this.#stopTimeoutMs = opts.stopTimeoutMs ?? DEFAULTS.stopTimeoutMs;
-    this.#wakeTimeoutMs = opts.wakeTimeoutMs ?? DEFAULTS.wakeTimeoutMs;
-    this.#reconcileTimeoutMs = Math.max(0, opts.reconcileTimeoutMs ?? DEFAULTS.reconcileTimeoutMs);
-    this.#reconcileRetryMs = Math.max(1, opts.reconcileRetryMs ?? DEFAULTS.reconcileRetryMs);
     this.#nextId = opts.newId ?? (() => `lease-${++this.#seq}`);
     this.#viewers = new ViewerTable(this.#viewerTtlMs);
     this.#idleTimer = new OneShotTimer(this.#clock);
@@ -194,7 +123,6 @@ export class BrowserLifecycle {
     this.#expiryTimer = new OneShotTimer(this.#clock);
     // An idle browser with nothing holding it: arm the countdown immediately so a
     // freshly started control plane releases a browser nobody is using.
-    this.#state = this.#enabled ? "idle" : "awake";
     this.#since = this.#clock.now();
     if (this.#enabled) this.#scheduleIdle();
   }
@@ -211,33 +139,33 @@ export class BrowserLifecycle {
     return {
       enabled: this.#enabled,
       resident: !this.#releaseWhenIdle,
-      state: this.#state,
+      state: this.#s.state,
       idleDeadline: this.#idleDeadline,
       since: this.#since,
-      epoch: this.#epoch,
+      epoch: this.#s.epoch,
       leases: this.#leaseSummary(now),
       pins: this.#pins.live(now),
       lastError: this.#errorText(),
-      lastErrorCode: this.#lastErrorCode,
-      snapshotAt: this.#snapshotAt,
-      restoredSnapshotAt: this.#restoredSnapshotAt,
-      restorePending: this.#pendingRestore,
-      lastSnapshotWarnings: this.#warningReason
+      lastErrorCode: this.#s.lastErrorCode,
+      snapshotAt: this.#s.snapshotAt,
+      restoredSnapshotAt: this.#s.restoredSnapshotAt,
+      restorePending: this.#s.pendingRestore,
+      lastSnapshotWarnings: this.#s.warningReason
         ? [
             {
-              code: this.#warningReason as SnapshotWarning["code"],
-              message: blockMessage(this.#warningReason) ?? errorMessage("snapshot_blocked"),
+              code: this.#s.warningReason as SnapshotWarning["code"],
+              message: blockMessage(this.#s.warningReason) ?? errorMessage("snapshot_blocked"),
               tabIndex: null,
             },
           ]
-        : this.#warnings,
-      unrestoredTabCount: this.#unrestoredTabCount,
-      browserRunning: this.#browserRunning,
-      probedAt: this.#probedAt,
-      snapshotSchema: this.#snapshotSchema,
-      snapshotHasStorage: this.#snapshotHasStorage,
-      storageCounts: this.#storageCounts,
-      transitionBusy: this.#transitionBusy,
+        : this.#s.warnings,
+      unrestoredTabCount: this.#s.unrestoredTabCount,
+      browserRunning: this.#s.browserRunning,
+      probedAt: this.#s.probedAt,
+      snapshotSchema: this.#s.snapshotSchema,
+      snapshotHasStorage: this.#s.snapshotHasStorage,
+      storageCounts: this.#s.storageCounts,
+      transitionBusy: this.#s.transitionBusy,
     };
   }
 
@@ -246,140 +174,8 @@ export class BrowserLifecycle {
    * displayed state when it disagrees with reality (the usual case after a control
    * plane restart, or after an out-of-band stop). Read-only by construction.
    */
-  async observeRuntime(): Promise<BrowserLifecycleStatus> {
-    // Capture the epoch before awaiting: if a sleep/wake completes while the probe
-    // is in flight, its result describes an older physical world and must be
-    // discarded rather than allowed to overwrite the newer state.
-    const epochAtStart = this.#epoch;
-    let res: RuntimeStatus;
-    try {
-      res = await this.#runtime.status({ timeoutMs: this.#stopTimeoutMs });
-    } catch (err) {
-      this.#log.warn?.("browser status probe failed", { detail: sanitizeDetail(err) });
-      if (this.#epoch !== epochAtStart) {
-        // A transition landed while we were probing; its verdict is newer than
-        // this failed probe, so do not let the failure blank it out.
-        this.#log.debug?.("discarding stale browser status probe");
-        return this.status();
-      }
-      this.#probedAt = this.#clock.now();
-      this.#browserRunning = null;
-      this.#reconciled = null;
-      return this.status();
-    }
-    if (this.#epoch !== epochAtStart) {
-      // A transition landed while we were probing; keep its verdict.
-      this.#log.debug?.("discarding stale browser status probe");
-      return this.status();
-    }
-    this.#probedAt = this.#clock.now();
-    this.#browserRunning = res.ok ? res.browserRunning : null;
-    if (!res.ok) {
-      this.#reconciled = null;
-      return this.status();
-    }
-    // Never reconcile underneath an in-flight transition: the cycle itself owns
-    // the state until it settles.
-    if (this.#sleepPromise || this.#wakePromise || this.#disposed) return this.status();
-
-    // The runtime is the only authority on whether a restore is owed: a snapshot
-    // existing on disk does not mean this browser was ever released, so it must
-    // never be converted into a pending restore here.
-    const pending = res.restorePending === true;
-    this.#transitionBusy = res.transitionBusy === true;
-    if (this.#transitionBusy) this.#reconciled = null;
-    if (typeof res.snapshotAt === "number") this.#snapshotAt = res.snapshotAt;
-    this.#snapshotSchema = typeof res.snapshotSchema === "number" ? res.snapshotSchema : null;
-    this.#snapshotHasStorage = res.snapshotHasStorage === true;
-    this.#storageCounts = res.storageCounts ?? null;
-    if (res.browserRunning && pending) {
-      if (!this.#pendingRestore) {
-        this.#pendingRestore = true;
-        this.#epoch += 1;
-        this.#cancelIdle();
-        this.#cancelRetry();
-        this.#setState("awake");
-        this.#fail("restore_pending");
-        this.#emit("reconciled", "browser running, snapshot not restored yet; it is restored before next use");
-      } else {
-        // Still owed: keep the countdown off and remember the identity it belongs to.
-        this.#cancelIdle();
-      }
-      this.#asleep = false;
-      this.#rememberPendingIdentity(res);
-      return this.status();
-    }
-    if (res.browserRunning === null || res.browserAttribution === "unknown") {
-      // Ownership unknown: leave the physical flags exactly as they are. Adopting
-      // `asleep` here would let the next ready() start a second Chromium, and
-      // adopting "usable" would hand out a browser we cannot account for.
-      this.#browserRunning = null;
-      this.#reconciled = null;
-      // A pending restore we could not rule out stays owed: the next ready() must
-      // still reconcile and restore rather than treat the browser as usable.
-      if (this.#asleep) this.#pendingRestore = true;
-      return this.status();
-    }
-    if (!res.browserRunning && !this.#asleep) {
-      // The browser is really gone while we believed it was awake: adopt reality
-      // instead of claiming it is usable.
-      this.#asleep = true;
-      this.#pendingRestore = false;
-      this.#forgetPendingIdentity();
-      this.#epoch += 1;
-      this.#cancelIdle();
-      this.#setState("asleep");
-      this.#emit("reconciled", "browser found stopped; now asleep");
-    } else if (res.browserRunning && this.#asleep) {
-      // The runtime is the only authority on whether a restore is owed. A
-      // snapshot file merely existing - e.g. a capture that was followed by a
-      // lease cancelling the stop - must never be turned into a pending restore
-      // here, or the next caller would rebuild over live pages.
-      if (pending) {
-        // Chromium is up and the runtime confirms it still owes the restore of the
-        // snapshot we released it for: the next caller must restore before use.
-        this.#pendingRestore = true;
-        this.#epoch += 1;
-        this.#cancelRetry();
-        this.#cancelIdle();
-        this.#fail("restore_pending");
-        this.#emit("reconciled", "browser running, snapshot not restored yet; it is restored before next use");
-        this.#rememberPendingIdentity(res);
-      } else {
-        // A browser that came back without being released for a snapshot we still
-        // hold is simply running: it is a normal, usable browser, not a lost one.
-        this.#epoch += 1;
-        this.#cancelRetry();
-        this.#clearError();
-        this.#resumeUsable();
-        this.#emit("reconciled", "browser found running; now usable");
-      }
-      this.#asleep = false;
-    } else if (this.#pendingRestore && res.browserRunning === true) {
-      // A pending restore that the runtime no longer reports is done: the tabs are
-      // back and the browser is usable again. Only a running browser can prove
-      // that; after a failed wake nothing runs and the restore is still owed.
-      this.#pendingRestore = false;
-      this.#forgetPendingIdentity();
-      this.#restoredSnapshotAt = res.restoredSnapshotAt ?? this.#snapshotAt;
-      this.#clearError();
-      this.#resumeUsable();
-      this.#emit("reconciled", "snapshot restored into the running browser");
-    } else if (
-      res.browserRunning === true &&
-      !this.#asleep &&
-      !this.#pendingRestore &&
-      (this.#lastErrorCode === "runtime_error" || this.#lastErrorCode === "reconcile_failed")
-    ) {
-      // The runtime could not be reached or errored earlier, but this probe proves
-      // the same browser runs, owned, with nothing owed: the error is stale. Other
-      // codes explain why a release was refused and stay until the next cycle.
-      this.#cancelRetry();
-      this.#clearError();
-      if (this.#state === "error") this.#resumeUsable();
-    }
-    if (typeof res.snapshotAt === "number" && this.#snapshotAt === null) this.#snapshotAt = res.snapshotAt;
-    return this.status();
+  observeRuntime(): Promise<BrowserLifecycleStatus> {
+    return observeRuntimeStatus(this.#s, this.#ops);
   }
 
   /**
@@ -397,149 +193,22 @@ export class BrowserLifecycle {
    * calls this, so a read-only poll neither reconciles nor wakes anything.
    */
   #reconcile(): Promise<void> {
-    if (this.#reconciled) return this.#reconciled;
+    if (this.#s.reconciled) return this.#s.reconciled;
     const gen = this.#containerGen;
-    const promise = this.#runReconcile().then(
+    const promise = runReconcile(this.#s, this.#ops).then(
       () => {
         // Proven again, unless the container stopped while the probe was out.
-        if (gen === this.#containerGen) this.#unproven = false;
+        if (gen === this.#containerGen) this.#s.unproven = false;
       },
       (err) => {
         // A failed barrier must not be cached as done: drop the memo so the next
         // ready() tries again, and keep a stable, secret-free code surfaced.
-        if (this.#reconciled === promise) this.#reconciled = null;
+        if (this.#s.reconciled === promise) this.#s.reconciled = null;
         throw err;
       },
     );
-    this.#reconciled = promise;
+    this.#s.reconciled = promise;
     return promise;
-  }
-
-  async #runReconcile(): Promise<void> {
-    const deadline = this.#clock.now() + this.#reconcileTimeoutMs;
-    for (;;) {
-      // Never probe underneath an in-flight transition this process owns: the
-      // cycle re-checks ownership itself and will settle the state. A sleep cycle
-      // that is itself waiting on this reconcile is not waited for.
-      const inFlight = (this.#sleepGating ? null : this.#sleepPromise) ?? this.#wakePromise;
-      if (inFlight) {
-        await inFlight.catch(() => undefined);
-        continue;
-      }
-      const epochAtStart = this.#epoch;
-      let res: RuntimeStatus;
-      try {
-        res = await this.#runtime.status({ timeoutMs: this.#stopTimeoutMs });
-      } catch (err) {
-        this.#log.warn?.("browser reconcile probe failed", { detail: sanitizeDetail(err) });
-        throw this.#reconcileError("reconcile_failed", err);
-      }
-      if (this.#epoch !== epochAtStart) {
-        // A transition landed while we were probing; re-probe against the newer
-        // physical world instead of trusting a stale answer.
-        continue;
-      }
-      this.#probedAt = this.#clock.now();
-      if (!res.ok) {
-        this.#browserRunning = null;
-        throw this.#reconcileError("reconcile_failed", res.message);
-      }
-      this.#adoptRuntimeStatus(res);
-      // Another process is still stopping/restoring. Wait for it to clear, but
-      // only within the bounded budget - a lock we cannot outlast fails closed.
-      if (res.transitionBusy === true) {
-        if (this.#clock.now() >= deadline) {
-          throw this.#reconcileError(
-            "reconcile_failed",
-            "another process is still stopping/restoring the browser; timed out waiting",
-          );
-        }
-        await this.#sleep(this.#reconcileRetryMs);
-        continue;
-      }
-      // Ownership must be confirmed. `null`/`unknown` is never "absent": passing
-      // it would let the next caller start a second Chromium.
-      if (res.browserRunning === null || res.browserAttribution === "unknown") {
-        this.#browserRunning = null;
-        throw this.#reconcileError("reconcile_failed", "browser ownership could not be confirmed");
-      }
-      // A successful probe means the transient reconcile failure is over: clear it
-      // so the status stops reporting a stale error.
-      if (this.#lastErrorCode === "reconcile_failed") this.#clearError();
-      if (res.browserRunning === false) {
-        // Proven gone. The next step (ensureAwake) rebuilds it from the snapshot.
-        this.#asleep = true;
-        this.#pendingRestore = false;
-        this.#forgetPendingIdentity();
-        return;
-      }
-      // Running and owned. A restore the runtime still owes makes the browser
-      // unusable until ready() runs (or joins) it.
-      if (res.restorePending === true) {
-        this.#pendingRestore = true;
-        this.#asleep = false;
-        this.#rememberPendingIdentity(res);
-        return;
-      }
-      // The barrier may only *raise* the asleep/pending flags, never lower them:
-      //  - a locally-recorded `asleep` reflects a release this incarnation really
-      //    performed, and a runtime that still claims a running browser is either
-      //    stale or looking at a process we never accounted for - the next step
-      //    (a real wake/restore) settles it;
-      //  - a locally-recorded `pendingRestore` reflects work this incarnation owes;
-      //    a probe cannot prove the tabs were rebuilt, so only a completed restore
-      //    (`#ensureAwake`) may clear it.
-      // Adopting the browser here would hand out a process we refused to trust.
-      if (this.#asleep || this.#pendingRestore) return;
-      // A failed sleep left the same browser running: the browser is genuinely
-      // usable, so leave a failed-transition state and re-arm the countdown.
-      if (this.#state === "error" || this.#state === "idle") {
-        if (this.#state === "error") this.#clearError();
-        this.#resumeUsable();
-      }
-      return;
-    }
-  }
-
-  /**
-   * Adopt the read-only facts a probe returned. It never *derives* a pending
-   * restore from a snapshot file: the runtime is the only authority on whether a
-   * restore is still owed, so a snapshot merely existing never triggers a rebuild.
-   */
-  #adoptRuntimeStatus(res: RuntimeStatus): void {
-    this.#browserRunning = res.browserRunning;
-    this.#transitionBusy = res.transitionBusy === true;
-    if (typeof res.snapshotAt === "number") this.#snapshotAt = res.snapshotAt;
-    this.#snapshotSchema = typeof res.snapshotSchema === "number" ? res.snapshotSchema : null;
-    this.#snapshotHasStorage = res.snapshotHasStorage === true;
-    this.#storageCounts = res.storageCounts ?? null;
-    if (typeof res.restoredSnapshotAt === "number") this.#restoredSnapshotAt = res.restoredSnapshotAt;
-  }
-
-  #reconcileError(code: LifecycleErrorCode, raw?: unknown): Error {
-    const { message } = this.#fail(code, raw);
-    this.#lastErrorCode = code;
-    return new Error(message);
-  }
-
-  /** Clock-based sleep so a fake clock keeps tests deterministic. */
-  #sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      this.#clock.setTimeout(resolve, ms);
-    });
-  }
-
-  /** Remember which browser process the owed restore belongs to. */
-  #rememberPendingIdentity(res: RuntimeStatus): void {
-    if (typeof res.pendingBrowserPid === "number") this.#pendingRestorePid = res.pendingBrowserPid;
-    if (typeof res.pendingBrowserStarttime === "number") {
-      this.#pendingRestoreStarttime = res.pendingBrowserStarttime;
-    }
-  }
-
-  #forgetPendingIdentity(): void {
-    this.#pendingRestorePid = null;
-    this.#pendingRestoreStarttime = null;
   }
 
   // ---------------------------------------------------------------- leasing
@@ -707,7 +376,7 @@ export class BrowserLifecycle {
     // A stop in flight owns the browser until it settles: the caller waits for
     // that stop and then for the restore, so it never receives a browser that is
     // being torn down (and never races a half-finished stop).
-    const sleepInFlight = this.#sleepPromise;
+    const sleepInFlight = this.#s.sleepPromise;
     if (sleepInFlight) await sleepInFlight.catch(() => undefined);
     await this.#waitExclusive();
     // Read-only reconcile barrier. A freshly constructed lifecycle starts out
@@ -716,13 +385,13 @@ export class BrowserLifecycle {
     // restore for. Until one probe confirms the real ownership, no caller is
     // handed a browser. An inconclusive probe fails closed instead of passing.
     await this.#reconcile();
-    if (this.#asleep || this.#pendingRestore) {
+    if (this.#s.asleep || this.#s.pendingRestore) {
       await this.#ensureAwake();
       return;
     }
     // The reconcile above is the only thing allowed to restore a usable state:
     // an unconfirmed browser never becomes usable here.
-    if (this.#state === "error" && this.#browserRunning === true && !this.#pendingRestore) {
+    if (this.#s.state === "error" && this.#s.browserRunning === true && !this.#s.pendingRestore) {
       this.#resumeUsable();
     }
   }
@@ -734,12 +403,12 @@ export class BrowserLifecycle {
    */
   async wake(): Promise<void> {
     this.#assertUsable();
-    const sleepInFlight = this.#sleepPromise;
+    const sleepInFlight = this.#s.sleepPromise;
     if (sleepInFlight) await sleepInFlight.catch(() => undefined);
     await this.#waitExclusive();
     await this.#reconcile();
-    if (!this.#asleep && !this.#pendingRestore) {
-      if (this.#state === "error" && this.#browserRunning === true && !this.#pendingRestore) {
+    if (!this.#s.asleep && !this.#s.pendingRestore) {
+      if (this.#s.state === "error" && this.#s.browserRunning === true && !this.#s.pendingRestore) {
         this.#resumeUsable();
       }
       return;
@@ -759,14 +428,14 @@ export class BrowserLifecycle {
     this.#assertUsable();
     if (!this.#enabled) {
       const { message } = this.#fail("disabled");
-      return { verdict: "blocked", message, warnings: [], savedAt: this.#snapshotAt };
+      return { verdict: "blocked", message, warnings: [], savedAt: this.#s.snapshotAt };
     }
     this.#cancelIdle();
     if (this.#hasHolders()) {
       const { message } = this.#fail("holders");
       this.#emit("sleep.blocked", message);
       this.#scheduleIdle();
-      return { verdict: "blocked", message, warnings: [], savedAt: this.#snapshotAt };
+      return { verdict: "blocked", message, warnings: [], savedAt: this.#s.snapshotAt };
     }
     return this.#runSleepCycle();
   }
@@ -779,15 +448,15 @@ export class BrowserLifecycle {
    * What was proven about the browser no longer holds.
    */
   containerStopped(): void {
-    if (this.#disposed || !this.#enabled) return;
-    this.#suspended = true;
-    this.#unproven = true;
+    if (this.#s.disposed || !this.#enabled) return;
+    this.#s.suspended = true;
+    this.#s.unproven = true;
     this.#containerGen += 1;
     this.#cancelIdle();
     this.#cancelRetry();
     this.#cancelExpiry();
-    this.#reconciled = null;
-    this.#browserRunning = null;
+    this.#s.reconciled = null;
+    this.#s.browserRunning = null;
   }
 
   /**
@@ -796,11 +465,11 @@ export class BrowserLifecycle {
    * a sleep cycle re-runs the reconcile first while it has not succeeded.
    */
   containerStarted(): void {
-    if (this.#disposed || !this.#enabled || !this.#suspended) return;
-    this.#suspended = false;
+    if (this.#s.disposed || !this.#enabled || !this.#s.suspended) return;
+    this.#s.suspended = false;
     const gen = this.#containerGen;
     const rearm = () => {
-      if (this.#disposed || this.#suspended || gen !== this.#containerGen) return;
+      if (this.#s.disposed || this.#s.suspended || gen !== this.#containerGen) return;
       this.#armExpiry();
       this.#onHolderRemoved();
     };
@@ -819,7 +488,7 @@ export class BrowserLifecycle {
   async runExclusive<T>(fn: () => Promise<T> | T): Promise<T> {
     this.#assertUsable();
     for (;;) {
-      const busy = this.#sleepPromise ?? this.#wakePromise ?? this.#exclusive;
+      const busy = this.#s.sleepPromise ?? this.#s.wakePromise ?? this.#exclusive;
       if (!busy) break;
       await busy.catch(() => undefined);
     }
@@ -841,8 +510,8 @@ export class BrowserLifecycle {
 
   /** Stop the idle countdown and refuse further operations. Never stops a browser. */
   shutdown(): void {
-    if (this.#disposed) return;
-    this.#disposed = true;
+    if (this.#s.disposed) return;
+    this.#s.disposed = true;
     this.#cancelIdle();
     this.#cancelRetry();
     this.#cancelExpiry();
@@ -860,8 +529,8 @@ export class BrowserLifecycle {
    */
   #fail(code: LifecycleErrorCode, raw?: unknown): { code: LifecycleErrorCode; message: string } {
     const message = errorMessage(code);
-    this.#lastErrorReason = null;
-    this.#lastErrorCode = code;
+    this.#s.lastErrorReason = null;
+    this.#s.lastErrorCode = code;
     if (raw !== undefined) {
       this.#log.warn?.("browser lifecycle failure", { code, detail: sanitizeDetail(raw) });
     }
@@ -869,82 +538,21 @@ export class BrowserLifecycle {
   }
 
   #clearError(): void {
-    this.#lastErrorReason = null;
-    this.#lastErrorCode = null;
+    this.#s.lastErrorReason = null;
+    this.#s.lastErrorCode = null;
   }
 
   /** What went wrong last, worded when it is read: a status poll is answered in its reader's language. */
   #errorText(): string | null {
-    if (this.#lastErrorCode === null) return null;
+    if (this.#s.lastErrorCode === null) return null;
     return (
-      (this.#lastErrorReason !== null ? blockMessage(this.#lastErrorReason) : undefined) ??
-      errorMessage(this.#lastErrorCode)
+      (this.#s.lastErrorReason !== null ? blockMessage(this.#s.lastErrorReason) : undefined) ??
+      errorMessage(this.#s.lastErrorCode)
     );
   }
 
-  /**
-   * Read-only probe used after a failed stop. It returns the whole picture, not
-   * just "something is running": a running process is only usable when the
-   * runtime also says there is no owed restore and its identity matches what we
-   * were dealing with. Anything else stays fail-closed.
-   */
-  async #probeAfterFailedStop(): Promise<{
-    running: boolean | null;
-    usable: boolean;
-    identityMatches: boolean;
-  }> {
-    try {
-      const res = await this.#runtime.status({ timeoutMs: this.#stopTimeoutMs });
-      if (!res.ok) {
-        this.#browserRunning = null;
-        this.#probedAt = this.#clock.now();
-        return { running: null, usable: false, identityMatches: false };
-      }
-      this.#probedAt = this.#clock.now();
-      this.#browserRunning = res.browserRunning;
-      if (typeof res.snapshotAt === "number" && this.#snapshotAt === null) this.#snapshotAt = res.snapshotAt;
-      if (res.browserRunning !== true) {
-        // `false` means it is gone; `null` means we cannot tell. Neither is usable,
-        // and the caller keeps them distinct in the status it reports.
-        return { running: res.browserRunning === false ? false : null, usable: false, identityMatches: false };
-      }
-      // Identity: the browser we were about to stop must still be the same one,
-      // otherwise we are looking at a process we never accounted for.
-      const identityMatches = matchesKnownIdentity(res, {
-        asleep: this.#asleep,
-        stopSourcePid: this.#stopSourcePid,
-        stopSourceStarttime: this.#stopSourceStarttime,
-        pendingRestorePid: this.#pendingRestorePid,
-        pendingRestoreStarttime: this.#pendingRestoreStarttime,
-      });
-      const owed = res.restorePending === true;
-      return { running: true, usable: identityMatches && !owed, identityMatches };
-    } catch (err) {
-      this.#log.warn?.("browser status probe failed", { detail: sanitizeDetail(err) });
-      return { running: null, usable: false, identityMatches: false };
-    }
-  }
-
-  /**
-   * Read-only probe taken immediately before a stop; `stopSourceOf` names what it
-   * proves. A probe that fails or does not answer proves nothing (`unknown`).
-   */
-  async #captureStopSource(): Promise<StopSource> {
-    let res: RuntimeStatus;
-    try {
-      res = await this.#runtime.status({ timeoutMs: this.#stopTimeoutMs });
-    } catch (err) {
-      this.#log.warn?.("pre-stop browser probe failed", { detail: sanitizeDetail(err) });
-      return { kind: "unknown" };
-    }
-    if (!res.ok) return { kind: "unknown" };
-    this.#probedAt = this.#clock.now();
-    this.#adoptRuntimeStatus(res);
-    return stopSourceOf(res);
-  }
-
   #assertUsable(): void {
-    if (this.#disposed) throw new Error(t().browser.lifecycle.closed);
+    if (this.#s.disposed) throw new Error(t().browser.lifecycle.closed);
   }
 
   #leaseSummary(now: number): LeaseSummary {
@@ -973,10 +581,10 @@ export class BrowserLifecycle {
   }
 
   #onHolderAdded(): void {
-    this.#dirtySince = null;
+    this.#s.dirtySince = null;
     this.#cancelRetry();
     this.#cancelIdle();
-    if (this.#state === "idle" || this.#state === "error") {
+    if (this.#s.state === "idle" || this.#s.state === "error") {
       // A holder appeared while the browser was only idling or after a failed
       // transition; the browser itself was never released in either case.
       this.#setState("awake");
@@ -984,17 +592,17 @@ export class BrowserLifecycle {
   }
 
   #onHolderRemoved(): void {
-    if (this.#disposed || !this.#enabled) return;
+    if (this.#s.disposed || !this.#enabled) return;
     if (this.#hasHolders()) return;
-    if (this.#asleep || this.#pendingRestore) return;
+    if (this.#s.asleep || this.#s.pendingRestore) return;
     this.#scheduleIdle();
   }
 
   #scheduleIdle(): void {
-    if (this.#disposed || !this.#enabled || this.#suspended) return;
+    if (this.#s.disposed || !this.#enabled || this.#s.suspended) return;
     // A countdown must not run for a browser that still owes a restore: stopping
     // it would discard the tabs the user is waiting for.
-    if (this.#pendingRestore) return;
+    if (this.#s.pendingRestore) return;
     this.#cancelIdle();
     // A resident browser is idle but never counts down to a release.
     if (!this.#releaseWhenIdle) {
@@ -1027,9 +635,9 @@ export class BrowserLifecycle {
    */
   #armExpiry(): void {
     this.#cancelExpiry();
-    if (this.#disposed || !this.#enabled || this.#suspended) return;
+    if (this.#s.disposed || !this.#enabled || this.#s.suspended) return;
     // Expiry only matters for holders; a pending restore is handled by ready().
-    if (this.#pendingRestore) return;
+    if (this.#s.pendingRestore) return;
     const now = this.#clock.now();
     const viewersAt = this.#viewers.earliestExpiry();
     const pinsAt = this.#pins.earliestExpiry();
@@ -1039,17 +647,17 @@ export class BrowserLifecycle {
     // is enough; no +1 and no zero-delay spin.
     const delay = Math.max(0, earliest - now);
     this.#expiryTimer.arm(() => {
-      if (this.#disposed) return;
+      if (this.#s.disposed) return;
       this.#onHolderRemoved();
       this.#armExpiry();
     }, delay);
   }
 
   #scheduleRetry(): void {
-    if (this.#disposed || !this.#enabled || this.#suspended || this.#retryTimer.armed) return;
+    if (this.#s.disposed || !this.#enabled || this.#s.suspended || this.#retryTimer.armed) return;
     this.#retryTimer.arm(() => {
-      if (this.#disposed || !this.#enabled || this.#suspended) return;
-      if (this.#asleep || this.#hasHolders() || this.#pendingRestore) return;
+      if (this.#s.disposed || !this.#enabled || this.#s.suspended) return;
+      if (this.#s.asleep || this.#hasHolders() || this.#s.pendingRestore) return;
       void this.#runSleepCycle().catch(() => undefined);
     }, this.#retryDelayMs);
   }
@@ -1059,322 +667,31 @@ export class BrowserLifecycle {
   }
 
   async #ensureAwake(): Promise<void> {
-    if (!this.#asleep && !this.#pendingRestore) return;
-    if (this.#wakePromise) return this.#wakePromise;
-    const promise = (async () => {
-      await this.#waitExclusive();
-      this.#cancelRetry();
-      // `restoring into a running browser` is the post-restart reconciliation
-      // case: Chromium is up but its tabs still have to be rebuilt.
-      const intoRunning = !this.#asleep;
-      this.#setState("restoring");
-      this.#emit(
-        "wake.started",
-        intoRunning ? "restoring the snapshot into the running browser" : "starting and restoring the browser",
-      );
-      let failure: WakeFailureReason = "other";
-      try {
-        let res = await this.#runtime.wake({ timeoutMs: this.#wakeTimeoutMs });
-        // Only tabs failed (a sign-in page that no longer takes its saved session, say), the browser
-        // MCP was not answering yet once the tabs were back, or the budget ran out: try again now; the
-        // runtime resumes the restore where it stopped and gives a failing tab up on its last try.
-        const resumable = (r: typeof res) =>
-          !r.ok && (r.reason === "deadline_exceeded" || r.reason === "mcp_unready" || (r.failedTabs ?? 0) > 0);
-        for (let tries = 1; resumable(res) && tries < WAKE_TAB_TRIES; tries++) {
-          this.#log.warn?.("browser restore unfinished; trying again", {
-            reason: res.reason ?? "tabs",
-            failedTabs: res.failedTabs,
-            attempt: tries + 1,
-          });
-          res = await this.#runtime.wake({ timeoutMs: this.#wakeTimeoutMs });
-        }
-        if (!res.ok) {
-          // Reject with the fixed, secret-free text: the caller (and its logs)
-          // must never receive a container message that can embed a page URL.
-          // (Only here: recorded before the check, every successful wake logged a failure.)
-          failure = wakeFailureReason(res);
-          throw new WakeRefused(this.#fail("wake_failed", res.message).message);
-        }
-        this.#asleep = false;
-        this.#pendingRestore = false;
-        this.#restoredSnapshotAt = this.#snapshotAt;
-        // A completed wake proves the browser is up; recording it keeps the
-        // status honest without another probe.
-        this.#browserRunning = true;
-        this.#probedAt = this.#clock.now();
-        this.#forgetPendingIdentity();
-        this.#epoch += 1;
-        this.#clearError();
-        this.#setState("awake");
-        this.#emit("wake.done", "browser restored");
-        if (this.#hasHolders()) this.#cancelIdle();
-        else this.#scheduleIdle();
-      } catch (err) {
-        // Keep the snapshot and the asleep flag: the next ready() retries the
-        // restore instead of pretending the browser is usable.
-        const known = err instanceof WakeRefused;
-        const { message } = known ? this.#fail("wake_failed") : this.#fail("wake_failed", err);
-        this.#pendingRestore = true;
-        this.#setState("error");
-        this.#log.error?.("browser restore failed", { error: message, reason: failure });
-        this.#emit("wake.failed", message, failure);
-        // Always throw the fixed, secret-free sentence. A runtime that rejects
-        // with a raw Error must never hand a page URL or token to the caller.
-        throw new Error(message);
-      }
-    })().finally(() => {
-      if (this.#wakePromise === promise) this.#wakePromise = null;
+    if (!this.#s.asleep && !this.#s.pendingRestore) return;
+    if (this.#s.wakePromise) return this.#s.wakePromise;
+    const promise = runWake(this.#s, this.#ops).finally(() => {
+      if (this.#s.wakePromise === promise) this.#s.wakePromise = null;
     });
-    this.#wakePromise = promise;
+    this.#s.wakePromise = promise;
     return promise;
   }
 
   #runSleepCycle(): Promise<SleepOutcome> {
-    if (this.#sleepPromise) return this.#sleepPromise;
-    const promise = this.#sleepCycle()
+    if (this.#s.sleepPromise) return this.#s.sleepPromise;
+    const promise = sleepCycle(this.#s, this.#ops)
       .catch((err) => {
         const { message } = this.#fail("runtime_error", err);
         this.#setState("error");
         this.#log.error?.("browser sleep cycle failed", { error: message });
         this.#emit("sleep.failed", message);
         this.#scheduleRetry();
-        return { verdict: "error" as SleepVerdict, message, warnings: this.#warnings, savedAt: this.#snapshotAt };
+        return { verdict: "error" as SleepVerdict, message, warnings: this.#s.warnings, savedAt: this.#s.snapshotAt };
       })
       .finally(() => {
-        if (this.#sleepPromise === promise) this.#sleepPromise = null;
+        if (this.#s.sleepPromise === promise) this.#s.sleepPromise = null;
       });
-    this.#sleepPromise = promise;
+    this.#s.sleepPromise = promise;
     return promise;
-  }
-
-  async #sleepCycle(): Promise<SleepOutcome> {
-    await this.#waitExclusive();
-    if (this.#suspended) {
-      // The container is stopped: there is nothing to snapshot or release.
-      return { verdict: "cancelled", message: null, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    if (this.#unproven) {
-      // The container stopped since the last reconcile: the browser running now
-      // may still owe the restore of the snapshot holding the user's tabs, and
-      // snapshotting it would overwrite that snapshot. Reconcile first.
-      this.#sleepGating = true;
-      try {
-        await this.#reconcile();
-      } catch {
-        const message = this.#errorText() ?? errorMessage("reconcile_failed");
-        this.#emit("sleep.blocked", message);
-        this.#scheduleRetry();
-        return { verdict: "blocked", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-      } finally {
-        this.#sleepGating = false;
-      }
-    }
-    if (this.#asleep) {
-      return { verdict: "asleep", message: null, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    if (this.#pendingRestore) {
-      // Snapshotting now would overwrite the snapshot the user's tabs live in
-      // with whatever this stale browser happens to show. Refuse, surface it and
-      // retry later; the next ready() rebuilds the tabs first.
-      const { message } = this.#fail("restore_pending");
-      this.#emit("sleep.blocked", message);
-      this.#scheduleRetry();
-      return { verdict: "blocked", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    this.#cancelIdle();
-    this.#setState("snapshotting");
-    this.#emit("sleep.started", "saving the browser snapshot");
-
-    let snap = await this.#runtime.snapshot({ timeoutMs: this.#snapshotTimeoutMs });
-    if (snap.blocked && snap.reason === "dirty_input") {
-      // A page that looks typed-in must not pin the browser forever (a reader's
-      // page box counts too): once nobody has held the browser for the grace
-      // period, release it anyway.
-      const now = this.#clock.now();
-      this.#dirtySince ??= now;
-      if (now - this.#dirtySince >= this.#dirtyInputGraceMs) {
-        this.#log.info?.("releasing despite unsubmitted input", {
-          blockedSeconds: Math.round((now - this.#dirtySince) / 1000),
-        });
-        snap = await this.#runtime.snapshot({ timeoutMs: this.#snapshotTimeoutMs, policy: "warn" });
-      }
-    }
-    const code = snapshotRefusalCode(snap);
-    if (code !== null) {
-      // A snapshot we cannot trust must never be followed by a stop.
-      const failure = this.#fail(code, snap.message);
-      // Only allowlisted, static text reaches the UI; runtime messages may
-      // contain URLs or storage. Do not retain warnings from an older snapshot.
-      const reason = snap.blocked && snap.reason ? snap.reason : null;
-      const detail = reason !== null ? blockMessage(reason) : undefined;
-      const message = detail ?? failure.message;
-      this.#lastErrorReason = detail ? reason : null;
-      this.#warnings = detail ? [{ code: reason as SnapshotWarning["code"], message: detail, tabIndex: null }] : [];
-      this.#warningReason = detail ? reason : null;
-      this.#setState("error");
-      this.#log.warn?.("browser snapshot failed; keeping the browser running", { error: message });
-      this.#emit("sleep.failed", message);
-      this.#scheduleRetry();
-      this.#armExpiry();
-      return { verdict: "error", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    this.#snapshotAt = snap.savedAt ?? this.#clock.now();
-    this.#warnings = snap.warnings ?? [];
-    this.#warningReason = null;
-    this.#unrestoredTabCount = snap.skipped ?? 0;
-    this.#snapshotHasStorage = snap.storageCounts != null;
-    this.#storageCounts = snap.storageCounts ?? null;
-    this.#dirtySince = null;
-    this.#clearError();
-    if (snap.orphansDropped)
-      this.#log.info?.("left pages nobody owns out of the snapshot", { dropped: snap.orphansDropped });
-
-    // A shutdown mid-snapshot must not start a stop: the cycle no longer owns
-    // the browser's fate and shutting the control plane down is not a reason to
-    // release a browser the operator may still be using.
-    if (this.#disposed) {
-      this.#emit("sleep.cancelled", "lifecycle disposed; release cancelled");
-      return {
-        verdict: "cancelled",
-        message: "lifecycle disposed; release cancelled",
-        warnings: this.#warnings,
-        savedAt: this.#snapshotAt,
-      };
-    }
-
-    // Re-check holders *after* the snapshot: a lease that arrived while we were
-    // snapshotting means the user is back, so the stop is cancelled. Nothing can
-    // override this - there is no force path.
-    if (this.#hasHolders() || !this.#enabled) {
-      this.#clearError();
-      this.#setState("awake");
-      this.#emit("sleep.cancelled", "browser held again during the snapshot; release cancelled");
-      return {
-        verdict: "cancelled",
-        message: "browser held again during the snapshot; release cancelled",
-        warnings: this.#warnings,
-        savedAt: this.#snapshotAt,
-      };
-    }
-
-    // Prove *which* browser is about to be released before asking for the stop.
-    // Without a fully attributed source the runtime could release a process the
-    // user is still typing in, so an inconclusive probe refuses instead.
-    const source = await this.#captureStopSource();
-    // The probe can take as long as the stop timeout: a lease taken meanwhile
-    // (a turn starting) must still cancel the stop, exactly as after the snapshot.
-    if (this.#hasHolders() || !this.#enabled || this.#disposed) {
-      this.#clearError();
-      this.#setState("awake");
-      this.#emit("sleep.cancelled", "browser held again while it was being checked; release cancelled");
-      return {
-        verdict: "cancelled",
-        message: "browser held again while it was being checked; release cancelled",
-        warnings: this.#warnings,
-        savedAt: this.#snapshotAt,
-      };
-    }
-    if (source.kind === "already-gone") {
-      // The release already happened; nothing is left to signal. Record it and let
-      // the next caller rebuild from the snapshot we just wrote.
-      this.#asleep = true;
-      this.#restoredSnapshotAt = null;
-      this.#epoch += 1;
-      this.#browserRunning = false;
-      this.#clearError();
-      this.#setState("asleep");
-      this.#emit("sleep.done", "browser was already stopped; now asleep");
-      return { verdict: "asleep", message: null, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    if (source.kind !== "ready") {
-      const { message } = this.#fail(stopRefusalCode(source.kind));
-      this.#log.warn?.("browser stop blocked", { reason: source.kind });
-      // Never keep a stale `snapshotting` label: the browser is still up and needs
-      // to look usable-with-a-caveat, not mid-transition.
-      if (source.kind === "restore-owed") {
-        this.#pendingRestore = true;
-        this.#cancelIdle();
-        this.#setState("awake");
-      } else {
-        // A refusal leaves the browser running and usable; only an unattributable
-        // browser is a real error. Everything retries on the idle countdown.
-        this.#setState(source.kind === "unknown" ? "error" : "awake");
-        this.#scheduleRetry();
-        this.#armExpiry();
-      }
-      this.#emit("sleep.blocked", message);
-      return {
-        verdict: source.kind === "unknown" ? "error" : "blocked",
-        message,
-        warnings: this.#warnings,
-        savedAt: this.#snapshotAt,
-      };
-    }
-    this.#stopSourcePid = source.pid;
-    this.#stopSourceStarttime = source.starttime;
-
-    const stopped = await this.#runtime.stop({
-      timeoutMs: this.#stopTimeoutMs,
-      sourcePid: source.pid,
-      sourceStarttime: source.starttime,
-    });
-    if (!stopped.ok && stopped.reason === "snapshot_storage_missing") {
-      // The helper refuses to release on a snapshot it cannot vouch for. The
-      // browser was never signalled, so this is a refusal, not a failure: report
-      // it as blocked and leave the browser running.
-      const { message } = this.#fail("snapshot_storage_missing", stopped.message);
-      this.#setState("awake");
-      this.#scheduleRetry();
-      this.#armExpiry();
-      this.#emit("sleep.blocked", message);
-      return { verdict: "blocked", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-    if (!stopped.ok) {
-      // A failed stop does NOT prove the browser is still running: it may have
-      // exited half-way. Re-probe before claiming anything, and when the probe is
-      // inconclusive stay fail-closed (asleep) so callers wake instead of writing
-      // into a browser that may be gone.
-      const { message } = this.#fail("stop_failed", stopped.message);
-      const probe = await this.#probeAfterFailedStop();
-      if (probe.usable) {
-        // The probe says the browser is the exact process we were dealing with
-        // and the runtime owes no restore: it never went away, so the next caller
-        // may use it. The failure stays visible but the browser is not "asleep".
-        this.#browserRunning = true;
-        this.#setState("error");
-        this.#log.warn?.("browser stop failed; the same browser is still running", { error: message });
-        this.#emit("sleep.failed", message);
-        this.#scheduleRetry();
-        this.#armExpiry();
-        return { verdict: "error", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-      }
-      // Half-stopped, a process we cannot vouch for (different PID/starttime), or
-      // unknown: stay fail-closed. `asleep` makes the next ready() run a restore
-      // instead of handing out a browser whose state we cannot account for.
-      this.#asleep = true;
-      this.#browserRunning = probe.running;
-      if (probe.running === true && !probe.identityMatches) {
-        // Something is listening, but it is not the browser this lifecycle was
-        // tracking. Do not adopt it as usable; require a restore first.
-        this.#pendingRestore = true;
-        this.#forgetPendingIdentity();
-      }
-      this.#epoch += 1;
-      this.#setState("error");
-      this.#log.warn?.("browser stop unconfirmed; will restore before next use", { error: message });
-      this.#emit("sleep.failed", message);
-      return { verdict: "error", message, warnings: this.#warnings, savedAt: this.#snapshotAt };
-    }
-
-    this.#asleep = true;
-    this.#restoredSnapshotAt = null;
-    this.#epoch += 1;
-    this.#browserRunning = false;
-    this.#stopSourcePid = null;
-    this.#stopSourceStarttime = null;
-    this.#setState("asleep");
-    this.#emit("sleep.done", "browser released");
-    return { verdict: "asleep", message: null, warnings: this.#warnings, savedAt: this.#snapshotAt };
   }
 
   /**
@@ -1384,7 +701,7 @@ export class BrowserLifecycle {
    * never promote an unattributed or restore-owed browser to "usable".
    */
   #resumeUsable(): void {
-    if (this.#pendingRestore) {
+    if (this.#s.pendingRestore) {
       this.#setState("awake");
       return;
     }
@@ -1393,12 +710,12 @@ export class BrowserLifecycle {
   }
 
   #setState(next: BrowserLifecycleState): void {
-    if (this.#state === next) return;
-    this.#state = next;
+    if (this.#s.state === next) return;
+    this.#s.state = next;
     this.#since = this.#clock.now();
   }
 
   #emit(type: LifecycleEventType, message?: string, reason?: WakeFailureReason): void {
-    this.#onEvent?.({ type, state: this.#state, message, ...(reason ? { reason } : {}) });
+    this.#onEvent?.({ type, state: this.#s.state, message, ...(reason ? { reason } : {}) });
   }
 }
