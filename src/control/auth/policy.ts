@@ -18,9 +18,12 @@ export const MEMBER_EFFORTS: readonly string[] = ["low", "medium", "high"];
 export function isMember(db: Db, userId: string): boolean {
   return getUser(db, userId)?.role === "member";
 }
-/** Presentation metadata is private to the owner; this is not output-text censorship. */
-export function publicPayload(value: unknown): any {
-  if (Array.isArray(value)) return value.map(publicPayload);
+/**
+ * Presentation metadata is private to the owner; this is not output-text censorship. The result has
+ * the shape of its input with those keys left out, so it keeps the input's type.
+ */
+export function publicPayload<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(publicPayload) as T;
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value)
@@ -38,5 +41,5 @@ export function publicPayload(value: unknown): any {
           ].includes(key),
       )
       .map(([key, v]) => [key, publicPayload(v)]),
-  );
+  ) as T;
 }

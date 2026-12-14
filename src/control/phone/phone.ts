@@ -267,7 +267,7 @@ function channelSocket(ch: TunnelChannel | undefined): ScreenBackend {
     return {
       send: (data) => ch.send(data, false),
       close: () => ch.close(),
-      on: (event: string, cb: (...args: any[]) => void) => ch.on(event, cb),
+      on: (event: string, cb: (...args: unknown[]) => void) => ch.on(event, cb),
     } as ScreenBackend;
   const gone = new EventEmitter();
   queueMicrotask(() => {
@@ -277,7 +277,7 @@ function channelSocket(ch: TunnelChannel | undefined): ScreenBackend {
   return {
     send: () => undefined,
     close: () => undefined,
-    on: (event: string, cb: (...args: any[]) => void) => gone.on(event, cb),
+    on: (event: string, cb: (...args: unknown[]) => void) => gone.on(event, cb),
   } as ScreenBackend;
 }
 

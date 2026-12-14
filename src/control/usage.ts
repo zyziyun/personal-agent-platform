@@ -9,7 +9,31 @@ import { quotaStatus } from "./quota.js";
 import { readAgentSettings } from "./settings.js";
 import { MEMBER_MODEL, MEMBER_MODELS } from "./auth/policy.js";
 
-type Json = Record<string, any>;
+/** A provider's token counters as reported: Codex's camelCase or Claude's snake_case, each field checked before use. */
+interface RawCounts {
+  inputTokens?: unknown;
+  input_tokens?: unknown;
+  outputTokens?: unknown;
+  output_tokens?: unknown;
+  cachedInputTokens?: unknown;
+  cacheReadInputTokens?: unknown;
+  cache_read_input_tokens?: unknown;
+  cacheWriteInputTokens?: unknown;
+  cacheCreationInputTokens?: unknown;
+  cache_creation_input_tokens?: unknown;
+}
+/** Codex's `thread/tokenUsage/updated` parameters. */
+interface CodexUsage {
+  threadId?: unknown;
+  tokenUsage?: { total?: unknown; last?: unknown } | null;
+}
+/** The usage fields of a Claude Code result. */
+interface ClaudeResult {
+  modelUsage?: unknown;
+  model_usage?: unknown;
+  usage?: unknown;
+  uuid?: unknown;
+}
 /**
  * List API prices, USD per million tokens, for the owner's cost estimate (docs/FEATURES.md 运营看板). An estimate only:
  * the control plane pays through subscription logins, not per token. Input is charged without its cached part.
@@ -33,8 +57,9 @@ export function estimateUsd(c: TokenCounts, model: string | null): number | null
 }
 const empty = (): TokenCounts => ({ input: 0, output: 0, cached: 0, cacheWrite: 0 });
 const number = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
-function counts(raw: Json | undefined, claude: boolean): TokenCounts | null {
-  if (!raw || typeof raw !== "object") return null;
+function counts(value: unknown, claude: boolean): TokenCounts | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as RawCounts;
   const input = number(raw.inputTokens ?? raw.input_tokens),
     output = number(raw.outputTokens ?? raw.output_tokens);
   const cached = number(raw.cachedInputTokens ?? raw.cacheReadInputTokens ?? raw.cache_read_input_tokens ?? 0);
@@ -96,7 +121,7 @@ export class UsageLedger {
     }
   }
   codex(params: unknown, at = Date.now()): void {
-    const p = params as Json | null;
+    const p = params as CodexUsage | null;
     if (!p || typeof p.threadId !== "string") return;
     const total = counts(p.tokenUsage?.total, false),
       last = counts(p.tokenUsage?.last, false);
@@ -107,14 +132,14 @@ export class UsageLedger {
       this.snapshot(`codex:${p.threadId}`, total, last, at);
   }
   /** One stateless call's counts (a sharepage's AI answer), under a key of its own. */
-  once(key: string, raw: Json | undefined, claude: boolean, at = Date.now()): void {
+  once(key: string, raw: unknown, claude: boolean, at = Date.now()): void {
     const value = counts(raw, claude);
     if (value) this.add(key, value, at);
   }
-  claude(result: Json, session: string, resumed: boolean, at = Date.now()): void {
+  claude(result: ClaudeResult, session: string, resumed: boolean, at = Date.now()): void {
     const models = result.modelUsage ?? result.model_usage;
     if (models && typeof models === "object" && Object.keys(models).length) {
-      const valid = Object.entries(models).map(([model, raw]) => [model, counts(raw as Json, true)] as const);
+      const valid = Object.entries(models).map(([model, raw]) => [model, counts(raw, true)] as const);
       if (valid.some(([, value]) => !value)) return;
       const known = valid.some(([model]) =>
         this.db.prepare("SELECT key FROM token_usage_counters WHERE key=?").get(`claude:${session}:${model}`),
@@ -126,7 +151,7 @@ export class UsageLedger {
         this.snapshot(`claude:${session}:${model}`, value!, resumed && !known ? null : value!, at);
     } else this.claudeTurn(result, session, at);
   }
-  private claudeTurn(result: Json, session: string, at: number): void {
+  private claudeTurn(result: ClaudeResult, session: string, at: number): void {
     const value = counts(result.usage, true);
     // Result UUID is stable across replay; never invent a key for unidentified results.
     if (value && typeof result.uuid === "string") this.add(`claude-result:${session}:${result.uuid}`, value, at);
