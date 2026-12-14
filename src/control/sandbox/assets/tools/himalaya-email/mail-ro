@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Read-only Himalaya wrapper: only viewing commands pass, with JSON output by default. Write operations (send/delete/move/change flags) must call himalaya directly, and only after the user has explicitly confirmed.
+# Usage: mail-ro [-a gmail|outlook] <envelope list|envelope search|message read|mailbox list|attachment list|attachment download|account list|account check> [args...]
+set -euo pipefail
+args=("$@")
+acct=()
+if [[ ${1:-} == -a || ${1:-} == --account ]]; then acct=(-a "$2"); args=("${@:3}"); fi
+cmd="${args[0]:-} ${args[1]:-}"
+case "$cmd" in
+  "envelope list"|"envelope ls"|"envelope search"|"envelope sr"|"mailbox list"|"mailbox ls"|\
+  "attachment list"|"attachment ls"|"attachment download"|"attachment dl"|"account list"|"account ls"|"account check") ;;
+  "message read"|"msg read")
+    for x in "${args[@]}"; do [[ $x == --seen ]] && { echo "mail-ro: --seen changes the read status; refused" >&2; exit 2; }; done ;;
+  *) echo "mail-ro: '$cmd' is not a read-only command; refused. For a write operation, get the user's confirmation first, then use himalaya directly." >&2; exit 2 ;;
+esac
+json=(--json)
+for x in "${args[@]}"; do [[ $x == --no-json ]] && json=(); done
+filtered=(); for x in "${args[@]}"; do [[ $x != --no-json ]] && filtered+=("$x"); done
+exec himalaya "${json[@]}" "${acct[@]}" "${filtered[@]}"
