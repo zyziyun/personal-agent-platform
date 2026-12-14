@@ -1,14 +1,14 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import type { AppContext } from "../context.js";
-import { audit } from "../db.js";
-import { originAllowed } from "../http/security.js";
-import { RegisterError, registerGoogleWithInvite } from "./invites.js";
-import { serializeCookie, sessionCookies } from "./sessions.js";
-import { isSuspended } from "./suspension.js";
-import { t } from "../i18n/index.js";
-import { followLoginTimezone } from "./loginTimezone.js";
-import { warmNewAccount } from "../profile.js";
-import { AppleLogin, AppleAuthError, APPLE_TTL, APPLE_CLIENT_COOKIE, type AppleFlow } from "./apple.js";
+import type { AppContext } from "../../context.js";
+import { audit } from "../../db.js";
+import { RegisterError, registerGoogleWithInvite } from "../../auth/invites.js";
+import { serializeCookie, sessionCookies } from "../../auth/sessions.js";
+import { isSuspended } from "../../auth/suspension.js";
+import { t } from "../../i18n/index.js";
+import { followLoginTimezone } from "../../auth/loginTimezone.js";
+import { warmNewAccount } from "../../profile.js";
+import { AppleLogin, AppleAuthError, APPLE_TTL, APPLE_CLIENT_COOKIE, type AppleFlow } from "../../auth/apple.js";
+import { originAllowed } from "../security.js";
 
 /** Sign in with Apple for the iOS app; a new Apple ID registers like a new Google account. */
 export function appleRouter(context: AppContext, apple = new AppleLogin(context.db, context.cfg)): Router {

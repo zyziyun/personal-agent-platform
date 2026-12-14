@@ -1,15 +1,15 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import type { AppContext } from "../context.js";
-import { audit } from "../db.js";
-import { originAllowed } from "../http/security.js";
-import { generateSecret, sha256Hex } from "./passwords.js";
-import { RegisterError, registerGoogleWithInvite } from "./invites.js";
-import { serializeCookie, sessionCookies } from "./sessions.js";
-import { isSuspended } from "./suspension.js";
-import { t } from "../i18n/index.js";
-import { followLoginTimezone } from "./loginTimezone.js";
-import { warmNewAccount } from "../profile.js";
-import { GoogleLogin, GoogleAuthError, GOOGLE_TTL, GOOGLE_CLIENT_COOKIE, GOOGLE_BROWSER_COOKIE, type GoogleFlow } from "./google.js";
+import type { AppContext } from "../../context.js";
+import { audit } from "../../db.js";
+import { generateSecret, sha256Hex } from "../../auth/passwords.js";
+import { RegisterError, registerGoogleWithInvite } from "../../auth/invites.js";
+import { serializeCookie, sessionCookies } from "../../auth/sessions.js";
+import { isSuspended } from "../../auth/suspension.js";
+import { t } from "../../i18n/index.js";
+import { followLoginTimezone } from "../../auth/loginTimezone.js";
+import { warmNewAccount } from "../../profile.js";
+import { GoogleLogin, GoogleAuthError, GOOGLE_TTL, GOOGLE_CLIENT_COOKIE, GOOGLE_BROWSER_COOKIE, type GoogleFlow } from "../../auth/google.js";
+import { originAllowed } from "../security.js";
 
 export function googleRouter(context: AppContext): Router {
   const {db, cfg, sessions, limiter} = context;

@@ -11,7 +11,7 @@ import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
 import { ShareStore } from "../../src/control/share.js";
 import { WidgetStore } from "../../src/control/widgets.js";
 import { memberConfig } from "../../src/control/tenants.js";
-import { webFetchSpec } from "../../src/control/http/api.js";
+import { webFetchSpec } from "../../src/control/http/routes/widgets.js";
 import { WEB_FETCH_SCRIPT } from "../../src/control/documents/service.js";
 
 const b64 = (text: string) => Buffer.from(text).toString("base64");

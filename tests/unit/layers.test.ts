@@ -37,3 +37,12 @@ it("keeps every layer to itself and to src/common", () => {
   }
   expect(problems).toEqual([]);
 });
+
+it("keeps Express inside control/http: other control code may use its types, never the framework", () => {
+  const http = path.join(ROOT, "control", "http");
+  const problems = files(path.join(ROOT, "control"))
+    .filter((file) => !file.startsWith(http + path.sep))
+    .filter((file) => /^\s*import\s+(?!type\b)[^;]*from\s+["']express["']/m.test(fs.readFileSync(file, "utf8")))
+    .map((file) => path.relative(ROOT, file));
+  expect(problems).toEqual([]);
+});
