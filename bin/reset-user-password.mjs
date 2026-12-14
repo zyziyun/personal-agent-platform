@@ -28,7 +28,7 @@ try {
     db.exec('COMMIT');
     console.log(`已重置普通用户 ${username} 的密码，登出 ${revoked} 个会话；新密码保存在 ${file}（0600）`);
   } catch (err) {
-    try { db.exec('ROLLBACK'); } catch {}
+    try { db.exec('ROLLBACK'); } catch { /* no transaction left to roll back */ }
     fs.rmSync(tmp, {force:true});
     throw err;
   }

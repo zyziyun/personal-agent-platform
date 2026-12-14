@@ -63,7 +63,7 @@ export function linkDevice({ url, token, name, local, localToken, onState, silen
       const reply = Buffer.from(await res.arrayBuffer());
       const out = Object.fromEntries(REPLY_HEADERS.filter((h) => res.headers.get(h)).map((h) => [h, res.headers.get(h)]));
       send({ t: "res", id, status: res.status, headers: out, body: reply.toString("base64") });
-    } catch (err) {
+    } catch {
       send({ t: "res", id, status: 502, headers: { "content-type": "application/json" }, body: Buffer.from(JSON.stringify({ error: "phone unavailable" })).toString("base64") });
     }
   }

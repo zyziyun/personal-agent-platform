@@ -42,7 +42,7 @@
   // if that did not help, the saved copies and the worker go.
   const STALE = "pa-stale-retry";
   addEventListener("load", () => {
-    let n = 2;
+    let n;
     try {
       if (!getComputedStyle(document.documentElement).getPropertyValue("--pa-stale").trim()) {
         sessionStorage.removeItem(STALE);
