@@ -1,88 +1,30 @@
 import type { ChildProcess } from "node:child_process";
-import { WIDGET_RUNTIME_JS } from "../widgets/widgetRuntime.js";
-import { createHash } from "node:crypto";
-import path from "node:path";
-import { TAB_TOOL_TIMEOUT_SEC } from "../browser/tabs.js";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
 import type { ContainerState, ExecRequest, ExecResult, SandboxSpec } from "../../common/protocol.js";
+import { TAB_TOOL_TIMEOUT_SEC } from "../browser/tabs.js";
+import { appServerBridgePaths } from "../codex/appServerBridge.js";
 import type { SandboxNode, SandboxBackend } from "./node.js";
-import {
-  NOVNC_HTML_PATH,
-  NOVNC_RFB_PATH,
-  NOVNC_UI_PATH,
-  patchNoVncHtml,
-  patchNoVncRfb,
-  patchNoVncUi,
-} from "./novncPatch.js";
-import { GEM_INIT_PATH, patchGemInit } from "./browserBoot.js";
-import { t } from "../i18n/index.js";
-import {
-  CODEX_CONFIG_TOML,
-  CODEX_ISOLATION_MARKER,
-  CODEX_ISOLATION_OVERRIDES,
-  claudeCodeUserMemory,
-  codexRequirementsToml,
-  DOCUMENT_SKILL_DIR,
-  DOCUMENT_SKILL_MD,
-  MAIL_BINARIES,
-  MAIL_INSTALL_SH,
-  MAIL_RO_SH,
-  MAIL_SETUP_PY,
-  MAIL_SKILL_DIR,
-  MAIL_SKILL_MD,
-  MAIL_TOOL_DIR,
-  SHARE_CLI_PY,
-  SHARE_REFERENCES,
-  SHARE_SKILL_DIR,
-  LEGACY_SHARE_SKILL_DIR,
-  SHARE_SKILL_MD,
-  SHARE_TOOL_DIR,
-  WIDGET_TOOL_DIR,
-  WIDGET_SKILL_DIR,
-  WIDGET_CLI_PY,
-  WIDGET_SKILL_MD,
-  GRAPHIC_RENDER_PY,
-  GRAPHIC_SKILL_DIR,
-  GRAPHIC_SKILL_MD,
-  GRAPHIC_TOOL_DIR,
-  MARKET_CLI_PY,
-  MARKET_SKILL_DIR,
-  MARKET_SKILL_MD,
-  MARKET_TOOL_DIR,
-  PHOTO_CLI_PY,
-  PHOTO_REFERENCES,
-  PHOTO_SKILL_DIR,
-  TASK_KB_TOOL_DIR,
-  TASK_KB_SKILL_DIR,
-  TASK_KB_CLI_PY,
-  taskKbSkillMd,
-  PHOTO_SKILL_MD,
-  PHOTO_TOOL_DIR,
-  refreshWorkspaceAgents,
-} from "./seed.js";
-import { APP_SERVER_BRIDGE_JS, appServerBridgePaths } from "../codex/appServerBridge.js";
-import { SHAREPAGE_SDK_JS } from "./sharepageSdk.js";
-import { SHAREPAGE_STYLE_CSS } from "./sharepageStyle.js";
+import * as seeding from "./containerSeed.js";
+import * as cli from "./containerCli.js";
+import * as browser from "./containerBrowser.js";
 
 export type { ContainerState };
 /** One finished command inside the sandbox. */
 export type DockerRunResult = ExecResult;
+export { IMAGE_BROWSER } from "./containerBrowser.js";
+export { parseCodexVersion } from "./containerCli.js";
 
 /**
- * Version reported by `<codexBin> --version`, e.g. `codex-cli 0.156.1`.
- * Parsed and compared exactly: a substring check would accept `0.156.10` as
- * `0.156.1` and silently run the wrong binary.
+ * What the helpers in containerSeed.ts, containerCli.ts and containerBrowser.ts act through:
+ * the container's own methods (so a test that replaces one sees every caller use it), and
+ * its config and logger.
  */
-/** The image's own browser entry point, restored when no newer build is in use. */
-export const IMAGE_BROWSER = "/usr/local/bin/browser";
-/** The first directory on the sandbox's login PATH, ahead of the image's own Codex. */
-const CODEX_PATH_LINK = "/opt/gem/bin/codex";
-
-export function parseCodexVersion(output: string): string | null {
-  const match = /codex-cli\s+(\S+)/.exec(output);
-  return match ? match[1] : null;
+export interface ContainerContext {
+  box: SandboxContainer;
+  cfg: Config;
+  log: Logger;
 }
 
 /**
@@ -96,11 +38,13 @@ export class SandboxContainer {
   #cfg: Config;
   #log: Logger;
   #node: SandboxNode;
+  #ctx: ContainerContext;
 
   constructor(cfg: Config, log: Logger, node: SandboxNode) {
     this.#cfg = cfg;
     this.#log = log;
     this.#node = node;
+    this.#ctx = { box: this, cfg, log };
   }
 
   get name(): string {
@@ -273,375 +217,66 @@ export class SandboxContainer {
   }
 
   /**
-   * Ensure the pinned Codex CLI exists in the persistent volume.
-   *
-   * The sandbox image keeps its own (older) Codex on PATH; the agent must run the
-   * versioned binary in the pa-codex volume instead. If it is
-   * missing (fresh volume, container rebuild) or has the wrong version it is
-   * installed once from npm. Failure is raised, never silently downgraded: a
-   * stale binary would make the configured default model unusable.
+   * Ensure the pinned Codex CLI exists in the persistent volume, installed once from npm when missing or of
+   * another version; containerCli.ts.
    */
   async ensureCodexCli(): Promise<{ version: string; installed: boolean }> {
-    const s = this.#cfg.sandbox;
-    const probe = await this.execInSandbox([s.codexBin, "--version"], { timeoutMs: 30_000 });
-    const found = parseCodexVersion(probe.stdout);
-    if (probe.code === 0 && found === s.codexVersion) {
-      await this.#linkCodexOnPath();
-      return { version: found, installed: false };
-    }
-
-    this.#log.warn("installing pinned sandbox codex cli", {
-      wanted: s.codexVersion,
-      found: found ?? (probe.stdout.trim() || probe.stderr.trim()),
-      prefix: s.codexPrefix,
-    });
-    const install = await this.execInSandbox(
-      ["npm", "install", "--prefix", s.codexPrefix, "--no-audit", "--no-fund", `@openai/codex@${s.codexVersion}`],
-      { timeoutMs: 600_000 },
-    );
-    if (install.code !== 0) {
-      throw new Error(t().sandbox.codexInstallFailed(s.codexVersion, install.stderr.trim() || install.stdout.trim()));
-    }
-    const verify = await this.execInSandbox([s.codexBin, "--version"], { timeoutMs: 30_000 });
-    const installed = parseCodexVersion(verify.stdout);
-    if (verify.code !== 0 || installed !== s.codexVersion) {
-      throw new Error(
-        t().sandbox.codexVerifyFailed(s.codexVersion, installed ?? (verify.stdout.trim() || verify.stderr.trim())),
-      );
-    }
-    await this.#linkCodexOnPath();
-    return { version: s.codexVersion, installed: true };
+    return await cli.ensureCodexCli(this.#ctx);
   }
 
-  /**
-   * Make `codex` in the agent's shells the pinned binary too: /opt/gem/bin comes
-   * first on the login PATH, ahead of the image's own older Codex, so asking the
-   * sandbox for its Codex version reports the one that runs the agent. The link
-   * lives in the container layer and is redone on every start; a failure is logged.
-   */
-  async #linkCodexOnPath(): Promise<void> {
-    const link = await this.execInSandbox(["ln", "-sfn", this.#cfg.sandbox.codexBin, CODEX_PATH_LINK], {
-      user: "root",
-      timeoutMs: 15_000,
-    });
-    if (link.code !== 0)
-      this.#log.warn("could not put the pinned codex on PATH", {
-        error: (link.stderr || link.stdout).trim().slice(0, 200),
-      });
-  }
-
-  /**
-   * Seed the persistent workspace with agent-facing instructions and register the
-   * sandbox MCP server so the agent can drive the real browser, not only shells.
-   * AGENTS.md keeps its managed block current on every start (the person's own
-   * notes below it are kept); config.toml is created only when absent. The
-   * separate system MCP isolation policy is enforced on every startup.
-   */
+  /** Seed the workspace's AGENTS.md, Codex config and every skill; containerSeed.ts. */
   async seedWorkspace(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const agents = async () => {
-      const agentsPath = `${s.containerWorkspaceDir}/AGENTS.md`;
-      const current = await this.execInSandbox(["cat", agentsPath], { timeoutMs: 15_000 });
-      const existing = current.code === 0 ? current.stdout : null;
-      const next = refreshWorkspaceAgents(existing);
-      if (next !== existing) await this.writeFileInSandbox(agentsPath, next);
-    };
-    // The document skill is managed, not `onlyIfAbsent`: it must reach existing
-    // sandboxes too, and it writes to exactly one skill directory per executor
-    // (Codex skills and the Claude Code config directory) so no user skill or
-    // instruction is ever touched. The directories are created first - `cat >`
-    // cannot create a missing parent, so on a fresh sandbox the write would
-    // otherwise fail and take the whole startup path down with it.
-    const documentSkill = async () => {
-      const skillDirs = [
-        `${s.containerCodexHome}/${DOCUMENT_SKILL_DIR}`,
-        `${this.#cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}`,
-      ];
-      const mkdir = await this.execInSandbox(["mkdir", "-p", ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) {
-        // A missing skill must never block the sandbox: the agent can still be
-        // told about the tools through AGENTS.md.
-        this.#log.warn("could not create the sandbox document skill directory", {
-          error: (mkdir.stderr || mkdir.stdout).trim().slice(0, 200),
-        });
-      } else {
-        await Promise.all(skillDirs.map((dir) => this.writeFileInSandbox(`${dir}/SKILL.md`, DOCUMENT_SKILL_MD)));
-      }
-    };
-    // Each part writes its own files: run together, a start pays for one round of container calls, not eight.
-    await Promise.all([
-      agents(),
-      this.writeFileInSandbox(`${s.containerCodexHome}/config.toml`, CODEX_CONFIG_TOML, { onlyIfAbsent: true }),
-      documentSkill(),
-      this.seedShare(),
-      this.seedWidgets(),
-      this.seedGraphic(),
-      this.seedMarket(),
-      this.seedPhoto(),
-      this.seedMail(),
-      this.seedTaskKb(),
-      this.enforceCodexIsolation(),
-    ]);
-    // Pages published before covers existed (or whose cover failed) get one. Rendering takes a while on a
-    // slow node, so it runs detached in the sandbox (one at a time, see the CLI) and this returns at once.
-    if (this.#cfg.share) {
-      const cli = `${s.containerCodexHome}/${SHARE_TOOL_DIR}/pa-share.py`;
-      void this.execInSandbox(
-        ["bash", "-c", 'nohup python3 "$1" cover --missing >/tmp/pa-share-cover.log 2>&1 </dev/null &', "covers", cli],
-        { timeoutMs: 15_000 },
-      )
-        .then((r) => {
-          if (r.code !== 0)
-            this.#log.warn("sharepage covers not started", { error: (r.stderr || r.stdout).trim().slice(0, 200) });
-        })
-        .catch((err: unknown) => this.#log.warn("sharepage covers not started", { error: String(err).slice(0, 200) }));
-    }
+    await seeding.seedWorkspace(this.#ctx);
   }
 
-  /**
-   * The mail skill for both executors, its scripts, and the pinned `himalaya`
-   * and `ortie` binaries. The binaries are installed into the persistent tool
-   * directory (downloaded once, checked against the pinned sha256) and linked
-   * into /usr/local/bin, which a recreated container loses, so the link is
-   * redone on every start. Like the other skills, a failure is logged and never
-   * blocks the sandbox.
-   */
+  /** The mail skill, its scripts and the pinned himalaya and ortie binaries; containerSeed.ts. */
   async seedMail(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const toolDir = `${s.containerCodexHome}/${MAIL_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${MAIL_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${MAIL_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/mail-ro`, MAIL_RO_SH);
-      await this.writeFileInSandbox(`${toolDir}/setup_accounts.py`, MAIL_SETUP_PY);
-      await this.execInSandbox(["chmod", "755", `${toolDir}/mail-ro`, `${toolDir}/setup_accounts.py`], {
-        timeoutMs: 15_000,
-      });
-      for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, MAIL_SKILL_MD);
-      const install = await this.execInSandbox(["sh", "-c", MAIL_INSTALL_SH, "mail-install", toolDir], {
-        timeoutMs: 600_000,
-      });
-      if (install.code !== 0) throw new Error(`install: ${(install.stderr || install.stdout).trim().slice(0, 200)}`);
-      const links = MAIL_BINARIES.map((b) => `ln -sfn ${toolDir}/bin/${b.name} /usr/local/bin/${b.name}`).join(" && ");
-      const link = await this.execInSandbox(["sh", "-c", links], { user: "root", timeoutMs: 15_000 });
-      if (link.code !== 0) throw new Error(`link: ${(link.stderr || link.stdout).trim().slice(0, 200)}`);
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox mail skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedMail(this.#ctx);
   }
 
-  /**
-   * The sharepages skill for both executors (Codex skills and the Claude Code config
-   * directory) plus the CLI, the browser SDK it copies into pages, and this runtime's
-   * publish token. The skill's earlier name (pa-share) is removed so the executor
-   * never sees both. Like the document skill, a failure is logged and never blocks the sandbox.
-   */
+  /** The sharepages skill, its CLI, SDK and publish token; containerSeed.ts. */
   async seedShare(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const share = this.#cfg.share;
-    if (!share) return;
-    const toolDir = `${s.containerCodexHome}/${SHARE_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${SHARE_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${SHARE_SKILL_DIR}`,
-    ];
-    const legacy = [
-      `${s.containerCodexHome}/${LEGACY_SHARE_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${LEGACY_SHARE_SKILL_DIR}`,
-    ];
-    try {
-      await this.execInSandbox(["rm", "-rf", ...legacy], { timeoutMs: 15_000 });
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], {
-        timeoutMs: 15_000,
-      });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-share.py`, SHARE_CLI_PY);
-      await this.writeFileInSandbox(`${toolDir}/sharepage-sdk.js`, SHAREPAGE_SDK_JS);
-      await this.writeFileInSandbox(`${toolDir}/sharepage-style.css`, SHAREPAGE_STYLE_CSS);
-      await this.writeFileInSandbox(`${toolDir}/config.json`, JSON.stringify(share));
-      await this.execInSandbox(["chmod", "600", `${toolDir}/config.json`], { timeoutMs: 15_000 });
-      for (const dir of skillDirs) {
-        await this.writeFileInSandbox(`${dir}/SKILL.md`, SHARE_SKILL_MD);
-        for (const [name, text] of Object.entries(SHARE_REFERENCES))
-          await this.writeFileInSandbox(`${dir}/references/${name}`, text);
-      }
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox share skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedShare(this.#ctx);
   }
 
-  /**
-   * The widgets skill for both executors plus its CLI, the runtime its previews use, and the
-   * same publish token as sharepages (widgets travel the same channel). A failure is logged and
-   * never blocks the sandbox.
-   */
+  /** The widgets skill, its CLI and runtime; containerSeed.ts. */
   async seedWidgets(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const share = this.#cfg.share;
-    if (!share) return;
-    const toolDir = `${s.containerCodexHome}/${WIDGET_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${WIDGET_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${WIDGET_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-widget.py`, WIDGET_CLI_PY);
-      await this.writeFileInSandbox(`${toolDir}/widget-runtime.js`, WIDGET_RUNTIME_JS);
-      await this.writeFileInSandbox(`${toolDir}/config.json`, JSON.stringify(share));
-      await this.execInSandbox(["chmod", "600", `${toolDir}/config.json`], { timeoutMs: 15_000 });
-      for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, WIDGET_SKILL_MD);
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox widgets skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedWidgets(this.#ctx);
   }
 
-  /**
-   * The HTML-to-PNG skill for both executors plus its renderer. Like the share
-   * skill, a failure is logged and never blocks the sandbox.
-   */
+  /** The HTML-to-PNG skill and its renderer; containerSeed.ts. */
   async seedGraphic(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const toolDir = `${s.containerCodexHome}/${GRAPHIC_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${GRAPHIC_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${GRAPHIC_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-render.py`, GRAPHIC_RENDER_PY);
-      for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, GRAPHIC_SKILL_MD);
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox graphic skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedGraphic(this.#ctx);
   }
 
-  /**
-   * The market data skill for both executors plus its CLI. The CLI installs its
-   * libraries on first use, so nothing here waits on the network. Like the
-   * graphic skill, a failure is logged and never blocks the sandbox.
-   */
+  /** The market data skill and its CLI; containerSeed.ts. */
   async seedMarket(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const toolDir = `${s.containerCodexHome}/${MARKET_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${MARKET_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${MARKET_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-market.py`, MARKET_CLI_PY);
-      for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, MARKET_SKILL_MD);
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox market skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedMarket(this.#ctx);
   }
 
-  /**
-   * Install the market skill's pinned libraries before anyone asks: a new or
-   * recreated sandbox takes about a minute, one that has them a stamp read.
-   * Returns whether this call installed them.
-   */
+  /** Install the market skill's pinned libraries; true when this call installed them. containerSeed.ts. */
   async ensureMarketLibraries(): Promise<boolean> {
-    const cli = `${this.#cfg.sandbox.containerCodexHome}/${MARKET_TOOL_DIR}/pa-market.py`;
-    const res = await this.execInSandbox(["python3", cli, "setup"], { timeoutMs: 900_000 });
-    if (res.code !== 0) throw new Error((res.stdout || res.stderr).trim().slice(-300));
-    return (JSON.parse(res.stdout) as { installed?: boolean }).installed === true;
+    return await seeding.ensureMarketLibraries(this.#ctx);
   }
 
-  /** The personal knowledge base's skill for both executors and its CLI, with this runtime's read-and-propose URL. */
+  /** The knowledge base's skill and CLI; containerSeed.ts. */
   async seedTaskKb(): Promise<void> {
-    if (!this.#cfg.taskKb) return;
-    const s = this.#cfg.sandbox;
-    const toolDir = `${s.containerCodexHome}/${TASK_KB_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${TASK_KB_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${TASK_KB_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-kb.py`, TASK_KB_CLI_PY);
-      await this.writeFileInSandbox(`${toolDir}/config.json`, JSON.stringify({ url: this.#cfg.taskKb.url }));
-      for (const dir of skillDirs)
-        await this.writeFileInSandbox(`${dir}/SKILL.md`, taskKbSkillMd(`${toolDir}/pa-kb.py`));
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox knowledge-base skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedTaskKb(this.#ctx);
   }
 
-  /**
-   * The photo retouching skill (SKILL.md and its references/) for both executors plus its CLI. Like the market skill, its libraries are
-   * installed in the background (ensurePhotoLibraries), never on the start path, and a failure is logged.
-   */
+  /** The photo retouching skill and its CLI; containerSeed.ts. */
   async seedPhoto(): Promise<void> {
-    const s = this.#cfg.sandbox;
-    const toolDir = `${s.containerCodexHome}/${PHOTO_TOOL_DIR}`;
-    const skillDirs = [
-      `${s.containerCodexHome}/${PHOTO_SKILL_DIR}`,
-      `${this.#cfg.claudeCode.configDir}/${PHOTO_SKILL_DIR}`,
-    ];
-    try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], {
-        timeoutMs: 15_000,
-      });
-      if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
-      await this.writeFileInSandbox(`${toolDir}/pa-photo.py`, PHOTO_CLI_PY);
-      for (const dir of skillDirs) {
-        await this.writeFileInSandbox(`${dir}/SKILL.md`, PHOTO_SKILL_MD);
-        for (const [name, text] of Object.entries(PHOTO_REFERENCES))
-          await this.writeFileInSandbox(`${dir}/references/${name}`, text);
-      }
-    } catch (err) {
-      this.#log.warn("could not seed the sandbox photo skill", { error: String(err).slice(0, 200) });
-    }
+    await seeding.seedPhoto(this.#ctx);
   }
 
-  /**
-   * Install the photo skill's pinned libraries and models before anyone asks (a minute or two on a new
-   * sandbox, a stamp read after). Returns whether this call installed them.
-   */
+  /** Install the photo skill's pinned libraries and models; true when this call installed them. containerSeed.ts. */
   async ensurePhotoLibraries(): Promise<boolean> {
-    const cli = `${this.#cfg.sandbox.containerCodexHome}/${PHOTO_TOOL_DIR}/pa-photo.py`;
-    const res = await this.execInSandbox(["python3", cli, "setup"], { timeoutMs: 1_800_000 });
-    if (res.code !== 0) throw new Error((res.stdout || res.stderr).trim().slice(-300));
-    return (JSON.parse(res.stdout) as { installed?: boolean }).installed === true;
+    return await seeding.ensurePhotoLibraries(this.#ctx);
   }
 
-  /** A separate managed policy avoids rewriting the user's persistent config. */
+  /** Write the root-owned Codex MCP policy, /etc/codex/requirements.toml; containerCli.ts. */
   async enforceCodexIsolation(): Promise<void> {
-    const script = `import os, pathlib, sys, tempfile
-directory = pathlib.Path('/etc/codex')
-target = directory / 'requirements.toml'
-if directory.is_symlink() or target.is_symlink():
-    raise SystemExit('Refusing symlink at Codex policy path')
-directory.mkdir(mode=0o755, parents=True, exist_ok=True)
-if target.exists() and not target.read_text().startswith(sys.argv[1] + '\\n'):
-    raise SystemExit('Existing unmanaged Codex requirements; merge policy explicitly')
-os.chown(directory, 0, 0)
-os.chmod(directory, 0o755)
-with tempfile.NamedTemporaryFile(mode='w', dir=directory, delete=False) as f:
-    temporary = f.name
-    f.write(sys.argv[2])
-try:
-    os.chmod(temporary, 0o644)
-    os.replace(temporary, target)
-finally:
-    if os.path.exists(temporary): os.unlink(temporary)
-`;
-    const result = await this.execInSandbox(
-      ["python3", "-c", script, CODEX_ISOLATION_MARKER, codexRequirementsToml(this.#cfg)],
-      { user: "root" },
-    );
-    if (result.code !== 0)
-      throw new Error(`Cannot enforce sandbox Codex MCP isolation: ${result.stderr.trim() || result.stdout.trim()}`);
+    await cli.enforceCodexIsolation(this.#ctx);
   }
 
   /**
@@ -657,34 +292,12 @@ finally:
   }
 
   codexAppServerArgv(extraConfig: string[] = []): string[] {
-    const s = this.#cfg.sandbox;
-    // The agent's clock ("today", `date`) is the deployment's zone, not the image's TZ.
-    return [
-      "env",
-      `CODEX_HOME=${s.containerCodexHome}`,
-      `TZ=${this.#cfg.browser.timezone}`,
-      s.codexBin,
-      "app-server",
-      "--listen",
-      "stdio://",
-      ...extraConfig,
-      ...CODEX_ISOLATION_OVERRIDES,
-    ];
+    return cli.codexAppServerArgv(this.#ctx, extraConfig);
   }
 
-  /**
-   * Start the app-server under the bridge that outlives this control plane (appServerBridge.ts),
-   * detached; `key` names how it was started. A bridge already serving is left as it is.
-   */
+  /** Start the app-server under the bridge that outlives this control plane; containerCli.ts. */
   async startCodexBridge(extraConfig: string[], secretEnv: Record<string, string>, key: string): Promise<void> {
-    const bridge = appServerBridgePaths(this.#cfg.sandbox.containerCodexHome);
-    await this.execInSandbox(["mkdir", "-p", path.posix.dirname(bridge.script)], { timeoutMs: 30_000 });
-    await this.writeFileInSandbox(bridge.script, APP_SERVER_BRIDGE_JS);
-    const res = await this.execDetached(
-      ["node", bridge.script, "serve", bridge.socket, key, "--", ...this.codexAppServerArgv(extraConfig)],
-      { env: secretEnv },
-    );
-    if (res.code !== 0) throw new Error(`failed to start the codex bridge: ${res.stderr.trim()}`);
+    await cli.startCodexBridge(this.#ctx, extraConfig, secretEnv, key);
   }
 
   /** Join the bridge's app-server over stdio; exits with code 3 at once when no bridge serves. */
@@ -693,54 +306,14 @@ finally:
     return this.spawnInSandbox({ argv: ["node", bridge.script, "attach", bridge.socket] });
   }
 
-  /**
-   * Ensure the pinned Claude Code CLI exists in the persistent volume, and that
-   * its config dir imports the workspace AGENTS.md (Codex reads that file
-   * natively; Claude Code reads CLAUDE.md) and the long-term memory Codex keeps.
-   * Never silently runs another version.
-   */
+  /** Ensure the pinned Claude Code CLI and its CLAUDE.md; containerCli.ts. */
   async ensureClaudeCli(): Promise<void> {
-    const c = this.#cfg.claudeCode;
-    const user = this.#cfg.sandbox.containerUser;
-    const probe = await this.execInSandbox([c.bin, "--version"], { user, timeoutMs: 30_000 });
-    if (probe.code !== 0 || !probe.stdout.startsWith(`${c.version} `)) {
-      this.#log.warn("installing pinned sandbox claude code cli", { wanted: c.version, prefix: c.prefix });
-      const install = await this.execInSandbox(
-        ["npm", "install", "--prefix", c.prefix, "--no-audit", "--no-fund", `@anthropic-ai/claude-code@${c.version}`],
-        { user, timeoutMs: 600_000 },
-      );
-      if (install.code !== 0) {
-        throw new Error(t().sandbox.claudeInstallFailed(c.version, install.stderr.trim() || install.stdout.trim()));
-      }
-      const verify = await this.execInSandbox([c.bin, "--version"], { user, timeoutMs: 30_000 });
-      if (verify.code !== 0 || !verify.stdout.startsWith(`${c.version} `)) {
-        throw new Error(t().sandbox.claudeVerifyFailed(c.version, verify.stdout.trim() || verify.stderr.trim()));
-      }
-    }
-    const memory = claudeCodeUserMemory(this.#cfg.sandbox.containerWorkspaceDir, this.#cfg.sandbox.containerCodexHome);
-    const seeded = await this.execInSandbox(["sh", "-c", 'mkdir -p "$1" && cat > "$1/CLAUDE.md"', "sh", c.configDir], {
-      user,
-      stdin: memory,
-      timeoutMs: 30_000,
-    });
-    if (seeded.code !== 0) throw new Error(t().sandbox.claudeConfigFailed(seeded.stderr.trim()));
+    await cli.ensureClaudeCli(this.#ctx);
   }
 
   /** Whether the Claude Code session file for this UUID has been written yet. */
   async claudeSessionExists(sessionId: string): Promise<boolean> {
-    if (!/^[0-9a-f-]{36}$/.test(sessionId)) return false;
-    const res = await this.execInSandbox(
-      [
-        "find",
-        path.posix.join(this.#cfg.claudeCode.configDir, "projects"),
-        "-maxdepth",
-        "2",
-        "-name",
-        `${sessionId}.jsonl`,
-      ],
-      { timeoutMs: 30_000 },
-    );
-    return res.code === 0 && res.stdout.trim().length > 0;
+    return await cli.claudeSessionExists(this.#ctx, sessionId);
   }
 
   /** Last resort after an unanswered interrupt: the CLI's argv carries its session UUID. */
@@ -798,346 +371,47 @@ finally:
       .catch(failed);
   }
 
-  /**
-   * Run a one-shot command inside the sandbox (fixed argv, no shell expansion by
-   * us). `stdin` is only ever control-plane content, never user input.
-   */
-  /**
-   * Disconnect the image's own browser clients from Chromium. python-server's
-   * browser API and mcp-server-browser attach with unpatched Playwright/Puppeteer
-   * the first time they are used (the browser wake path does so) and never let
-   * go; while attached, sites detect every page of the browser as automated.
-   * Both reconnect on their next use. python-server also serves the terminal (a
-   * long-lived websocket that its session list does not show), so it is
-   * restarted only with no connection to it and no shell command running.
-   * A client counts as attached only when a socket to Chromium's debugging port
-   * belongs to its own process tree: counting processes or sockets instead let
-   * the lazily connecting tab server hide an attached mcp-server-browser, or its
-   * short-lived sockets trigger a needless restart. "Running" shell statuses are
-   * the set idle.ts's RUNNING_SHELL uses; any other status is finished, so a
-   * session that ended some other way never keeps python-server attached.
-   * Returns what restarted.
-   */
+  /** Disconnect the image's own browser clients from Chromium; returns what restarted. containerBrowser.ts. */
   async dropImageCdpClients(): Promise<string[]> {
-    const script = `set -u
-# The clients run as the sandbox user, and this root lacks the capability to see other users'
-# sockets: ask as that user, or no socket ever shows its owner.
-cdp=" $(runuser -u "$1" -- ss -tnpH state established "( dport = :9222 )" | grep -o "pid=[0-9]*" | cut -d= -f2 | tr "\\n" " ")"
-# A supervised program and every process under it (its CDP client may be a child).
-tree() {
-  all=$(supervisorctl pid "$1" 2>/dev/null || true); case "$all" in ""|0|*[!0-9]*) return;; esac
-  new=$all
-  while [ -n "$new" ]; do new=$(ps -eo pid=,ppid= | awk -v p=" $new " 'index(p, " " $2 " ") { printf "%s ", $1 }'); all="$all $new"; done
-  echo "$all"
-}
-attached() { for p in $(tree "$1"); do case "$cdp " in *" $p "*) return 0;; esac; done; return 1; }
-if attached mcp-server-browser; then supervisorctl restart mcp-server-browser >/dev/null 2>&1 && echo mcp-server-browser; fi
-if attached python-server; then
-  busy=$(curl -s -m 5 http://127.0.0.1:8091/v1/shell/sessions | python3 -c 'import json,sys; s=json.load(sys.stdin)["data"]["sessions"].values(); print(sum(1 for v in s if v.get("status") in ("running", "no_change_timeout")))' 2>/dev/null || echo unknown)
-  clients=$(ss -tnH state established "( sport = :8091 )" | wc -l)
-  # A signal, not restart: a client-side stop-then-start cut off mid-stop leaves it stopped; autorestart brings it back.
-  # Return once the new one answers, as restart did: the caller goes on to use it.
-  if [ "$busy" = 0 ] && [ "$clients" = 0 ]; then
-    old=$(supervisorctl pid python-server 2>/dev/null || true)
-    if supervisorctl signal TERM python-server >/dev/null 2>&1; then
-      i=0
-      while [ $i -lt 60 ]; do
-        new=$(supervisorctl pid python-server 2>/dev/null || true)
-        case "$new" in ""|0|"$old"|*[!0-9]*) ;; *) curl -s -m 2 -o /dev/null http://127.0.0.1:8091/v1/shell/sessions >/dev/null 2>&1 && break ;; esac
-        sleep 1; i=$((i + 1))
-      done
-      echo python-server
-    fi
-  fi
-fi`;
-    const res = await this.execInSandbox(["sh", "-c", script, "sh", this.#cfg.sandbox.containerUser], {
-      timeoutMs: 120_000,
-      user: "root",
-    });
-    return res.stdout
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
+    return await browser.dropImageCdpClients(this.#ctx);
   }
 
-  /**
-   * Unpack the configured Chromium packages into the root-managed tool directory,
-   * once: a present build answers immediately. Every download must match its
-   * pinned SHA-256, and the tree is built beside the target before replacing it;
-   * builds from other configurations are removed once no process runs from them
-   * (deleting a running browser's files hangs it). Returns the browser and the
-   * library directory it needs, or null on another CPU architecture.
-   */
+  /** Unpack the configured Chromium build once; null on another CPU architecture. containerBrowser.ts. */
   async ensureBrowserBuild(build: {
     packages: Array<{ url: string; sha256: string }>;
     arch: string;
   }): Promise<{ binary: string; libraryPath: string } | null> {
-    if (
-      !build.packages.length ||
-      build.packages.some((p) => !/^[a-f0-9]{64}$/.test(p.sha256) || !/^https:\/\//.test(p.url))
-    ) {
-      throw new Error("Invalid browser build package list");
-    }
-    const id = createHash("sha256")
-      .update(build.packages.map((p) => p.sha256).join(","))
-      .digest("hex")
-      .slice(0, 12);
-    const dir = path.posix.join(this.#cfg.browser.toolDir, `chromium-${id}`);
-    const script = `set -eu
-arch=$1 dir=$2; shift 2
-[ "$(uname -m)" = "$arch" ] || { echo other-arch; exit 0; }
-# A fresh container has no tool directory yet (the browser helper creates it later).
-mkdir -p "$(dirname "$dir")"
-if [ ! -x "$dir/root/usr/lib/chromium/chromium" ]; then
-  tmp=$(mktemp -d "$dir.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
-  while [ $# -gt 0 ]; do
-    curl -fsSL --retry 2 -o "$tmp/pkg.deb" "$1"
-    echo "$2  $tmp/pkg.deb" | sha256sum -c - >/dev/null
-    dpkg-deb -x "$tmp/pkg.deb" "$tmp/root"
-    rm -f "$tmp/pkg.deb"; shift 2
-  done
-  chmod -R a+rX "$tmp"; rm -rf "$dir"; mv "$tmp" "$dir"
-fi
-# A build the running browser still uses goes on a later start, once the browser has moved off it.
-# chromium-<id>.XXXXXX is another start's download in progress (its own trap removes it).
-for old in "$(dirname "$dir")"/chromium-*; do
-  case "\${old##*/}" in *.*) continue;; esac
-  [ "$old" = "$dir" ] || grep -qsF "$old/" /proc/[0-9]*/cmdline || rm -rf "$old"
-done
-# One a killed start left behind goes once nothing has touched it for an hour.
-find "$(dirname "$dir")" -maxdepth 1 -name "chromium-*.*" -mmin +60 -exec rm -rf {} + || true
-LD_LIBRARY_PATH="$dir/root/usr/lib/aarch64-linux-gnu" "$dir/root/usr/lib/chromium/chromium" --version >/dev/null
-echo "$dir"`;
-    const args = build.packages.flatMap((p) => [p.url, p.sha256]);
-    const res = await this.execInSandbox(["sh", "-c", script, "sh", build.arch, dir, ...args], {
-      user: "root",
-      timeoutMs: 600_000,
-    });
-    const out = res.stdout.trim().split("\n").pop() ?? "";
-    if (res.code !== 0 || !out)
-      throw new Error(`Cannot install the browser build: ${(res.stderr || res.stdout).trim().slice(0, 300)}`);
-    if (out === "other-arch") return null;
-    return { binary: `${out}/root/usr/lib/chromium/chromium`, libraryPath: `${out}/root/usr/lib/aarch64-linux-gnu` };
+    return await browser.ensureBrowserBuild(this.#ctx, build);
   }
 
-  /**
-   * Make the sandbox Chromium present itself consistently, so sites do not take it
-   * for a bot: the image spoofs a Mac user agent on a Linux browser (the page reads
-   * `Linux x86_64` and the client hints disagree with the UA), pins a Singapore time
-   * zone behind a US address, turns the GPU off so WebGL is missing, and runs with
-   * site isolation off, which stalls Cloudflare's challenge. The image
-   * rewrites the browser config on every container start, so this runs whenever the
-   * sandbox comes up: it keeps Chromium's own (Linux) user agent, uses `timezone`,
-   * enables WebGL (software rendering, left to ANGLE's own choice: forcing SwiftShader
-   * also stalls Cloudflare), restores site isolation and sends the TLS extension
-   * current Chrome sends; a running Chromium that still carries the
-   * old identity is stopped gracefully and the image's supervisor starts it again
-   * with the new config. `build` is the browser to run (a newer build from
-   * `ensureBrowserBuild`, or null for the image's own); before a running profile first moves
-   * to another binary it is archived to `backupPath`, since a newer Chromium
-   * upgrades the profile in a way the old one cannot open. Returns true when
-   * Chromium was restarted.
-   */
-  /**
-   * Keep cookies when the browser exits. The image copies its own Preferences over
-   * the profile's on every container start, and they keep cookies for the session
-   * only: every browser exit (a deploy, an identity check, an idle stop) deleted
-   * every cookie and signed the person out of every site. A managed policy outranks
-   * those Preferences, survives the copy, and Chromium reloads its policy directory
-   * while running. True when the file changed.
-   */
-  async keepBrowserCookies(file = "/etc/chromium/policies/managed/pa-cookies.json"): Promise<boolean> {
-    const body = `${JSON.stringify({ DefaultCookiesSetting: 1 })}\n`;
-    const read = await this.execInSandbox(["cat", file], { user: "root", timeoutMs: 20_000 });
-    if (read.code === 0 && read.stdout === body) return false;
-    const write = await this.execInSandbox(
-      [
-        "python3",
-        "-c",
-        "import os,sys; p=sys.argv[1]; os.makedirs(os.path.dirname(p), exist_ok=True); t=p+'.pa-tmp'; open(t,'w').write(sys.stdin.read()); os.chmod(t,0o644); os.replace(t,p)",
-        file,
-      ],
-      { user: "root", stdin: body, timeoutMs: 20_000 },
-    );
-    if (write.code !== 0) throw new Error(`browser cookie policy not written: ${write.stderr.trim()}`);
-    return true;
+  /** Keep cookies when the browser exits, through a managed policy; containerBrowser.ts. */
+  async keepBrowserCookies(file?: string): Promise<boolean> {
+    return await browser.keepBrowserCookies(this.#ctx, file);
   }
 
-  /**
-   * Make the desktop work from a phone (see novncPatch): one keyboard tap types
-   * one key, and a long press holds the left button. The image stays pinned; its
-   * noVNC files are patched in place once per container. True when a file changed.
-   */
+  /** Make the desktop work from a phone; containerBrowser.ts. */
   async patchNoVnc(): Promise<boolean> {
-    // Imported modules first, then the files that load them under their new URLs.
-    const rfb = await this.#patchFile(NOVNC_RFB_PATH, patchNoVncRfb);
-    const ui = await this.#patchFile(NOVNC_UI_PATH, patchNoVncUi);
-    const page = await this.#patchFile(NOVNC_HTML_PATH, patchNoVncHtml);
-    return rfb || ui || page;
+    return await browser.patchNoVnc(this.#ctx);
   }
 
-  /** From the next container start on, a released browser is not started at boot (browserBoot.ts). */
+  /** From the next container start on, a released browser is not started at boot; containerBrowser.ts. */
   async patchBrowserBoot(): Promise<boolean> {
-    return await this.#patchFile(GEM_INIT_PATH, patchGemInit, 0o755);
+    return await browser.patchBrowserBoot(this.#ctx);
   }
 
-  /** Rewrite one root-owned file in the container through `patch`; true when it changed. */
-  async #patchFile(file: string, patch: (source: string) => string | null, mode = 0o644): Promise<boolean> {
-    const read = await this.execInSandbox(["cat", file], { user: "root", timeoutMs: 20_000 });
-    if (read.code !== 0) throw new Error(`${file} not readable: ${read.stderr.trim()}`);
-    const patched = patch(read.stdout);
-    if (patched === null) throw new Error(`${file} is not the version the patch knows`);
-    if (patched === read.stdout) return false;
-    const write = await this.execInSandbox(
-      [
-        "python3",
-        "-c",
-        "import os,sys; p=sys.argv[1]; t=p+'.pa-tmp'; open(t,'wb').write(sys.stdin.buffer.read()); os.chmod(t,int(sys.argv[2],8)); os.replace(t,p)",
-        file,
-        mode.toString(8),
-      ],
-      { user: "root", stdin: patched, timeoutMs: 20_000 },
-    );
-    if (write.code !== 0) throw new Error(`${file} not patched: ${write.stderr.trim()}`);
-    return true;
-  }
-
+  /** Make the sandbox Chromium present itself consistently; true when it was restarted. containerBrowser.ts. */
   async alignBrowserIdentity(
     timezone: string,
     build: { binary: string; libraryPath: string } | null = null,
-    backupPath = path.posix.join(
-      this.#cfg.sandbox.containerCodexHome,
-      "pa-browser",
-      "profile-before-browser-change.tgz",
-    ),
+    backupPath?: string,
   ): Promise<boolean> {
-    const script = `
-import json, os, shlex, signal, socket, sys, tarfile
-path = '/var/run/gem/browser-supervisor.json'
-if not os.path.exists(path): print('absent'); raise SystemExit(0)
-config = json.load(open(path))
-browser = config.get('browser') or {}
-tz, binary, libs, backup = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-# Cloudflare's challenge stalls with ANGLE forced onto SwiftShader or with site isolation off.
-DROP = ('--disable-gpu', '--use-angle=swiftshader', '--disable-site-isolation-trials')
-# The TLS extension current Chrome on Linux sends; without it eBay refuses the handshake.
-PAD = 'AddTLSServerHandshakePadding'
-# A page a tab navigated away from stays alive in the back/forward cache, its ad
-# iframes' processes and all; agents hop sites in one tab and never go back.
-NO_BFCACHE = 'BackForwardCache'
-old = list(browser.get('args') or [])
-old_binary = browser.get('binary')
-args, zoned, featured, disabled = [], False, False, False
-for a in old:
-    if a.startswith('--user-agent=') or a in DROP: continue
-    if a.startswith('--time-zone-for-testing='):
-        if zoned: continue
-        a, zoned = '--time-zone-for-testing=' + tz, True
-    if a.startswith('--enable-features='):
-        feats = [f for f in a.split('=', 1)[1].split(',') if f]
-        if PAD not in feats: feats.append(PAD)
-        a, featured = '--enable-features=' + ','.join(feats), True
-    if a.startswith('--disable-features='):
-        feats = [f for f in a.split('=', 1)[1].split(',') if f]
-        if NO_BFCACHE not in feats: feats.append(NO_BFCACHE)
-        a, disabled = '--disable-features=' + ','.join(feats), True
-    args.append(a)
-if not zoned: args.append('--time-zone-for-testing=' + tz)
-if not featured: args.append('--enable-features=' + PAD)
-if not disabled: args.append('--disable-features=' + NO_BFCACHE)
-for flag in ('--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'):
-    if flag not in args: args.append(flag)
-env = dict(browser.get('env') or {})
-env['TZ'] = tz
-if libs: env['LD_LIBRARY_PATH'] = libs
-else: env.pop('LD_LIBRARY_PATH', None)
-if args != old or env != (browser.get('env') or {}) or old_binary != binary:
-    browser['args'] = args
-    browser['env'] = env
-    browser['binary'] = binary
-    config['browser'] = browser
-    with open(path + '.tmp', 'w') as f: json.dump(config, f, indent=2)
-    os.chmod(path + '.tmp', 0o644)
-    os.replace(path + '.tmp', path)
-# Chrome-branded builds read managed policies from their own directory.
-try:
-    if not os.path.lexists('/etc/opt/chrome/policies') and os.path.isdir('/etc/chromium/policies'):
-        os.makedirs('/etc/opt/chrome', exist_ok=True)
-        os.symlink('/etc/chromium/policies', '/etc/opt/chrome/policies')
-except OSError:
-    pass
-# Restart only a running Chromium that still carries the old identity or binary.
-profile = browser.get('user_data_dir')
-def configured_executable(entry):
-    resolved = os.path.realpath(entry)
-    # The Intel deployment's root-owned launcher exports its native libraries
-    # and execs Chromium. Its path never appears in Chromium's argv. Read only
-    # this simple launcher shape; do not run a shell or guess unknown scripts.
-    try:
-        info = os.stat(resolved)
-        if info.st_uid != 0 or info.st_mode & 0o022: return resolved
-        with open(resolved, 'rb') as f: raw = f.read(4097)
-        if len(raw) > 4096 or not raw.startswith(b'#!/bin/sh\\n'): return resolved
-        lines = [line.strip() for line in raw.decode().splitlines() if line.strip()]
-        if len(lines) != 3 or not lines[1].startswith('export LD_LIBRARY_PATH='): return resolved
-        command = shlex.split(lines[2])
-        if len(command) != 3 or command[0] != 'exec' or command[2] != '$@' or not os.path.isabs(command[1]): return resolved
-        target = os.path.realpath(command[1])
-        info = os.stat(target)
-        if info.st_uid == 0 and not info.st_mode & 0o022: return target
-    except (OSError, UnicodeError, ValueError):
-        pass
-    return resolved
-want = configured_executable(binary)
-stale, moving = [], False
-# A profile carried over from a recreated container still holds that container's
-# lock (<hostname>-<pid>); Chromium then refuses it as in use on another computer
-# and never opens CDP. Only this container mounts the profile, so the lock is dead.
-foreign = False
-if profile:
-    try:
-        holder = os.readlink(os.path.join(profile, 'SingletonLock'))
-    except OSError:
-        holder = None
-    if holder and holder.rsplit('-', 1)[0] != socket.gethostname():
-        foreign = True
-        for name in ('SingletonLock', 'SingletonCookie', 'SingletonSocket'):
-            try: os.unlink(os.path.join(profile, name))
-            except OSError: pass
-for pid in (os.listdir('/proc') if os.path.isdir('/proc') else []):
-    if not pid.isdigit(): continue
-    try: raw = open('/proc/%s/cmdline' % pid, 'rb').read()
-    except OSError: continue
-    # Chromium may rewrite its argv into one space-joined string.
-    cmd = [x for x in raw.split(b'\\0') if x]
-    if len(cmd) == 1: cmd = cmd[0].split(b' ')
-    if not cmd or os.path.basename(cmd[0]) not in (b'chrome', b'chromium') or any(x.startswith(b'--type=') for x in cmd): continue
-    if not profile or ('--user-data-dir=' + profile).encode() not in cmd: continue
-    other = os.path.realpath(cmd[0].decode()) != want
-    moving = moving or other
-    padded = any(x.startswith(b'--enable-features=') and PAD.encode() in x.split(b'=', 1)[1].split(b',') for x in cmd)
-    cached = not any(x.startswith(b'--disable-features=') and NO_BFCACHE.encode() in x.split(b'=', 1)[1].split(b',') for x in cmd)
-    if foreign or other or not padded or cached or any(x.startswith(b'--user-agent=') or x.decode() in DROP for x in cmd) or (b'--time-zone-for-testing=' + tz.encode()) not in cmd:
-        stale.append(int(pid))
-if moving and not os.path.exists(backup):
-    os.makedirs(os.path.dirname(backup), exist_ok=True)
-    skip = ('Singleton', 'Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'DawnCache')
-    with tarfile.open(backup + '.tmp', 'w:gz') as tar:
-        tar.add(profile, arcname='browser', filter=lambda t: None if os.path.basename(t.name).startswith(skip) else t)
-    os.chmod(backup + '.tmp', 0o600)
-    os.replace(backup + '.tmp', backup)
-for pid in stale: os.kill(pid, signal.SIGTERM)
-print('restarted' if stale else 'same')
-`;
-    const result = await this.execInSandbox(
-      ["python3", "-c", script, timezone, build?.binary ?? IMAGE_BROWSER, build?.libraryPath ?? "", backupPath],
-      { user: "root", timeoutMs: 120_000 },
-    );
-    if (result.code !== 0)
-      throw new Error(`Cannot align the sandbox browser: ${result.stderr.trim() || result.stdout.trim()}`);
-    return result.stdout.trim() === "restarted";
+    return await browser.alignBrowserIdentity(this.#ctx, timezone, build, backupPath);
   }
 
+  /**
+   * Run a one-shot command inside the sandbox (fixed argv, no shell expansion by
+   * us). `stdin` is only ever control-plane content, never user input.
+   */
   async execInSandbox(
     argv: string[],
     opts: { timeoutMs?: number; user?: string; stdin?: string } = {},
