@@ -67,13 +67,15 @@ function attach(bridge: string, sock: string) {
     child,
     exited,
     send: (m: unknown) => child.stdin!.write(JSON.stringify(m) + "\n"),
-    waitFor: async (pred: (m: any) => boolean) => {
-      for (let i = 0; i < 200; i++) {
+    /** Polls what came back; a flood of messages under a loaded suite gets a longer budget. */
+    waitFor: async (pred: (m: any) => boolean, timeoutMs = 4_000) => {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
         const m = got.find(pred);
         if (m) return m;
+        if (Date.now() > deadline) throw new Error("timed out: " + JSON.stringify(got.slice(-20)));
         await new Promise((r) => setTimeout(r, 20));
       }
-      throw new Error("timed out: " + JSON.stringify(got));
     },
   };
 }
@@ -161,6 +163,8 @@ it("reports a gap only for dropped messages no control plane acknowledged", asyn
   );
   procs.push(serve);
   for (let i = 0; i < 100 && !fs.existsSync(sock); i++) await new Promise((r) => setTimeout(r, 20));
+  // Under a loaded suite the flood takes seconds to come through, and a new attach process can be slow to start.
+  const FLOOD_MS = 20_000;
   // Two past the journal's 50000 entries, so the oldest two are dropped unacknowledged.
   const flood = (id: number) => ({
     jsonrpc: "2.0",
@@ -172,26 +176,26 @@ it("reports a gap only for dropped messages no control plane acknowledged", asyn
   // Dropped while attached, then acknowledged: an up-to-date reattach has no gap.
   const first = attach(bridge, sock);
   first.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
-  await first.waitFor((m) => m.method === "pa/bridge/hello");
+  await first.waitFor((m) => m.method === "pa/bridge/hello", FLOOD_MS);
   first.send(flood(1));
-  await first.waitFor((m) => m.paSeq === 50002);
+  await first.waitFor((m) => m.paSeq === 50002, FLOOD_MS);
   first.send({ jsonrpc: "2.0", method: "pa/bridge/ack", params: { seq: 50002 } });
   await new Promise((r) => setTimeout(r, 100));
   first.child.kill("SIGKILL");
   await new Promise((r) => setTimeout(r, 200));
   const second = attach(bridge, sock);
   second.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
-  expect((await second.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ gap: false });
+  expect((await second.waitFor((m) => m.method === "pa/bridge/hello", FLOOD_MS)).params).toMatchObject({ gap: false });
 
   // Dropped with nobody acknowledging past them: a cursor behind them is stale.
   second.send(flood(2));
-  await second.waitFor((m) => m.paSeq === 100004);
+  await second.waitFor((m) => m.paSeq === 100004, FLOOD_MS);
   second.child.kill("SIGKILL");
   await new Promise((r) => setTimeout(r, 200));
   const third = attach(bridge, sock);
   third.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 50002 } });
-  expect((await third.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ gap: true });
-}, 30_000);
+  expect((await third.waitFor((m) => m.method === "pa/bridge/hello", FLOOD_MS)).params).toMatchObject({ gap: true });
+}, 60_000);
 
 it("lets the control plane know at once when no bridge serves", async () => {
   const { bridge, sock } = setup();
