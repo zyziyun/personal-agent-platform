@@ -1288,7 +1288,7 @@ App 端在 `src/ui/tauri/src-tauri/gen/android/app/src/main/java/dev/personalage
   可选 `title`、`note`（出处与截至时间）、`unit` / `unitRight`。解析与限额在 `src/ui/src/chartBlocks.ts`（每图 ≤2000 点、≤8 个系列），格式不对时按普通代码块显示。
 - **交互**：点按（桌面悬停）显示当天数值；超过 60 根时底部出现滑块拖看更早的数据（不拦截页面滚动）；跟随深浅主题重绘；「保存图片」导出 PNG。
 - **安全**：所有文字都画在画布上，提示框用 richText 模式，执行器写的内容不会成为主站上的 HTML。图表库按需加载（首次出现图表时才下载）。
-- 执行器规则见 `src/control/tasks/service.ts`「Data charts」；`pa-market history --chart` 直接输出可用的 K 线块。
+- 执行器规则见 `src/control/tasks/taskService/dispatch.ts`「Data charts」；`pa-market history --chart` 直接输出可用的 K 线块。
 
 ### 行情数据（A 股 / 港股 / 美股）
 

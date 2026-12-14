@@ -5,7 +5,7 @@
  * execution page the task is what matters, the brief is there on demand.
  *
  * Display only: it reads the shape the control plane writes (the dispatch
- * prompt in src/control/tasks/service.ts), and anything else is shown in full.
+ * prompt in src/control/tasks/taskService/dispatch.ts), and anything else is shown in full.
  */
 // The English prompts (under the Personal Agent name, and the Personal Agent one before it) and the Chinese ones written before them.
 const DISPATCH_HEADS = [
