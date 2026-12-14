@@ -972,6 +972,16 @@ it("a collaborator's agent maintains a page through its API: instructions, files
     ).text(),
   ) as { updatedAt: number; updatedBy: string };
   expect(v2.updatedBy).toBe("Rui's agent");
+  // force is the owner's alone: a collaborator naming the version it pulled before v2 is still refused.
+  expect(
+    (
+      await pub("/u/owner/share/team-board/.api", {
+        method: "POST",
+        headers: auth,
+        body: { files: v2files, baseUpdatedAt: v1.updatedAt, force: true },
+      })
+    ).status,
+  ).toBe(409);
   // Without a title the page keeps its own; a title is one line.
   expect(store.page("owner_1", "team-board")!.title).toBe("Team board");
   const v2b = JSON.parse(
