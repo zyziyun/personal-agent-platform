@@ -4,7 +4,7 @@ export const vault: typeof zh = {
     title: "Contraseñas",
     count: (n: number) => `${n} ${n === 1 ? "cuenta" : "cuentas"}`,
     loading: "Cargando…",
-    hint: "Cuando la IA llega a una página de acceso, usa las cuentas guardadas aquí. El sistema escribe la contraseña directamente en esa página; la IA nunca la ve. Los sitios guardados como «Acceder con Google» no almacenan contraseña: la IA pulsa el botón de Google y usa la cuenta conectada en el navegador. Si no has guardado el sitio, la tarjeta de la tarea te pedirá los datos una vez; también puedes omitirlo y escribirlos tú en el navegador. Una cuenta solo se rellena en el sitio para el que se guardó y sus subdominios.",
+    hint: "Cuando la IA llega a una página de acceso, usa las cuentas guardadas aquí. El sistema escribe la contraseña directamente en esa página; la IA nunca la ve. Los sitios guardados como «Acceder con Google» no almacenan contraseña: la IA pulsa el botón de Google y usa la cuenta conectada en el navegador. Si no has guardado el sitio, la tarjeta de la tarea te pedirá los datos una vez; también puedes omitirlo y escribirlos tú en el navegador. Una cuenta solo se rellena en el sitio para el que se guardó y sus subdominios, con el mismo esquema y puerto: un sitio guardado sin http:// es solo https.",
     add: "Añadir cuenta",
     edit: "Editar cuenta",
     emptyTitle: "Aún no hay cuentas guardadas",

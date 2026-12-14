@@ -1,5 +1,5 @@
 import type { LoginStep } from "../browser/tabs.js";
-import { siteCovers } from "../vault.js";
+import { siteCovers, siteOfUrl } from "../vault.js";
 
 /**
  * The password manager's sign-in in the AI's Chrome on the user's Mac. It runs
@@ -121,7 +121,7 @@ function findScript(
   if (action === "focus-password" && type !== "password") return { error: "not_password", type: type || "text" };
   el.focus();
   if (typeof el.select === "function") el.select();
-  return { ok: document.activeElement === el, host: location.hostname };
+  return { ok: document.activeElement === el, url: location.href };
 }`;
 }
 
@@ -178,7 +178,7 @@ export async function runMacLogin(
       ok?: boolean;
       error?: string;
       type?: string;
-      host?: string;
+      url?: string;
     } | null;
   const type = async (selector: string, value: string, isPassword: boolean): Promise<string | null> => {
     const found = await act(selector, isPassword ? "focus-password" : "focus");
@@ -186,8 +186,9 @@ export async function runMacLogin(
       return `does not point at a password box (type=${found.type}); the password only goes into a password box`;
     if (!found?.ok) return found?.error ?? "the box could not be focused";
     // An account is only ever typed into the site it was saved for, wherever the steps led.
-    if (!found.host || !siteCovers(plan.site, found.host.toLowerCase()))
-      return `the page is on ${found.host || "another page"}, not ${plan.site}; nothing was typed`;
+    const site = found.url ? siteOfUrl(found.url) : null;
+    if (!site || !siteCovers(plan.site, site))
+      return `the page is on ${site || "another page"}, not ${plan.site}; nothing was typed`;
     await run("type_text", { text: value });
     return null;
   };

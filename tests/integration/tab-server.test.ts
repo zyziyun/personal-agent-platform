@@ -1054,7 +1054,8 @@ it.skipIf(!hasChromium)(
       )
         await new Promise((r) => setTimeout(r, 50));
     };
-    const cred = { site: "127.0.0.1", username: "max@example.com", password: SECRET };
+    // An http page on a port: the vault saves and passes the origin itself.
+    const cred = { site: origin, username: "max@example.com", password: SECRET };
     try {
       // Nothing is typed unless the task's agent asked for it.
       const tab = tabIdOf(await call("V", "browser_navigate", { url: `${origin}/login` }))!;
@@ -1062,10 +1063,19 @@ it.skipIf(!hasChromium)(
 
       const waiting = ask("V");
       await asked("V");
-      expect((await records("V"))[0]?.request).toMatchObject({ kind: "login", site: "127.0.0.1" });
+      expect((await records("V"))[0]?.request).toMatchObject({ kind: "login", site: origin });
       // Another task's key, and an account saved for another site, are both refused.
       expect((await login({ key: "OTHER", tab, ...cred })).status).toBe(404);
       expect((await login({ key: "V", tab, ...cred, site: "example.com" })).body.error).toBe("site_changed");
+      // The same host saved bare (https only), over https, or on another port: refused, nothing typed.
+      const port = Number(new URL(origin).port);
+      for (const other of [
+        "127.0.0.1",
+        `https://127.0.0.1:${port}`,
+        `http://127.0.0.1:${port + 1}`,
+        "http://127.0.0.1",
+      ])
+        expect((await login({ key: "V", tab, ...cred, site: other })).body.error, other).toBe("site_changed");
       expect(received).toEqual([]);
       expect((await login({ key: "V", tab, ...cred })).body.result).toBe("submitted");
       const answered = await waiting;
@@ -1125,7 +1135,7 @@ it.skipIf(!hasChromium)(
         (await login({ key: "V", tab, site: "example.com", method: "google", username: "max@gmail.com" })).body.error,
       ).toBe("site_changed");
       expect(
-        (await login({ key: "V", tab, site: "127.0.0.1", method: "google", username: "max@gmail.com" })).body.result,
+        (await login({ key: "V", tab, site: origin, method: "google", username: "max@gmail.com" })).body.result,
       ).toBe("google");
       const told = text(await google);
       expect(told).toContain("Sign in with Google");
@@ -1186,7 +1196,7 @@ it.skipIf(!hasChromium)(
       )
         await new Promise((r) => setTimeout(r, 50));
     };
-    const cred = { site: "127.0.0.1", username: "max@example.com", password: SECRET };
+    const cred = { site: origin, username: "max@example.com", password: SECRET };
     const good = [
       { action: "click", selector: "#open" },
       { action: "click", selector: "text=Password login" },
@@ -1399,7 +1409,7 @@ it.skipIf(!hasChromium)(
       ];
       const waiting = call("VL", "browser_login", { steps });
       await expect.poll(async () => (await records("VL"))[0]?.request).toMatchObject({ kind: "login" });
-      const cred = { key: "VL", tab, site: "127.0.0.1", username: "max", password: "pw-1" };
+      const cred = { key: "VL", tab, site: site.origin, username: "max", password: "pw-1" };
       const first = login(cred);
       await sleep(300);
       expect((await login(cred)).status).toBe(409);

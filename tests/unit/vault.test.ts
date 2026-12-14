@@ -60,7 +60,7 @@ describe("password vault", () => {
 
   it("matches a page to the site an account was saved for, subdomains included, look-alikes not", () => {
     expect(normalizeSite("  Accounts.Google.com ")).toBe("accounts.google.com");
-    expect(normalizeSite("https://example.com:8443/path?x=1")).toBe("example.com");
+    expect(normalizeSite("https://example.com/path?x=1")).toBe("example.com");
     for (const bad of ["", "not a host", "exa mple.com/login", "-bad-.com", 5, null])
       expect(normalizeSite(bad), String(bad)).toBeNull();
     expect(siteOfUrl("https://www.github.com/login")).toBe("www.github.com");
@@ -75,6 +75,37 @@ describe("password vault", () => {
     vault.create({ site: "example.org", username: "max", password: "b" });
     expect(vault.matching("gist.github.com").map((e) => e.site)).toEqual(["github.com"]);
     expect(vault.matching("evilgithub.com")).toEqual([]);
+  });
+
+  it("never fills an https account into an http page, and keeps the port a site was saved with", () => {
+    // A bare host (every entry saved before sites kept a scheme) means https on the default port.
+    expect(normalizeSite("https://example.com:443/login")).toBe("example.com");
+    expect(normalizeSite("http://Intranet.lan:8080/login")).toBe("http://intranet.lan:8080");
+    expect(normalizeSite("http://intranet.lan:80")).toBe("http://intranet.lan");
+    expect(normalizeSite("https://example.com:8443/path?x=1")).toBe("https://example.com:8443");
+    expect(normalizeSite("ftp://example.com")).toBeNull();
+    expect(siteOfUrl("http://www.github.com/login")).toBe("http://www.github.com");
+    expect(siteOfUrl("https://github.com:8443/login")).toBe("https://github.com:8443");
+    // Scheme: an https-saved account is not typed into http, nor the other way round.
+    expect(siteCovers("github.com", siteOfUrl("http://github.com/login")!)).toBe(false);
+    expect(siteCovers("github.com", siteOfUrl("http://gist.github.com/login")!)).toBe(false);
+    expect(siteCovers("http://intranet.lan", siteOfUrl("https://intranet.lan/")!)).toBe(false);
+    expect(siteCovers("http://intranet.lan", siteOfUrl("http://wiki.intranet.lan/")!)).toBe(true);
+    // Port: it must be the one saved; no port saved means the default one.
+    expect(siteCovers("http://intranet.lan:8080", siteOfUrl("http://intranet.lan:8080/a")!)).toBe(true);
+    expect(siteCovers("http://intranet.lan:8080", siteOfUrl("http://intranet.lan:9090/a")!)).toBe(false);
+    expect(siteCovers("http://intranet.lan:8080", siteOfUrl("http://intranet.lan/a")!)).toBe(false);
+    expect(siteCovers("github.com", siteOfUrl("https://github.com:8443/login")!)).toBe(false);
+    expect(siteCovers("https://github.com:8443", siteOfUrl("https://github.com/login")!)).toBe(false);
+    expect(siteCovers("github.com", "")).toBe(false);
+    vault.create({ site: "github.com", username: "max", password: "a" });
+    vault.create({ site: "http://intranet.lan:8080", username: "max", password: "b" });
+    expect(vault.matching(siteOfUrl("https://github.com/login")!).map((e) => e.site)).toEqual(["github.com"]);
+    expect(vault.matching(siteOfUrl("http://github.com/login")!)).toEqual([]);
+    expect(vault.matching(siteOfUrl("http://intranet.lan:8080/")!).map((e) => e.site)).toEqual([
+      "http://intranet.lan:8080",
+    ]);
+    expect(vault.matching(siteOfUrl("http://intranet.lan:8081/")!)).toEqual([]);
   });
 
   it("edits and removes accounts, and refuses what it cannot store", () => {

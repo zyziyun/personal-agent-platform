@@ -5,7 +5,7 @@ export const vault: typeof zh = {
     title: "Passwords",
     count: (n: number) => `${n} account${n === 1 ? "" : "s"}`,
     loading: "Loading…",
-    hint: "When the AI reaches a sign-in page, it signs in with the accounts saved here. The system types the password straight into that site's page, so the AI never sees it. Sites saved as \"Sign in with Google\" store no password: the AI clicks the site's Google button and uses the Google account signed in to the browser. For a site you haven't saved, the task card asks you once; you can also skip and type it in the browser yourself. An account is only ever filled in on the site it was saved for and its subdomains.",
+    hint: "When the AI reaches a sign-in page, it signs in with the accounts saved here. The system types the password straight into that site's page, so the AI never sees it. Sites saved as \"Sign in with Google\" store no password: the AI clicks the site's Google button and uses the Google account signed in to the browser. For a site you haven't saved, the task card asks you once; you can also skip and type it in the browser yourself. An account is only ever filled in on the site it was saved for and its subdomains, over the same scheme and port: a site saved without http:// is https only.",
     add: "Add account",
     edit: "Edit account",
     emptyTitle: "No saved accounts yet",

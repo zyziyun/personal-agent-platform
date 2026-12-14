@@ -24,7 +24,7 @@ import { t } from "./i18n/index.js";
 export type VaultMethod = "password" | "google";
 export interface VaultEntry {
   id: string;
-  /** Host the account belongs to; it covers that host and its subdomains. */
+  /** Site the account belongs to (see `siteCovers`): a bare host is https only; it covers that host and its subdomains. */
   site: string;
   method: VaultMethod;
   /** The account name; for Google, the Google account to pick (may be empty: the browser's own). */
@@ -60,32 +60,64 @@ export const VAULT_MAX_ENTRIES = 200;
 const MAX_USERNAME = 200;
 const MAX_PASSWORD = 1000;
 
-/** A host from what a person typed (a host or a whole address), or null. */
+/**
+ * A saved site is where an account may be typed: a scheme, a host (which covers
+ * its subdomains) and a port. The plain form is a bare host, such as
+ * "github.com", and means https on the default port. Every entry saved before
+ * sites kept a scheme is in that form, so it is https only: such an account is
+ * never typed into an http page or a page on another port. Anything else is
+ * kept as the origin itself, such as "http://intranet.lan:8080".
+ */
+const SITE_HOST = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
+
+function siteOfParsed(u: URL): string | null {
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  const host = u.hostname.toLowerCase();
+  return u.protocol === "https:" && !u.port ? host : `${u.protocol}//${host}${u.port ? `:${u.port}` : ""}`;
+}
+
+function siteParts(site: string): { scheme: string; host: string; port: string } | null {
+  if (!site) return null;
+  if (!site.includes("://")) return { scheme: "https:", host: site, port: "" };
+  try {
+    const u = new URL(site);
+    return { scheme: u.protocol, host: u.hostname, port: u.port };
+  } catch {
+    return null;
+  }
+}
+
+/** A site from what a person typed (a host or a whole address), or null. A scheme or port typed is kept. */
 export function normalizeSite(input: unknown): string | null {
   if (typeof input !== "string") return null;
   const text = input.trim().toLowerCase();
   if (!text || text.length > 300) return null;
   try {
-    const host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `https://${text}`).hostname;
-    return /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/.test(host) ? host : null;
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `https://${text}`);
+    return SITE_HOST.test(u.hostname) ? siteOfParsed(u) : null;
   } catch {
     return null;
   }
 }
 
-/** The host of a web page, or null for anything that is not one. */
+/** The site of a web page, in the same form as a saved site, or null for anything that is not one. */
 export function siteOfUrl(url: string): string | null {
   try {
-    const u = new URL(url);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.hostname.toLowerCase() : null;
+    return siteOfParsed(new URL(url));
   } catch {
     return null;
   }
 }
 
-/** A saved site covers its own host and its subdomains, never a look-alike. */
-export function siteCovers(site: string, host: string): boolean {
-  return host === site || host.endsWith(`.${site}`);
+/**
+ * A saved site covers a page's site when the scheme and port are the same and
+ * the host is its own or a subdomain, never a look-alike.
+ */
+export function siteCovers(site: string, page: string): boolean {
+  const s = siteParts(site);
+  const p = siteParts(page);
+  if (!s || !p || s.scheme !== p.scheme || s.port !== p.port) return false;
+  return p.host === s.host || p.host.endsWith(`.${s.host}`);
 }
 
 function vaultMethod(input: unknown): VaultMethod {
@@ -185,8 +217,8 @@ export class Vault {
   }
 
   /** The accounts saved for the site a page is on. */
-  matching(host: string): VaultEntry[] {
-    return this.list().filter((e) => siteCovers(e.site, host));
+  matching(page: string): VaultEntry[] {
+    return this.list().filter((e) => siteCovers(e.site, page));
   }
 
   get(id: string): VaultEntry | null {
@@ -280,7 +312,7 @@ export class Vault {
   }
 
   /** The steps kept for the site a page is on (its own host first, then a parent domain). */
-  script(host: string): VaultScript | null {
+  script(page: string): VaultScript | null {
     const rows = this.#db
       .prepare("SELECT * FROM vault_scripts WHERE owner_id = ?")
       .all(this.#ownerId) as unknown as Array<{
@@ -292,7 +324,7 @@ export class Vault {
       last_note: string | null;
       updated_at: number;
     }>;
-    const row = rows.filter((r) => siteCovers(r.site, host)).sort((a, b) => b.site.length - a.site.length)[0];
+    const row = rows.filter((r) => siteCovers(r.site, page)).sort((a, b) => b.site.length - a.site.length)[0];
     return row
       ? {
           site: row.site,

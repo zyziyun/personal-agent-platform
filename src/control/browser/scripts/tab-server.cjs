@@ -540,9 +540,38 @@ function hostOf(url) {
   } catch { return ''; }
 }
 
-/** A saved site covers its own host and its subdomains. */
+/** A host covers itself and its subdomains. */
 function siteCovers(site, host) {
   return Boolean(site) && (host === site || host.endsWith(`.${site}`));
+}
+
+/**
+ * The site of a page in the vault's form (vault.ts siteOfUrl): a bare host for https on
+ * the default port, else the origin itself, such as "http://intranet.lan:8080".
+ */
+function siteOf(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    const host = u.hostname.toLowerCase();
+    return u.protocol === 'https:' && !u.port ? host : `${u.protocol}//${host}${u.port ? `:${u.port}` : ''}`;
+  } catch { return ''; }
+}
+
+function siteParts(site) {
+  if (!site) return null;
+  if (!site.includes('://')) return { scheme: 'https:', host: site, port: '' };
+  try { const u = new URL(site); return { scheme: u.protocol, host: u.hostname, port: u.port }; } catch { return null; }
+}
+
+/**
+ * A saved site covers a page when the scheme and port are the same and the host is its own or a
+ * subdomain. A bare saved host means https on the default port, so it never covers an http page.
+ */
+function siteMatches(site, page) {
+  const s = siteParts(String(site || ''));
+  const p = siteParts(page);
+  return Boolean(s && p && s.scheme === p.scheme && s.port === p.port && siteCovers(s.host, p.host));
 }
 
 /**
@@ -758,19 +787,19 @@ async function vaultLogin(body) {
   if (tab.locked) return { status: 409, body: { error: 'busy', message: 'The password manager is filling in the sign-in on this page; please wait' } };
   if (body.method === 'google') {
     // Nothing secret: the browser already holds the person's Google login. The agent uses the site's Google button.
-    if (!siteCovers(String(body.site || ''), hostOf(safeUrl(tab.page)))) return { status: 409, body: { error: 'site_changed', message: 'The page is no longer on this site' } };
+    if (!siteMatches(body.site, siteOf(safeUrl(tab.page)))) return { status: 409, body: { error: 'site_changed', message: 'The page is no longer on this site' } };
     tab.request = null;
     save();
     settleWaiters(tab.id, { login: 'google', account: typeof body.username === 'string' ? body.username.slice(0, 200) : '' });
     return { status: 200, body: { result: 'google' } };
   }
   if (typeof body.username !== 'string' || typeof body.password !== 'string' || !body.password || body.password.length > 1000 || body.username.length > 200) return { status: 400, body: { error: 'bad_request' } };
-  if (!siteCovers(String(body.site || ''), hostOf(safeUrl(tab.page)))) return { status: 409, body: { error: 'site_changed', message: 'The page is no longer on this site; nothing was filled in' } };
+  if (!siteMatches(body.site, siteOf(safeUrl(tab.page)))) return { status: 409, body: { error: 'site_changed', message: 'The page is no longer on this site; nothing was filled in' } };
   // The agent's steps for this request, else the steps kept for the site (from where they worked), else the guess.
   const own = Array.isArray(tab.request.steps) ? tab.request.steps : null;
   const kept = own ? null : loginSteps(body.steps);
   const steps = own || (Array.isArray(kept) ? kept : null);
-  const startUrl = own ? tab.request.url : (typeof body.startUrl === 'string' && siteCovers(String(body.site || ''), hostOf(body.startUrl)) ? body.startUrl : safeUrl(tab.page));
+  const startUrl = own ? tab.request.url : (typeof body.startUrl === 'string' && siteMatches(body.site, siteOf(body.startUrl)) ? body.startUrl : safeUrl(tab.page));
   tab.locked = true;
   let outcome;
   try {
@@ -1435,9 +1464,10 @@ const TOOLS = {
     },
     run: async (ctx, a, signal) => {
       const tab = await resolveTab(ctx, a.tab, 'write', false, true);
-      const site = hostOf(safeUrl(tab.page));
+      const site = siteOf(safeUrl(tab.page));
+      const host = hostOf(safeUrl(tab.page));
       if (!site) return { content: [{ type: 'text', text: 'The current tab is not a web page; first use browser_navigate to open the site you want to sign in to.' }], isError: true };
-      if (ownSite(site)) return { content: [{ type: 'text', text: `${site} ${OWN_SITE}` }], isError: true };
+      if (ownSite(host)) return { content: [{ type: 'text', text: `${host} ${OWN_SITE}` }], isError: true };
       if ((tab.loginTries || 0) >= MAX_LOGIN_TRIES) {
         return { content: [{ type: 'text', text: `Signing in to this site has failed ${tab.loginTries} times already. Do not call browser_login again: call browser_request_human to ask the user to sign in themselves in the browser, and say which step it got stuck on.` }], isError: true };
       }

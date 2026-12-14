@@ -187,14 +187,15 @@ it("signs in with the password manager in the Mac's Chrome, only on the saved si
       ((await listed.json()) as { result: { tools: Array<{ name: string }> } }).result.tools.map((t) => t.name),
     ).toEqual(expect.arrayContaining(["request_human", "browser_login", "browser_login_report"]));
 
-    // Nothing saved for the site: the person is asked instead.
+    // Nothing saved for the site: the person is asked instead. An account saved bare is https only, so it does not count here.
+    vault.create({ site: "login.example", username: USERNAME, password: PASSWORD });
     await agent("new_page", { url: login });
     const none = await agent("browser_login", { pageId: 1 });
     expect(none).toEqual({
       isError: true,
-      text: expect.stringMatching(/no account for login\.example.*request_human/s),
+      text: expect.stringMatching(/no account for http:\/\/login\.example:\d+.*request_human/s),
     });
-    vault.create({ site: "login.example", username: USERNAME, password: PASSWORD });
+    vault.create({ site: `http://login.example:${web.port}`, username: USERNAME, password: PASSWORD });
 
     // Only this task's page: another pageId is refused.
     expect((await agent("browser_login", { pageId: 7 })).text).toMatch(/pageId of the page this task opened/);
@@ -224,7 +225,9 @@ it("signs in with the password manager in the Mac's Chrome, only on the saved si
     });
     expect(away).toEqual({
       isError: true,
-      text: expect.stringMatching(/Step 3 .*elsewhere\.example, not login\.example; nothing was typed/s),
+      text: expect.stringMatching(
+        /Step 3 .*elsewhere\.example:\d+, not http:\/\/login\.example:\d+; nothing was typed/s,
+      ),
     });
     expect(web.posted).toEqual([]);
     expect(bridge.typed).not.toContain(PASSWORD);
@@ -249,7 +252,7 @@ it("signs in with the password manager in the Mac's Chrome, only on the saved si
       isError: false,
       text: expect.stringMatching(/Noted/),
     });
-    expect(vault.script("login.example")).toMatchObject({ steps, startUrl: login, successes: 1 });
+    expect(vault.script(`http://login.example:${web.port}`)).toMatchObject({ steps, startUrl: login, successes: 1 });
 
     // Next time the kept steps are used without the agent writing any, from where they worked.
     await agent("navigate_page", { pageId: 1, type: "url", url: `http://login.example:${web.port}/home` });
@@ -304,7 +307,7 @@ it("finds the sign-in form by itself when no steps are given, and empties the pa
       await runMacLogin(
         call,
         1,
-        { site: "login.example", steps: null, startUrl: "http://login.example/" },
+        { site: "http://login.example", steps: null, startUrl: "http://login.example/" },
         USERNAME,
         PASSWORD,
       ),
