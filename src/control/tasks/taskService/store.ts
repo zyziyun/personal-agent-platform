@@ -24,19 +24,11 @@ export class TaskStore {
     readonly agent: AgentManager,
   ) {}
   rows(): TaskRow[] {
-    return this.db
-      .prepare(
-        "SELECT * FROM tasks WHERE (? IS NULL OR conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)) ORDER BY created_at, id",
-      )
-      .all(this.cfg.runtimeUserId ?? null, this.cfg.runtimeUserId ?? null) as unknown as TaskRow[];
+    return this.ownedTasks("1", []);
   }
   /** rows() narrowed to some statuses (idx_tasks_status): the scheduler and the feed's wait reasons run often and need only these. */
   rowsWithStatus(...statuses: string[]): TaskRow[] {
-    return this.db
-      .prepare(
-        `SELECT * FROM tasks WHERE status IN (${statuses.map(() => "?").join(",")}) AND (? IS NULL OR conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)) ORDER BY created_at, id`,
-      )
-      .all(...statuses, this.cfg.runtimeUserId ?? null, this.cfg.runtimeUserId ?? null) as unknown as TaskRow[];
+    return this.ownedTasks(`status IN (${statuses.map(() => "?").join(",")})`, statuses);
   }
   /** The supplements merged into a task (idx_tasks_merged). */
   mergedRows(id: string): TaskRow[] {
@@ -46,11 +38,16 @@ export class TaskStore {
   }
   /** rows() of one executor session (idx_tasks_execution). */
   sessionRows(executor: string): TaskRow[] {
+    return this.ownedTasks("COALESCE(execution_conversation_id, conversation_id)=?", [executor]);
+  }
+  /** Tasks matching `where`, kept to this runtime's account when it serves one, oldest first. */
+  private ownedTasks(where: string, args: string[]): TaskRow[] {
+    const owner = this.cfg.runtimeUserId ?? null;
     return this.db
       .prepare(
-        "SELECT * FROM tasks WHERE COALESCE(execution_conversation_id, conversation_id)=? AND (? IS NULL OR conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)) ORDER BY created_at, id",
+        `SELECT * FROM tasks WHERE ${where} AND (? IS NULL OR conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)) ORDER BY created_at, id`,
       )
-      .all(executor, this.cfg.runtimeUserId ?? null, this.cfg.runtimeUserId ?? null) as unknown as TaskRow[];
+      .all(...args, owner, owner) as unknown as TaskRow[];
   }
   get(id: string): TaskRow | null {
     return (this.db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as unknown as TaskRow) ?? null;
