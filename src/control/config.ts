@@ -467,7 +467,6 @@ export function loadConfig(): {
     `https://${primaryHost}`,
     `http://localhost:${uiPort}`,
     `http://localhost:${port}`,
-    `http://127.0.0.1:${port}`,
   ];
   // The companion origin is deliberately NOT the control-plane loopback host:
   // local development uses 127.0.0.1 for the companion and localhost for the
