@@ -5,8 +5,10 @@ const noun = (kind: MediaKind) => (kind === "video" ? "動画" : "音声");
 
 export const documents: typeof zh = {
   busy: "ドキュメント変換の待ち行列がいっぱいです。しばらくしてから再試行してください",
-  scriptDirFailed: (detail: string) => `サンドボックスのツールフォルダを作成できません（${detail}）。先にドキュメント処理ツールをインストールしてください`,
-  scriptChmodFailed: (detail: string) => `サンドボックスのツールスクリプトの権限を設定できません（${detail}）。先にドキュメント処理ツールをインストールしてください`,
+  scriptDirFailed: (detail: string) =>
+    `サンドボックスのツールフォルダを作成できません（${detail}）。先にドキュメント処理ツールをインストールしてください`,
+  scriptChmodFailed: (detail: string) =>
+    `サンドボックスのツールスクリプトの権限を設定できません（${detail}）。先にドキュメント処理ツールをインストールしてください`,
   disabledByConfig: "ドキュメント処理ツールは設定でオフになっています（PA_DOCUMENTS_ENABLED=0）",
   disabled: "ドキュメント処理ツールは設定でオフになっています",
   checkExit: (code: number, detail: string) => `準備状況の確認が終了コード ${code} で終わりました：${detail}`,
@@ -18,7 +20,8 @@ export const documents: typeof zh = {
     installed: (steps: string[]) => `ドキュメント処理ツールのインストールが完了しました（${steps.join("、")}）`,
     alreadyReady: "ドキュメント処理ツールは準備済みです。再インストールは不要です",
     exitCode: (code: number) => `インストールスクリプトの終了コード ${code}`,
-    rootScriptMissing: (detail: string) => `コントロールプレーンに root 用のインストールスクリプトがありません：${detail}`,
+    rootScriptMissing: (detail: string) =>
+      `コントロールプレーンに root 用のインストールスクリプトがありません：${detail}`,
     rootFailed: (detail: string) => `システムの依存関係をインストールできませんでした：${detail}`,
     rootExitCode: (code: number) => `システムの依存関係をインストールできませんでした：終了コード ${code}`,
     rootFailedGeneric: "システムの依存関係をインストールできませんでした",
@@ -28,12 +31,16 @@ export const documents: typeof zh = {
     cliCopyFailed: "pa-doc を bin フォルダにコピーできませんでした",
     cliChmodFailed: "pa-doc に実行権限を設定できませんでした",
     badMode: "不明なモードです：check / install のみ対応しています",
-    toolDir: (dir: string) => `ツールフォルダ ${dir} を作成できません（先に root のインストール手順を実行してください）`,
-    toolDirReadonly: (dir: string) => `ツールフォルダ ${dir} にサンドボックスのユーザーが書き込めません。先に root のインストール手順で権限を設定してください`,
+    toolDir: (dir: string) =>
+      `ツールフォルダ ${dir} を作成できません（先に root のインストール手順を実行してください）`,
+    toolDirReadonly: (dir: string) =>
+      `ツールフォルダ ${dir} にサンドボックスのユーザーが書き込めません。先に root のインストール手順で権限を設定してください`,
     needRoot: "LibreOffice/poppler がありません。先に root のインストール手順を実行してください",
-    needRootVenv: "python3-venv がありません（独立した venv を作成できません）。先に root のインストール手順を実行してください",
+    needRootVenv:
+      "python3-venv がありません（独立した venv を作成できません）。先に root のインストール手順を実行してください",
     venvFailed: "独立した venv を作成できませんでした（python3-venv か ensurepip がまだない可能性があります）",
-    pipFailed: "Python のドキュメントライブラリをインストールできませんでした（多くの場合、サンドボックスが外部ネットワークに出られません）",
+    pipFailed:
+      "Python のドキュメントライブラリをインストールできませんでした（多くの場合、サンドボックスが外部ネットワークに出られません）",
     verifyFailed: "インストール後もドキュメントライブラリを読み込めないため、準備済みにはしていません",
     missingToolDir: "ツールフォルダがありません",
     badToolDir: "ツールフォルダのパスに . や .. を含めることはできません",
@@ -42,7 +49,8 @@ export const documents: typeof zh = {
     aptUpdateFailed: "apt-get update に失敗しました（多くの場合、サンドボックスが外部ネットワークに出られません）",
     aptInstallFailed: "LibreOffice/poppler/フォント/python3-venv をインストールできませんでした",
     noUser: "サンドボックスのユーザーが存在しないため、ツールフォルダの権限を設定できません",
-    toolDirSymlink: (path: string) => `ツールフォルダのパスにシンボリックリンクが含まれるため、root の操作を拒否しました：${path}`,
+    toolDirSymlink: (path: string) =>
+      `ツールフォルダのパスにシンボリックリンクが含まれるため、root の操作を拒否しました：${path}`,
     rootToolDir: "ツールフォルダを作成できません",
     chownFailed: "ツールフォルダの所有者を設定できません",
     chmodFailed: "ツールフォルダの権限を設定できません",
@@ -51,8 +59,10 @@ export const documents: typeof zh = {
   notFound: "ファイルが存在しないか、移動されました",
   notAFile: "このパスは通常のファイルではありません",
   emptyFile: "ファイルが空です（0 バイト）",
-  tooLargePreview: "ファイルが 100MB を超えているため、オンラインでプレビューできません。ダウンロードしてから処理してください",
-  toolsNotReadyPreview: "サンドボックスのドキュメント処理ツールがまだ準備できていません。先にインストールしてください（ワークスペース → ドキュメント処理 → インストール/修復）",
+  tooLargePreview:
+    "ファイルが 100MB を超えているため、オンラインでプレビューできません。ダウンロードしてから処理してください",
+  toolsNotReadyPreview:
+    "サンドボックスのドキュメント処理ツールがまだ準備できていません。先にインストールしてください（ワークスペース → ドキュメント処理 → インストール/修復）",
   previewTimeout: "プレビューの変換がタイムアウトしました。ファイルが大きすぎるか複雑すぎる可能性があります",
   previewUnparsable: "サンドボックスから解析できるプレビュー結果が返りませんでした",
   noPreviewPages: "プレビューのページが 1 つも生成されませんでした",
@@ -61,7 +71,8 @@ export const documents: typeof zh = {
   previewImageEmpty: "プレビュー画像が空です",
   previewFailed: "プレビューに失敗しました",
   mediaOnly: "再生できるのは音声と動画だけです",
-  mediaRangeFailed: (kind: MediaKind) => `${noun(kind)}を分割して読み込めません。再試行するか、ダウンロードして確認してください`,
+  mediaRangeFailed: (kind: MediaKind) =>
+    `${noun(kind)}を分割して読み込めません。再試行するか、ダウンロードして確認してください`,
   mediaMismatch: (kind: MediaKind) => `ファイルの内容が有効な${noun(kind)}ではありません（拡張子と一致しません）`,
   mediaReadFailed: (kind: MediaKind) => `${noun(kind)}を読み込めません。再試行するか、ダウンロードして確認してください`,
   badPage: "ページ番号が正しくありません",
@@ -73,7 +84,8 @@ export const documents: typeof zh = {
   wouldOverwrite: "変換結果が元のファイルを上書きしてしまいます。別の変換先の形式を選んでください",
   convertTimeout: "変換がタイムアウトしました。ファイルが大きすぎるか複雑すぎる可能性があります",
   convertUnparsable: "サンドボックスから解析できる変換結果が返りませんでした",
-  textTooLarge: (size: string, limit: string) => `ファイル（${size}）がインライン表示の上限（${limit}）を超えています。ダウンロードして確認してください`,
+  textTooLarge: (size: string, limit: string) =>
+    `ファイル（${size}）がインライン表示の上限（${limit}）を超えています。ダウンロードして確認してください`,
   readFailed: "ファイルを読み込めませんでした",
   binaryText: "このファイルは表示できるテキストではありません（バイナリを含みます）。ダウンロードして確認してください",
   notImage: "このファイルはインライン表示できる画像ではありません",
@@ -90,8 +102,10 @@ export const documents: typeof zh = {
     missingPath: "ファイルのパスがありません",
     missingLoRun: "サンドボックスに LibreOffice の実行スクリプトがありません",
     tempError: "一時フォルダを作成できません",
-    outsidePreview: "プレビューできるのはワークスペース内のファイルだけです（またはこのパスがワークスペースの外を指しています）",
-    previewConvertFailed: "変換に失敗しました：ファイルが壊れているか、今のツールが対応していない複雑な機能を含んでいる可能性があります",
+    outsidePreview:
+      "プレビューできるのはワークスペース内のファイルだけです（またはこのパスがワークスペースの外を指しています）",
+    previewConvertFailed:
+      "変換に失敗しました：ファイルが壊れているか、今のツールが対応していない複雑な機能を含んでいる可能性があります",
     missingCacheDir: "キャッシュフォルダがありません",
     badMaxPages: "ページ数の上限が正しくありません",
     badCacheDir: "キャッシュフォルダは管理されたキャッシュのルート下のサブフォルダにし、.. を含めないでください",
@@ -101,7 +115,8 @@ export const documents: typeof zh = {
     missingPdftoppm: "サンドボックスに poppler-utils（pdftoppm）がないため、プレビューを生成できません",
     renderFailed: "プレビュー画像を生成できませんでした",
     noPages: "有効なプレビューのページが 1 つも生成されませんでした（ファイルが空か壊れている可能性があります）",
-    outsideConvert: "変換できるのはワークスペース内のファイルだけです（またはこのパスがワークスペースの外を指しています）",
+    outsideConvert:
+      "変換できるのはワークスペース内のファイルだけです（またはこのパスがワークスペースの外を指しています）",
     convertFailed: "変換に失敗しました：ファイルが壊れているか、この変換先の形式に対応していない可能性があります",
     badFormat: "サポートされていない変換先の形式です",
     missingOutdir: "出力フォルダがありません",
@@ -132,13 +147,33 @@ export const documents: typeof zh = {
     linkHttpOnly: "使えるのは http/https のリンクだけです",
     linkCredentials: "リンクにユーザー名やパスワードを含めることはできません",
     groups: {
-      browser: { title: "ブラウザとデスクトップ", description: "本物の Chromium ブラウザ、CDP デバッグ、VNC デスクトップ。スマートフォンでもタッチで操作できます。" },
-      terminal: { title: "ターミナルとシェル", description: "対話型のターミナルセッション、バックグラウンドプロセス、待機と書き込み。" },
-      files: { title: "ファイル管理", description: "サンドボックス内のどのパスでも、ファイルの閲覧・読み書き・検索・アップロード・ダウンロードができます。" },
-      editor: { title: "コードエディタ", description: "code-server（VS Code Web）で、サンドボックス内のプロジェクトを直接編集できます。" },
-      notebook: { title: "Jupyter ノートブック", description: "JupyterLab と複数カーネルでのコード実行（Python 3.10/3.11/3.12）。" },
+      browser: {
+        title: "ブラウザとデスクトップ",
+        description:
+          "本物の Chromium ブラウザ、CDP デバッグ、VNC デスクトップ。スマートフォンでもタッチで操作できます。",
+      },
+      terminal: {
+        title: "ターミナルとシェル",
+        description: "対話型のターミナルセッション、バックグラウンドプロセス、待機と書き込み。",
+      },
+      files: {
+        title: "ファイル管理",
+        description:
+          "サンドボックス内のどのパスでも、ファイルの閲覧・読み書き・検索・アップロード・ダウンロードができます。",
+      },
+      editor: {
+        title: "コードエディタ",
+        description: "code-server（VS Code Web）で、サンドボックス内のプロジェクトを直接編集できます。",
+      },
+      notebook: {
+        title: "Jupyter ノートブック",
+        description: "JupyterLab と複数カーネルでのコード実行（Python 3.10/3.11/3.12）。",
+      },
       mcp: { title: "MCP とスキル", description: "MCP サーバーとツールの呼び出し、スキルの登録と読み込み。" },
-      sandbox: { title: "サンドボックスとプレビュー", description: "実行環境の情報、パッケージ一覧、ポートの割り当て、プロキシ、ページのプレビュー。" },
+      sandbox: {
+        title: "サンドボックスとプレビュー",
+        description: "実行環境の情報、パッケージ一覧、ポートの割り当て、プロキシ、ページのプレビュー。",
+      },
       other: { title: "その他の API", description: "サンドボックスが提供するその他の REST API。" },
     },
     surfaces: {

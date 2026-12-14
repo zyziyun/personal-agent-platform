@@ -30,7 +30,10 @@ export function readSecretFile(
   if (!stat.isFile()) return { ok: false, reason: `secret path is not a regular file: ${filePath}` };
   const mode = stat.mode & 0o777;
   if ((mode & 0o077) !== 0) {
-    return { ok: false, reason: `secret file permissions too open (${mode.toString(8)}), 600 or 400 required: ${filePath}` };
+    return {
+      ok: false,
+      reason: `secret file permissions too open (${mode.toString(8)}), 600 or 400 required: ${filePath}`,
+    };
   }
   let text: string;
   try {

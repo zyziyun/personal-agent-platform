@@ -26,7 +26,9 @@ function str(value: unknown): string {
 }
 
 function clip(text: string): string {
-  return text.length > MAX_TOOL_OUTPUT_CHARS ? `${text.slice(0, MAX_TOOL_OUTPUT_CHARS)}\n${t().agent.claude.outputTruncated}` : text;
+  return text.length > MAX_TOOL_OUTPUT_CHARS
+    ? `${text.slice(0, MAX_TOOL_OUTPUT_CHARS)}\n${t().agent.claude.outputTruncated}`
+    : text;
 }
 
 /** A short, human label for a generic tool call. */
@@ -42,7 +44,11 @@ function summarize(input: Json): string {
 export function toolItem(id: string, name: string, input: Json, cwd: string): Json {
   if (name === "Bash") return { type: "commandExecution", id, command: str(input.command), cwd };
   if (FILE_TOOLS.has(name)) {
-    return { type: "fileChange", id, changes: [{ path: str(input.file_path) || str(input.notebook_path), kind: name === "Write" ? "add" : "update" }] };
+    return {
+      type: "fileChange",
+      id,
+      changes: [{ path: str(input.file_path) || str(input.notebook_path), kind: name === "Write" ? "add" : "update" }],
+    };
   }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
   if (mcp) return { type: "mcpToolCall", id, server: mcp[1], tool: mcp[2], arguments: input };
@@ -145,7 +151,9 @@ export class ClaudeStreamTranslator {
         }
         this.#send("item/completed", { item: { type: "agentMessage", id, text: str(block.text) } });
       } else if (block.type === "thinking" && str(block.thinking).trim()) {
-        this.#send("item/completed", { item: { type: "reasoning", id: `${messageId}:r${this.#counter++}`, summary: [str(block.thinking)] } });
+        this.#send("item/completed", {
+          item: { type: "reasoning", id: `${messageId}:r${this.#counter++}`, summary: [str(block.thinking)] },
+        });
       } else if (block.type === "tool_use") {
         const id = str(block.id);
         const item = toolItem(id, str(block.name), (block.input ?? {}) as Json, this.#cwd);

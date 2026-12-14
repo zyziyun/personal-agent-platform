@@ -17,7 +17,8 @@
  * `/login` and `/register` stay outside any account; overlays such as a link's
  * browser console or a file preview do not change the address.
  */
-export type AppView = "main" | "tasks" | "files" | "sharepages" | "schedules" | "vault" | "knowledge" | "analytics" | "gadget" | "settings";
+export type AppView =
+  "main" | "tasks" | "files" | "sharepages" | "schedules" | "vault" | "knowledge" | "analytics" | "gadget" | "settings";
 export interface AppRoute {
   view: AppView | "detail";
   /** The task a detail address shows. */
@@ -28,7 +29,18 @@ export interface AppRoute {
 }
 
 const ACCOUNT = /^\/u\/[A-Za-z0-9_-]{2,40}(?=\/|$)/;
-const PAGES: Record<string, AppView> = { tasks: "tasks", files: "files", sharepages: "sharepages", schedules: "schedules", vault: "vault", knowledge: "knowledge", usage: "analytics", analytics: "analytics", gadget: "gadget", settings: "settings" };
+const PAGES: Record<string, AppView> = {
+  tasks: "tasks",
+  files: "files",
+  sharepages: "sharepages",
+  schedules: "schedules",
+  vault: "vault",
+  knowledge: "knowledge",
+  usage: "analytics",
+  analytics: "analytics",
+  gadget: "gadget",
+  settings: "settings",
+};
 export const OWNER_VIEWS: ReadonlySet<AppRoute["view"]> = new Set(["analytics", "gadget"]);
 
 /** What an address points at; anything unknown is the main session. */

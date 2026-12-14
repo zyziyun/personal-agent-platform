@@ -20,14 +20,23 @@ export function InviteSettings() {
   const [copied, setCopied] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setInvites((await api.invites()).invites); }
-    catch (err) { setError(err instanceof Error ? err.message : t.settings.invite.loadFailed); }
+    try {
+      setInvites((await api.invites()).invites);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.settings.invite.loadFailed);
+    }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const copy = async (code: string) => {
-    try { await navigator.clipboard.writeText(code); setCopied(code); }
-    catch { setError(t.settings.invite.copyFailed); }
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(code);
+    } catch {
+      setError(t.settings.invite.copyFailed);
+    }
   };
 
   const create = async () => {
@@ -46,8 +55,12 @@ export function InviteSettings() {
 
   const revoke = async (code: string) => {
     setError(null);
-    try { await api.revokeInvite(code); await load(); }
-    catch (err) { setError(err instanceof Error ? err.message : t.settings.invite.revokeFailed); }
+    try {
+      await api.revokeInvite(code);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.settings.invite.revokeFailed);
+    }
   };
 
   return (
@@ -56,11 +69,29 @@ export function InviteSettings() {
         <h3>{t.settings.invite.title}</h3>
         <p>{t.settings.invite.intro}</p>
       </div>
-      <form className="invite-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.settings.invite.notePlaceholder} maxLength={200} aria-label={t.settings.invite.noteLabel} />
-        <button type="submit" className="primary" disabled={busy}>{busy ? t.settings.invite.creating : t.settings.invite.create}</button>
+      <form
+        className="invite-new"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create();
+        }}
+      >
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={t.settings.invite.notePlaceholder}
+          maxLength={200}
+          aria-label={t.settings.invite.noteLabel}
+        />
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? t.settings.invite.creating : t.settings.invite.create}
+        </button>
       </form>
-      {error && <p className="banner error" role="alert">{error}</p>}
+      {error && (
+        <p className="banner error" role="alert">
+          {error}
+        </p>
+      )}
       {invites && invites.length === 0 && <p className="muted tiny">{t.settings.invite.empty}</p>}
       {invites && invites.length > 0 && (
         <ul className="invite-list">
@@ -70,12 +101,19 @@ export function InviteSettings() {
               <li key={i.code} className={open ? "" : "done"}>
                 <div className="invite-main">
                   <code>{i.code}</code>
-                  <span className="muted tiny">{stateOf(i)}{i.note ? ` · ${i.note}` : ""}</span>
+                  <span className="muted tiny">
+                    {stateOf(i)}
+                    {i.note ? ` · ${i.note}` : ""}
+                  </span>
                 </div>
                 {open && (
                   <div className="invite-actions">
-                    <button type="button" className="ghost" onClick={() => void copy(i.code)}>{copied === i.code ? t.settings.invite.copied : t.settings.invite.copy}</button>
-                    <button type="button" className="link danger-text" onClick={() => void revoke(i.code)}>{t.settings.invite.revoke}</button>
+                    <button type="button" className="ghost" onClick={() => void copy(i.code)}>
+                      {copied === i.code ? t.settings.invite.copied : t.settings.invite.copy}
+                    </button>
+                    <button type="button" className="link danger-text" onClick={() => void revoke(i.code)}>
+                      {t.settings.invite.revoke}
+                    </button>
                   </div>
                 )}
               </li>

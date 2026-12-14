@@ -1,7 +1,8 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { mockConsole, openSettingsEntry } from "./mock-api";
 
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** Shots at this project's width, and on a phone also at 360. */
 async function shoot(page: Page, info: TestInfo, name: string) {
@@ -17,19 +18,26 @@ async function shoot(page: Page, info: TestInfo, name: string) {
 async function member(page: Page, email: string | null) {
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
-  await page.route("**/api/auth/session", (r) => r.fulfill({ json: { authenticated: true, username: "lin", role: "member", email } }));
+  await page.route("**/api/auth/session", (r) =>
+    r.fulfill({ json: { authenticated: true, username: "lin", role: "member", email } }),
+  );
   const state = { email };
   const calls: Array<{ path: string; body: Record<string, string> }> = [];
-  await page.route((url) => /^\/api\/account\/(security|password)(\/code)?$/.test(url.pathname), async (r) => {
-    const path = new URL(r.request().url()).pathname;
-    if (r.request().method() === "GET") return r.fulfill({ json: { available: true, email: state.email, minPassword: 12 } });
-    const body = (r.request().postDataJSON() ?? {}) as Record<string, string>;
-    calls.push({ path, body });
-    if (path.endsWith("/code")) return r.fulfill({ json: { ok: true, retryAfter: 60 } });
-    if (body.code !== "123456") return r.fulfill({ status: 400, json: { error: "email_code_invalid", message: "验证码不正确" } });
-    state.email ??= body.email!;
-    return r.fulfill({ json: { ok: true, email: state.email } });
-  });
+  await page.route(
+    (url) => /^\/api\/account\/(security|password)(\/code)?$/.test(url.pathname),
+    async (r) => {
+      const path = new URL(r.request().url()).pathname;
+      if (r.request().method() === "GET")
+        return r.fulfill({ json: { available: true, email: state.email, minPassword: 12 } });
+      const body = (r.request().postDataJSON() ?? {}) as Record<string, string>;
+      calls.push({ path, body });
+      if (path.endsWith("/code")) return r.fulfill({ json: { ok: true, retryAfter: 60 } });
+      if (body.code !== "123456")
+        return r.fulfill({ status: 400, json: { error: "email_code_invalid", message: "验证码不正确" } });
+      state.email ??= body.email!;
+      return r.fulfill({ json: { ok: true, email: state.email } });
+    },
+  );
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/u/lin/settings");
   await openSettingsEntry(page, "邮箱与密码");
@@ -69,8 +77,14 @@ test("an account from before email enters one in the same form; the change binds
   await expect(card.getByLabel("邮箱", { exact: true })).toHaveCount(0);
   expect(calls).toEqual([
     { path: "/api/account/password/code", body: { email: "lin@example.com" } },
-    { path: "/api/account/password", body: { password: "brand-new-password", code: "654321", email: "lin@example.com" } },
-    { path: "/api/account/password", body: { password: "brand-new-password", code: "123456", email: "lin@example.com" } },
+    {
+      path: "/api/account/password",
+      body: { password: "brand-new-password", code: "654321", email: "lin@example.com" },
+    },
+    {
+      path: "/api/account/password",
+      body: { password: "brand-new-password", code: "123456", email: "lin@example.com" },
+    },
   ]);
 });
 
@@ -96,5 +110,8 @@ test("changes the password with the emailed code", async ({ page }, info) => {
   await change.click();
   await expect(card.getByText("密码已修改，其他设备上的登录已退出。")).toBeVisible();
   await expect(card.getByLabel("新密码", { exact: true })).toHaveValue("");
-  expect(calls).toEqual([{ path: "/api/account/password/code", body: {} }, { path: "/api/account/password", body: { password: "brand-new-password", code: "123456" } }]);
+  expect(calls).toEqual([
+    { path: "/api/account/password/code", body: {} },
+    { path: "/api/account/password", body: { password: "brand-new-password", code: "123456" } },
+  ]);
 });

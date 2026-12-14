@@ -18,7 +18,17 @@ import { imageSampler, locateCrop, type CropBox } from "../cropAlign";
  * page is idle after both load (or on the first press); if it cannot be told, the original just
  * shows whole.
  */
-function Compare({ item, index, total, onOpenFile }: { item: CompareItem; index: number; total: number; onOpenFile?: (path: string) => void }) {
+function Compare({
+  item,
+  index,
+  total,
+  onOpenFile,
+}: {
+  item: CompareItem;
+  index: number;
+  total: number;
+  onOpenFile?: (path: string) => void;
+}) {
   const root = useRef<HTMLElement>(null);
   const near = useNearViewport(root);
   const after = useMessageImage(near ? item.after : null);
@@ -44,7 +54,10 @@ function Compare({ item, index, total, onOpenFile }: { item: CompareItem; index:
     const id = idle(() => alignLater.current());
     return () => cancel(id);
   }, [cropped]);
-  const press = () => { align(); setHolding(true); };
+  const press = () => {
+    align();
+    setHolding(true);
+  };
   const hold = (on: boolean) => () => setHolding(on);
 
   const name = item.title ?? (total > 1 ? t.cards.compare.numbered(index + 1) : null);
@@ -53,9 +66,13 @@ function Compare({ item, index, total, onOpenFile }: { item: CompareItem; index:
   const view = cropped && crop ? cropView(crop, beforeRatio!, ratio!) : null;
 
   return (
-    <figure ref={root} className={view ? "photo-compare cropped" : "photo-compare"} aria-label={name ?? t.cards.compare.label}
+    <figure
+      ref={root}
+      className={view ? "photo-compare cropped" : "photo-compare"}
+      aria-label={name ?? t.cards.compare.label}
       // The photo's shape sizes the whole figure, so title, picture and buttons line up on its edges.
-      style={ratio ? ({ "--compare-ratio": String(ratio) } as CSSProperties) : undefined}>
+      style={ratio ? ({ "--compare-ratio": String(ratio) } as CSSProperties) : undefined}
+    >
       {name && <figcaption className="photo-compare-title">{name}</figcaption>}
       <div
         className="photo-compare-stage"
@@ -63,25 +80,55 @@ function Compare({ item, index, total, onOpenFile }: { item: CompareItem; index:
         tabIndex={0}
         aria-label={t.cards.compare.hold}
         aria-pressed={holding}
-        onPointerDown={(event) => { if (event.button === 0) press(); }}
+        onPointerDown={(event) => {
+          if (event.button === 0) press();
+        }}
         onPointerUp={hold(false)}
         onPointerLeave={hold(false)}
         onPointerCancel={hold(false)}
-        onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); press(); } }}
+        onKeyDown={(event) => {
+          if (event.key === " " || event.key === "Enter") {
+            event.preventDefault();
+            press();
+          }
+        }}
         onKeyUp={hold(false)}
         onBlur={hold(false)}
         // A long press is this card's own action: no system menu, and a message preview around it must not open the message.
         onContextMenu={(event) => event.preventDefault()}
         onClick={(event) => event.preventDefault()}
       >
-        {after.url && <img ref={afterImg} className="photo-compare-after" src={after.url} alt={t.cards.compare.after} draggable={false}
-          style={view && holding ? { transform: view.toKept } : undefined}
-          onLoad={(event) => { const img = event.currentTarget; if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight); }} />}
+        {after.url && (
+          <img
+            ref={afterImg}
+            className="photo-compare-after"
+            src={after.url}
+            alt={t.cards.compare.after}
+            draggable={false}
+            style={view && holding ? { transform: view.toKept } : undefined}
+            onLoad={(event) => {
+              const img = event.currentTarget;
+              if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+            }}
+          />
+        )}
         {/* Always in the page, only hidden, so pressing shows it without a blank frame. */}
         {before.url && (
-          <div className="photo-compare-original" style={{ opacity: holding ? 1 : 0, transform: view && !holding ? view.fromKept : undefined }}>
-            <img ref={beforeImg} className="photo-compare-before" src={before.url} alt={t.cards.compare.before} draggable={false}
-              onLoad={(event) => { const img = event.currentTarget; if (img.naturalWidth && img.naturalHeight) setBeforeRatio(img.naturalWidth / img.naturalHeight); }} />
+          <div
+            className="photo-compare-original"
+            style={{ opacity: holding ? 1 : 0, transform: view && !holding ? view.fromKept : undefined }}
+          >
+            <img
+              ref={beforeImg}
+              className="photo-compare-before"
+              src={before.url}
+              alt={t.cards.compare.before}
+              draggable={false}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                if (img.naturalWidth && img.naturalHeight) setBeforeRatio(img.naturalWidth / img.naturalHeight);
+              }}
+            />
             {view && (
               <div className="photo-compare-fit" style={view.fit}>
                 <div className="photo-compare-kept" style={view.kept} />
@@ -89,13 +136,21 @@ function Compare({ item, index, total, onOpenFile }: { item: CompareItem; index:
             )}
           </div>
         )}
-        {status
-          ? <span className="photo-compare-status muted tiny" role="status">{status}</span>
-          : <span className="photo-compare-hint" aria-hidden="true">{holding ? t.cards.compare.before : t.cards.compare.hold}</span>}
+        {status ? (
+          <span className="photo-compare-status muted tiny" role="status">
+            {status}
+          </span>
+        ) : (
+          <span className="photo-compare-hint" aria-hidden="true">
+            {holding ? t.cards.compare.before : t.cards.compare.hold}
+          </span>
+        )}
       </div>
       {onOpenFile && (
         <div className="photo-compare-bar">
-          <button type="button" className="ghost tiny" onClick={() => onOpenFile(item.after)}>{t.cards.compare.open}</button>
+          <button type="button" className="ghost tiny" onClick={() => onOpenFile(item.after)}>
+            {t.cards.compare.open}
+          </button>
         </div>
       )}
       {item.note && <p className="photo-compare-note">{item.note}</p>}
@@ -112,11 +167,16 @@ const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
  * frame (while not), which is what makes the press a zoom.
  */
 function cropView(crop: CropBox, beforeRatio: number, afterRatio: number) {
-  const fw = Math.min(1, beforeRatio / afterRatio), fh = Math.min(1, afterRatio / beforeRatio);
-  const fx = (1 - fw) / 2, fy = (1 - fh) / 2;
+  const fw = Math.min(1, beforeRatio / afterRatio),
+    fh = Math.min(1, afterRatio / beforeRatio);
+  const fx = (1 - fw) / 2,
+    fy = (1 - fh) / 2;
   // The kept part has the edit's shape, so its height follows from its width.
-  const w = crop.w, h = (crop.w * beforeRatio) / afterRatio;
-  const kx = fx + crop.x * fw, ky = fy + crop.y * fh, s = w * fw;
+  const w = crop.w,
+    h = (crop.w * beforeRatio) / afterRatio;
+  const kx = fx + crop.x * fw,
+    ky = fy + crop.y * fh,
+    s = w * fw;
   return {
     fit: { left: pct(fx), top: pct(fy), width: pct(fw), height: pct(fh) } as CSSProperties,
     kept: { left: pct(crop.x), top: pct(crop.y), width: pct(w), height: pct(h) } as CSSProperties,
@@ -128,7 +188,15 @@ function cropView(crop: CropBox, beforeRatio: number, afterRatio: number) {
 export function PhotoCompare({ items, onOpenFile }: { items: CompareItem[]; onOpenFile?: (path: string) => void }) {
   return (
     <div className="photo-compares">
-      {items.map((item, i) => <Compare key={`${item.before}\n${item.after}`} item={item} index={i} total={items.length} onOpenFile={onOpenFile} />)}
+      {items.map((item, i) => (
+        <Compare
+          key={`${item.before}\n${item.after}`}
+          item={item}
+          index={i}
+          total={items.length}
+          onOpenFile={onOpenFile}
+        />
+      ))}
     </div>
   );
 }

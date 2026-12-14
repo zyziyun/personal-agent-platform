@@ -1,4 +1,4 @@
-import type { gadget as zh } from '../zh/gadget';
+import type { gadget as zh } from "../zh/gadget";
 export const gadget: typeof zh = {
   /** Shown while the gadget's account is unknown or unbound. */
   fallbackTitle: "語音配件",

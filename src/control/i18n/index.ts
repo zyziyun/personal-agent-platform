@@ -25,12 +25,12 @@ const current = new AsyncLocalStorage<() => Locale>();
 
 /** The language of the request or account this code runs for. */
 export function currentLocale(): Locale {
-    return current.getStore()?.() ?? DEFAULT_LOCALE;
+  return current.getStore()?.() ?? DEFAULT_LOCALE;
 }
 
 /** The messages of a language; by default the one this code runs for. */
 export function t(locale: Locale = currentLocale()): Messages {
-    return MESSAGES[locale];
+  return MESSAGES[locale];
 }
 
 /**
@@ -39,20 +39,20 @@ export function t(locale: Locale = currentLocale()): Messages {
  * its language is answered in the new one.
  */
 export function runInLocale<T>(locale: Locale | (() => Locale), fn: () => T): T {
-    return current.run(typeof locale === "function" ? locale : () => locale, fn);
+  return current.run(typeof locale === "function" ? locale : () => locale, fn);
 }
 
 /** Run `fn` in the language already in force (a request's), or else in `fallback` (e.g. a timer's, the account's). */
 export function runInLocaleOr<T>(fallback: () => Locale, fn: () => T): T {
-    return current.getStore() ? fn() : current.run(fallback, fn);
+  return current.getStore() ? fn() : current.run(fallback, fn);
 }
 
 /** The language a request asks for: the console's own, else the browser's, else English. */
 export function requestLocale(headers: { [name: string]: string | string[] | undefined }): Locale {
-    const own = headers["x-pa-locale"];
-    if (isLocale(own)) return own;
-    const accept = headers["accept-language"];
-    return acceptedLocale(Array.isArray(accept) ? accept.join(",") : accept) ?? DEFAULT_LOCALE;
+  const own = headers["x-pa-locale"];
+  if (isLocale(own)) return own;
+  const accept = headers["accept-language"];
+  return acceptedLocale(Array.isArray(accept) ? accept.join(",") : accept) ?? DEFAULT_LOCALE;
 }
 
 export type { Messages };

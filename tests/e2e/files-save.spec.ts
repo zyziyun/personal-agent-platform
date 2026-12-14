@@ -15,9 +15,31 @@ const PDF = Buffer.from("%PDF-1.4\n% stand-in\n");
 async function setup(page: Page, opts: { files: boolean; cancelFiles?: boolean }) {
   await stubSaveMedia(page, "ios", { files: opts.files, cancelFiles: opts.cancelFiles });
   await mockConsole(page, { conversations: [] });
-  const task = { id: "task-1", revision: 1, title: "整理体检报告", text: "把体检报告整理成 PDF", conversationId: "child-1", status: "completed", result: `整理好了：[体检报告](${PATH})`, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
-  await page.route("**/api/files/download**", (r) => r.fulfill({ headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" }, body: PDF }));
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "整理体检报告",
+    text: "把体检报告整理成 PDF",
+    conversationId: "child-1",
+    status: "completed",
+    result: `整理好了：[体检报告](${PATH})`,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
+  await page.route("**/api/files/download**", (r) =>
+    r.fulfill({
+      headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" },
+      body: PDF,
+    }),
+  );
   await page.goto("/");
   await expect(page.locator(".boot-cover")).toHaveCount(0, { timeout: 60_000 });
   const download = page.locator('[data-testid="file-card"] [data-testid="file-card-download"]');
@@ -29,7 +51,9 @@ test("in an iOS app that can, a PDF's 下载 goes to the Files picker, not the s
   const download = await setup(page, { files: true });
   await download.click();
   // The bytes are on their way; the line goes once the picker is up, so it does not sit under it.
-  await expect.poll(() => saveLog(page)).toMatchObject({ begun: [{ name: "体检报告.pdf", mime: "application/pdf", to: "files" }] });
+  await expect
+    .poll(() => saveLog(page))
+    .toMatchObject({ begun: [{ name: "体检报告.pdf", mime: "application/pdf", to: "files" }] });
   await expect.poll(async () => (await saveLog(page)).chunks).toBe(1);
   await expect(page.locator(".save-notice")).toHaveCount(0);
   // A second tap while the picker is up asks for no second one.

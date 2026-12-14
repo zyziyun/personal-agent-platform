@@ -44,8 +44,13 @@ export class HaGateway extends McpGateway {
   #workspace: string;
 
   constructor(opts: {
-    cfg: Config; log: Logger; port: number; usernameOf: (userId: string) => string | null;
-    cameras?: HaCameras | null; history?: HaHistory | null; dashboard?: HaDashboard | null;
+    cfg: Config;
+    log: Logger;
+    port: number;
+    usernameOf: (userId: string) => string | null;
+    cameras?: HaCameras | null;
+    history?: HaHistory | null;
+    dashboard?: HaDashboard | null;
     /** An account's workspace, where recording clips are saved. */
     clipFiles?: (username: string) => Promise<ClipFiles>;
   }) {
@@ -57,7 +62,9 @@ export class HaGateway extends McpGateway {
       secretsFile: opts.cfg.haMcp.secretsFile,
       // Only the accounts the owner listed by username (the owner too only if listed).
       granted: (username) => opts.cfg.haMcp.accounts.includes(username),
-      assign: (runtime, url) => { runtime.ha = { url }; },
+      assign: (runtime, url) => {
+        runtime.ha = { url };
+      },
       timeoutMs: TIMEOUT_MS,
     });
     this.#cameras = opts.cameras ?? null;
@@ -75,7 +82,11 @@ export class HaGateway extends McpGateway {
     const cameras = this.#cameras;
     const history = this.#history;
     const dashboard = this.#dashboard;
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: { name?: unknown; arguments?: unknown } };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: { name?: unknown; arguments?: unknown };
+    };
     if ((!cameras && !history && !dashboard) || id === undefined || id === null) return undefined;
     if (method === "tools/call" && params?.name === "GetLiveContext" && dashboard) {
       const [backend, notes] = await Promise.all([
@@ -93,13 +104,15 @@ export class HaGateway extends McpGateway {
       return { ...backend, result: { ...backend.result, tools: [...backend.result.tools, ...extra] } };
     }
     if (method === "tools/call" && typeof params?.name === "string") {
-      const args = params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
+      const args =
+        params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
       if (cameras && CAMERA_TOOL_NAMES.has(params.name)) {
         const clipFiles = this.#clipFiles;
         const target = clipFiles ? { workspace: this.#workspace, files: () => clipFiles(username) } : undefined;
         return { jsonrpc: "2.0", id, result: await cameras.tool(params.name, args, username, target) };
       }
-      if (history && HA_HISTORY_TOOL_NAMES.has(params.name)) return { jsonrpc: "2.0", id, result: await history.tool(params.name, args) };
+      if (history && HA_HISTORY_TOOL_NAMES.has(params.name))
+        return { jsonrpc: "2.0", id, result: await history.tool(params.name, args) };
     }
     return undefined;
   }

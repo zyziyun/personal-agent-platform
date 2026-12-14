@@ -50,7 +50,9 @@ const FENCE = /^```(?:cards|products)[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
 
 function text(value: unknown, max: number): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return typeof value === "string" && value.trim() ? [...value.trim().replace(/\s+/g, " ")].slice(0, max).join("") : null;
+  return typeof value === "string" && value.trim()
+    ? [...value.trim().replace(/\s+/g, " ")].slice(0, max).join("")
+    : null;
 }
 
 function https(value: unknown): string | null {
@@ -75,7 +77,11 @@ function product(raw: unknown): Product | null {
   const r = raw as Record<string, unknown>;
   const name = text(r.name ?? r.title, 80);
   if (!name) return null;
-  const list = (value: unknown, max: number, count: number) => (Array.isArray(value) ? value : []).map((p) => text(p, max)).filter((p): p is string => !!p).slice(0, count);
+  const list = (value: unknown, max: number, count: number) =>
+    (Array.isArray(value) ? value : [])
+      .map((p) => text(p, max))
+      .filter((p): p is string => !!p)
+      .slice(0, count);
   const points = list(r.points, 60, 4);
   return {
     name,
@@ -102,9 +108,16 @@ export function parseProducts(raw: string): Product[] | null {
   } catch {
     return null;
   }
-  const list = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items : null;
+  const list = Array.isArray(data)
+    ? data
+    : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items)
+      ? (data as { items: unknown[] }).items
+      : null;
   if (!list) return null;
-  const items = list.map(product).filter((p): p is Product => !!p).slice(0, MAX_PRODUCTS);
+  const items = list
+    .map(product)
+    .filter((p): p is Product => !!p)
+    .slice(0, MAX_PRODUCTS);
   return items.length ? items : null;
 }
 

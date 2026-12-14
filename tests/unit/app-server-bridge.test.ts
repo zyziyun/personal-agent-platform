@@ -53,13 +53,26 @@ function attach(bridge: string, sock: string) {
   const got: any[] = [];
   let buf = "";
   child.stdout!.setEncoding("utf8");
-  child.stdout!.on("data", (c: string) => { buf += c; let i; while ((i = buf.indexOf("\n")) >= 0) { got.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
+  child.stdout!.on("data", (c: string) => {
+    buf += c;
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      got.push(JSON.parse(buf.slice(0, i)));
+      buf = buf.slice(i + 1);
+    }
+  });
   const exited = new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
   return {
-    got, child, exited,
+    got,
+    child,
+    exited,
     send: (m: unknown) => child.stdin!.write(JSON.stringify(m) + "\n"),
     waitFor: async (pred: (m: any) => boolean) => {
-      for (let i = 0; i < 200; i++) { const m = got.find(pred); if (m) return m; await new Promise((r) => setTimeout(r, 20)); }
+      for (let i = 0; i < 200; i++) {
+        const m = got.find(pred);
+        if (m) return m;
+        await new Promise((r) => setTimeout(r, 20));
+      }
       throw new Error("timed out: " + JSON.stringify(got));
     },
   };
@@ -67,26 +80,46 @@ function attach(bridge: string, sock: string) {
 
 it("keeps Codex running for the next control plane, replaying what it did not acknowledge", async () => {
   const { dir, bridge, sock } = setup();
-  const serve = spawn(process.execPath, [bridge, "serve", sock, "key-1", "--", process.execPath, path.join(dir, "codex.mjs")], { stdio: "ignore" });
+  const serve = spawn(
+    process.execPath,
+    [bridge, "serve", sock, "key-1", "--", process.execPath, path.join(dir, "codex.mjs")],
+    { stdio: "ignore" },
+  );
   procs.push(serve);
   for (let i = 0; i < 100 && !fs.existsSync(sock); i++) await new Promise((r) => setTimeout(r, 20));
 
   const first = attach(bridge, sock);
   first.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
-  expect((await first.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ key: "key-1", fresh: true, gap: false });
+  expect((await first.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({
+    key: "key-1",
+    fresh: true,
+    gap: false,
+  });
   first.send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
   expect(await first.waitFor((m) => m.id === 1)).toMatchObject({ result: { userAgent: "fake" } });
   first.send({ jsonrpc: "2.0", method: "initialized" });
   // Two notifications and an approval now, one more after this control plane has gone.
-  first.send({ jsonrpc: "2.0", id: 2, method: "emit", params: { messages: [
-    { jsonrpc: "2.0", method: "item/started", params: { n: 1 } },
-    { jsonrpc: "2.0", method: "item/completed", params: { n: 2 } },
-    { jsonrpc: "2.0", id: 900, method: "item/tool/requestUserInput", params: { n: 3 } },
-  ] } });
+  first.send({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "emit",
+    params: {
+      messages: [
+        { jsonrpc: "2.0", method: "item/started", params: { n: 1 } },
+        { jsonrpc: "2.0", method: "item/completed", params: { n: 2 } },
+        { jsonrpc: "2.0", id: 900, method: "item/tool/requestUserInput", params: { n: 3 } },
+      ],
+    },
+  });
   const approval = await first.waitFor((m) => m.id === 900);
   expect(approval.paSeq).toBe(3);
   first.send({ jsonrpc: "2.0", method: "pa/bridge/ack", params: { seq: 1 } });
-  first.send({ jsonrpc: "2.0", id: 3, method: "emit", params: { delayMs: 300, messages: [{ jsonrpc: "2.0", method: "turn/completed", params: { n: 4 } }] } });
+  first.send({
+    jsonrpc: "2.0",
+    id: 3,
+    method: "emit",
+    params: { delayMs: 300, messages: [{ jsonrpc: "2.0", method: "turn/completed", params: { n: 4 } }] },
+  });
   await first.waitFor((m) => m.id === 3);
   // A request still waiting when it goes: its answer must not reach the next one under the same id.
   first.send({ jsonrpc: "2.0", id: 4, method: "emit", params: { delayMs: 200, messages: [] } });
@@ -95,7 +128,11 @@ it("keeps Codex running for the next control plane, replaying what it did not ac
 
   const second = attach(bridge, sock);
   second.send({ jsonrpc: "2.0", method: "pa/bridge/attach", params: { after: 0 } });
-  expect((await second.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({ key: "key-1", fresh: false, gap: false });
+  expect((await second.waitFor((m) => m.method === "pa/bridge/hello")).params).toMatchObject({
+    key: "key-1",
+    fresh: false,
+    gap: false,
+  });
   await second.waitFor((m) => m.method === "turn/completed");
   // Unacknowledged ones again, in order, with the unanswered approval; not the acknowledged one.
   expect(second.got.filter((m) => m.paSeq).map((m) => m.paSeq)).toEqual([2, 3, 4]);
@@ -129,13 +166,23 @@ it("lets the next control plane's session join the same Codex, and rejoins it wh
     codexAppServerArgv: () => [process.execPath, path.join(dir, "codex.mjs")],
     startCodexBridge: async (_extra: string[], _env: Record<string, string>, key: string) => {
       if (nodeDown) throw new Error("fetch failed");
-      const serve = spawn(process.execPath, [bridge, "serve", sock, key, "--", process.execPath, path.join(dir, "codex.mjs")], { stdio: "ignore" });
+      const serve = spawn(
+        process.execPath,
+        [bridge, "serve", sock, key, "--", process.execPath, path.join(dir, "codex.mjs")],
+        { stdio: "ignore" },
+      );
       procs.push(serve);
       return { code: 0, stdout: "", stderr: "" };
     },
     attachCodexBridge: () => {
-      if (nodeDown) { const gone = spawn(process.execPath, ["-e", "process.exit(1)"], { stdio: ["pipe", "pipe", "pipe"] }); procs.push(gone); return gone; }
-      attached = spawn(process.execPath, [bridge, "attach", sock], { stdio: ["pipe", "pipe", "pipe"] }); procs.push(attached); return attached;
+      if (nodeDown) {
+        const gone = spawn(process.execPath, ["-e", "process.exit(1)"], { stdio: ["pipe", "pipe", "pipe"] });
+        procs.push(gone);
+        return gone;
+      }
+      attached = spawn(process.execPath, [bridge, "attach", sock], { stdio: ["pipe", "pipe", "pipe"] });
+      procs.push(attached);
+      return attached;
     },
   } as unknown as SandboxContainer;
   const cfg = testConfig(dir, 1, {});

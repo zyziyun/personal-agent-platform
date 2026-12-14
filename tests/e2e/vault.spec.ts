@@ -2,16 +2,48 @@ import { test, expect, type Page } from "@playwright/test";
 import { makeConversation, mockConsole } from "./mock-api";
 import type { Task, VaultEntry } from "../../src/ui/src/types";
 
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-const task = (): Task => ({ id: "task-1", revision: 1, title: "查 OpenTable 订位", text: "登录 OpenTable 看我的订位", conversationId: "child-1", status: "running", result: null, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1001, completedAt: null, browser: { tabs: 1, request: "需要登录 www.opentable.com", human: false } });
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+const task = (): Task => ({
+  id: "task-1",
+  revision: 1,
+  title: "查 OpenTable 订位",
+  text: "登录 OpenTable 看我的订位",
+  conversationId: "child-1",
+  status: "running",
+  result: null,
+  error: null,
+  attachments: [],
+  relatedTaskId: null,
+  dependencies: [],
+  approvals: 0,
+  createdAt: 1001,
+  completedAt: null,
+  browser: { tabs: 1, request: "需要登录 www.opentable.com", human: false },
+});
 
 async function setup(page: Page, saved: VaultEntry[]) {
   const row = task();
   await mockConsole(page, { conversations: [makeConversation(row.conversationId, row.title)] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [row], nextBefore: null } }));
-  const tab = { id: "t1", title: "Sign in", url: "https://www.opentable.com/signin", lastUsed: 1, finishedAt: null, holder: "ai" as "ai" | "human", request: { kind: "login", site: "www.opentable.com", reason: "需要登录 www.opentable.com", at: 1 } as Record<string, unknown> | null };
+  const tab = {
+    id: "t1",
+    title: "Sign in",
+    url: "https://www.opentable.com/signin",
+    lastUsed: 1,
+    finishedAt: null,
+    holder: "ai" as "ai" | "human",
+    request: { kind: "login", site: "www.opentable.com", reason: "需要登录 www.opentable.com", at: 1 } as Record<
+      string,
+      unknown
+    > | null,
+  };
   await page.route("**/api/tasks/task-1/browser", (r) => r.fulfill({ json: { tabs: [tab] } }));
-  await page.route("**/api/tasks/task-1/browser/screenshot*", (r) => r.fulfill({ contentType: "image/png", body: PNG }));
+  await page.route("**/api/tasks/task-1/browser/screenshot*", (r) =>
+    r.fulfill({ contentType: "image/png", body: PNG }),
+  );
   const logins: Array<Record<string, unknown>> = [];
   const controls: string[] = [];
   await page.route("**/api/tasks/task-1/browser/login", async (r) => {
@@ -33,9 +65,12 @@ async function setup(page: Page, saved: VaultEntry[]) {
   return { logins, controls };
 }
 
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("a sign-in request asks for the account on the vault's own card, and only the outcome comes back", async ({ page }, info) => {
+test("a sign-in request asks for the account on the vault's own card, and only the outcome comes back", async ({
+  page,
+}, info) => {
   const { logins } = await setup(page, []);
   const card = page.getByRole("group", { name: "登录 www.opentable.com" });
   await expect(card).toContainText("www.opentable.com");
@@ -55,7 +90,17 @@ test("a sign-in request asks for the account on the vault's own card, and only t
 });
 
 test("a saved account signs in with one tap; typing it yourself is the browser card's hand-over", async ({ page }) => {
-  const saved: VaultEntry[] = [{ id: "vault_1", site: "opentable.com", method: "password", username: "max@example.com", createdAt: 1, updatedAt: 1, lastUsedAt: null }];
+  const saved: VaultEntry[] = [
+    {
+      id: "vault_1",
+      site: "opentable.com",
+      method: "password",
+      username: "max@example.com",
+      createdAt: 1,
+      updatedAt: 1,
+      lastUsedAt: null,
+    },
+  ];
   const { logins, controls } = await setup(page, saved);
   const card = page.getByRole("group", { name: "登录 www.opentable.com" });
   await expect(card.getByRole("button", { name: "用 max@example.com 登录" })).toBeVisible();
@@ -64,8 +109,20 @@ test("a saved account signs in with one tap; typing it yourself is the browser c
   expect(logins).toEqual([]);
 });
 
-test("the vault page lists accounts, shows a password only when asked, and edits and removes them", async ({ page }, info) => {
-  const entries: VaultEntry[] = [{ id: "vault_1", site: "github.com", method: "password", username: "max", createdAt: 1, updatedAt: 1, lastUsedAt: Date.UTC(2026, 9, 2) }];
+test("the vault page lists accounts, shows a password only when asked, and edits and removes them", async ({
+  page,
+}, info) => {
+  const entries: VaultEntry[] = [
+    {
+      id: "vault_1",
+      site: "github.com",
+      method: "password",
+      username: "max",
+      createdAt: 1,
+      updatedAt: 1,
+      lastUsedAt: Date.UTC(2026, 9, 2),
+    },
+  ];
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   const writes: Array<{ method: string; path: string; body: unknown }> = [];
@@ -76,10 +133,30 @@ test("the vault page lists accounts, shows a password only when asked, and edits
     if (method === "GET") return r.fulfill({ json: { entries, scripts } });
     const body = method === "DELETE" ? null : r.request().postDataJSON();
     writes.push({ method, path: url.pathname, body });
-    if (url.pathname.startsWith("/api/vault/scripts/")) { scripts.length = 0; return r.fulfill({ json: { ok: true } }); }
+    if (url.pathname.startsWith("/api/vault/scripts/")) {
+      scripts.length = 0;
+      return r.fulfill({ json: { ok: true } });
+    }
     if (url.pathname.endsWith("/reveal")) return r.fulfill({ json: { password: "hunter2" } });
-    if (method === "POST") { entries.push({ id: "vault_2", site: body.site, method: body.method ?? "password", username: body.username, createdAt: 2, updatedAt: 2, lastUsedAt: null }); return r.fulfill({ status: 201, json: { entry: entries.at(-1) } }); }
-    if (method === "DELETE") { entries.splice(entries.findIndex((e) => url.pathname.endsWith(e.id)), 1); return r.fulfill({ json: { ok: true } }); }
+    if (method === "POST") {
+      entries.push({
+        id: "vault_2",
+        site: body.site,
+        method: body.method ?? "password",
+        username: body.username,
+        createdAt: 2,
+        updatedAt: 2,
+        lastUsedAt: null,
+      });
+      return r.fulfill({ status: 201, json: { entry: entries.at(-1) } });
+    }
+    if (method === "DELETE") {
+      entries.splice(
+        entries.findIndex((e) => url.pathname.endsWith(e.id)),
+        1,
+      );
+      return r.fulfill({ json: { ok: true } });
+    }
     return r.fulfill({ json: { entry: entries[0] } });
   });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -111,7 +188,12 @@ test("the vault page lists accounts, shows a password only when asked, and edits
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await form.getByRole("button", { name: "保存" }).click();
   await expect(vault).toContainText("example.org");
-  expect(writes.find((w) => w.method === "POST" && w.path === "/api/vault")?.body).toEqual({ site: "example.org", method: "password", username: "me", password: "pw" });
+  expect(writes.find((w) => w.method === "POST" && w.path === "/api/vault")?.body).toEqual({
+    site: "example.org",
+    method: "password",
+    username: "me",
+    password: "pw",
+  });
 
   await vault.locator('[data-vault-id="vault_2"]').getByRole("button", { name: "删除" }).click();
   await vault.getByRole("button", { name: "确认删除" }).click();
@@ -127,8 +209,18 @@ test("a site that signs in with Google is answered with one tap and saved withou
   expect(logins[0]).toEqual({ tab: "t1", method: "google", username: "max@gmail.com", save: true });
 });
 
-test("a saved Google sign-in shows as one, on the card and on the vault page, with no password to show", async ({ page }, info) => {
-  const google: VaultEntry = { id: "vault_g", site: "notion.so", method: "google", username: "", createdAt: 1, updatedAt: 1, lastUsedAt: null };
+test("a saved Google sign-in shows as one, on the card and on the vault page, with no password to show", async ({
+  page,
+}, info) => {
+  const google: VaultEntry = {
+    id: "vault_g",
+    site: "notion.so",
+    method: "google",
+    username: "",
+    createdAt: 1,
+    updatedAt: 1,
+    lastUsedAt: null,
+  };
   const { logins } = await setup(page, [google]);
   const card = page.getByRole("group", { name: "登录 www.opentable.com" });
   // The saved sign-in comes first once the vault has answered; until then only the plain Google button is there.
@@ -154,7 +246,15 @@ test("the vault page saves a site as Google sign-in, with no password field", as
     if (r.request().method() === "GET") return r.fulfill({ json: { entries } });
     const body = r.request().postDataJSON();
     posted.push(body);
-    entries.push({ id: "vault_1", site: body.site, method: body.method, username: body.username, createdAt: 1, updatedAt: 1, lastUsedAt: null });
+    entries.push({
+      id: "vault_1",
+      site: body.site,
+      method: body.method,
+      username: body.username,
+      createdAt: 1,
+      updatedAt: 1,
+      lastUsedAt: null,
+    });
     return r.fulfill({ status: 201, json: { entry: entries[0] } });
   });
   await page.goto("/");
@@ -172,7 +272,15 @@ test("the vault page saves a site as Google sign-in, with no password field", as
 });
 
 test("editing an account far down the list opens its form where it is, on screen", async ({ page }, info) => {
-  const entries: VaultEntry[] = Array.from({ length: 20 }, (_, i) => ({ id: `vault_${i}`, site: `site-${i}.example`, method: "password" as const, username: `user${i}`, createdAt: i, updatedAt: i, lastUsedAt: null }));
+  const entries: VaultEntry[] = Array.from({ length: 20 }, (_, i) => ({
+    id: `vault_${i}`,
+    site: `site-${i}.example`,
+    method: "password" as const,
+    username: `user${i}`,
+    createdAt: i,
+    updatedAt: i,
+    lastUsedAt: null,
+  }));
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   await page.route("**/api/vault**", (r) => r.fulfill({ json: { entries, scripts: [] } }));

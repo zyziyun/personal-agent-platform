@@ -8,8 +8,16 @@ it("replaces an outdated tab server as soon as the sandbox is up, not at the nex
   const cfg = testConfig("/tmp/pa-runtime-start", 1, { PA_SANDBOX_AUTOSTART: "1" });
   const ensure = vi.fn(async () => undefined);
   const ctx = {
-    cfg, log: new Logger("error", undefined, false), sandboxSetupError: null, sandboxSurfaces: null,
-    container: { node: { check: async () => ({ ok: true }) }, ensureRunning: async () => ({ image: "img", healthy: true }), alignBrowserIdentity: async () => false, surfaces: async () => ({}) },
+    cfg,
+    log: new Logger("error", undefined, false),
+    sandboxSetupError: null,
+    sandboxSurfaces: null,
+    container: {
+      node: { check: async () => ({ ok: true }) },
+      ensureRunning: async () => ({ image: "img", healthy: true }),
+      alignBrowserIdentity: async () => false,
+      surfaces: async () => ({}),
+    },
     agent: { ensureSession: async () => undefined },
     tabs: { ensure },
     documents: { ensureProvisioned: async () => undefined },
@@ -22,13 +30,38 @@ it("replaces an outdated tab server as soon as the sandbox is up, not at the nex
 it("checks the document tools on every start, without waiting for them or failing with them", async () => {
   const cfg = testConfig("/tmp/pa-runtime-start", 1, { PA_SANDBOX_AUTOSTART: "1" });
   let release: (err: Error) => void = () => undefined;
-  const ensureProvisioned = vi.fn(() => new Promise<void>((_, reject) => { release = reject; }));
+  const ensureProvisioned = vi.fn(
+    () =>
+      new Promise<void>((_, reject) => {
+        release = reject;
+      }),
+  );
   const order: string[] = [];
   const ctx = {
-    cfg, log: new Logger("error", undefined, false), sandboxSetupError: null, sandboxSurfaces: null,
-    container: { node: { check: async () => ({ ok: true }) }, ensureRunning: async () => { order.push("container"); return { image: "img", healthy: true }; }, alignBrowserIdentity: async () => false, surfaces: async () => ({}) },
-    agent: { ensureSession: async () => { order.push("session"); } },
-    documents: { ensureProvisioned: () => { order.push("documents"); return ensureProvisioned(); } },
+    cfg,
+    log: new Logger("error", undefined, false),
+    sandboxSetupError: null,
+    sandboxSurfaces: null,
+    container: {
+      node: { check: async () => ({ ok: true }) },
+      ensureRunning: async () => {
+        order.push("container");
+        return { image: "img", healthy: true };
+      },
+      alignBrowserIdentity: async () => false,
+      surfaces: async () => ({}),
+    },
+    agent: {
+      ensureSession: async () => {
+        order.push("session");
+      },
+    },
+    documents: {
+      ensureProvisioned: () => {
+        order.push("documents");
+        return ensureProvisioned();
+      },
+    },
   } as unknown as AppContext;
   // The install is still running when the start returns, session established.
   await startSandboxRuntime(ctx);
@@ -46,10 +79,24 @@ it("checks the document tools on every start, without waiting for them or failin
 it("installs the market data libraries on every start in the background, never failing the start", async () => {
   const cfg = testConfig("/tmp/pa-runtime-start", 1, { PA_SANDBOX_AUTOSTART: "1" });
   let release: (err: Error) => void = () => undefined;
-  const ensureMarketLibraries = vi.fn(() => new Promise<boolean>((_, reject) => { release = reject; }));
+  const ensureMarketLibraries = vi.fn(
+    () =>
+      new Promise<boolean>((_, reject) => {
+        release = reject;
+      }),
+  );
   const ctx = {
-    cfg, log: new Logger("error", undefined, false), sandboxSetupError: null, sandboxSurfaces: null,
-    container: { node: { check: async () => ({ ok: true }) }, ensureRunning: async () => ({ image: "img", healthy: true }), alignBrowserIdentity: async () => false, surfaces: async () => ({}), ensureMarketLibraries },
+    cfg,
+    log: new Logger("error", undefined, false),
+    sandboxSetupError: null,
+    sandboxSurfaces: null,
+    container: {
+      node: { check: async () => ({ ok: true }) },
+      ensureRunning: async () => ({ image: "img", healthy: true }),
+      alignBrowserIdentity: async () => false,
+      surfaces: async () => ({}),
+      ensureMarketLibraries,
+    },
     agent: { ensureSession: async () => undefined },
     documents: { ensureProvisioned: async () => undefined },
   } as unknown as AppContext;
@@ -64,14 +111,23 @@ it("installs the market data libraries on every start in the background, never f
 
 it("leaves the browser alone when the configured build could not be checked", async () => {
   const cfg = testConfig("/tmp/pa-runtime-start", 1, { PA_SANDBOX_AUTOSTART: "1" });
-  cfg.browser.build = { packages: [{ url: "https://example.com/chromium.deb", sha256: "a".repeat(64) }], arch: "aarch64" };
+  cfg.browser.build = {
+    packages: [{ url: "https://example.com/chromium.deb", sha256: "a".repeat(64) }],
+    arch: "aarch64",
+  };
   let fail = true;
   const align = vi.fn(async () => false);
   const ctx = {
-    cfg, log: new Logger("error", undefined, false), sandboxSetupError: null, sandboxSurfaces: null,
+    cfg,
+    log: new Logger("error", undefined, false),
+    sandboxSetupError: null,
+    sandboxSurfaces: null,
     container: {
-      node: { check: async () => ({ ok: true }) }, ensureRunning: async () => ({ image: "img", healthy: true }),
-      keepBrowserCookies: async () => false, patchNoVnc: async () => false, surfaces: async () => ({}),
+      node: { check: async () => ({ ok: true }) },
+      ensureRunning: async () => ({ image: "img", healthy: true }),
+      keepBrowserCookies: async () => false,
+      patchNoVnc: async () => false,
+      surfaces: async () => ({}),
       ensureBrowserBuild: async () => {
         if (fail) throw new Error("curl: (6) Could not resolve host");
         return { binary: "/opt/pa-browser/chromium-x/root/usr/lib/chromium/chromium", libraryPath: "/lib" };
@@ -87,7 +143,10 @@ it("leaves the browser alone when the configured build could not be checked", as
   expect(ctx.sandboxSetupError).toBeNull();
   fail = false;
   await startSandboxRuntime(ctx);
-  expect(align).toHaveBeenCalledWith(cfg.browser.timezone, { binary: "/opt/pa-browser/chromium-x/root/usr/lib/chromium/chromium", libraryPath: "/lib" });
+  expect(align).toHaveBeenCalledWith(cfg.browser.timezone, {
+    binary: "/opt/pa-browser/chromium-x/root/usr/lib/chromium/chromium",
+    libraryPath: "/lib",
+  });
 });
 
 it("does not provision a container its caller has just brought up again", async () => {
@@ -95,8 +154,16 @@ it("does not provision a container its caller has just brought up again", async 
   const ensureRunning = vi.fn(async () => ({ image: "img", healthy: true }));
   const ensureSession = vi.fn(async () => undefined);
   const ctx = {
-    cfg, log: new Logger("error", undefined, false), sandboxSetupError: null, sandboxSurfaces: null,
-    container: { node: { check: async () => ({ ok: true }) }, ensureRunning, alignBrowserIdentity: async () => false, surfaces: async () => ({}) },
+    cfg,
+    log: new Logger("error", undefined, false),
+    sandboxSetupError: null,
+    sandboxSurfaces: null,
+    container: {
+      node: { check: async () => ({ ok: true }) },
+      ensureRunning,
+      alignBrowserIdentity: async () => false,
+      surfaces: async () => ({}),
+    },
     agent: { ensureSession },
     documents: { ensureProvisioned: async () => undefined },
   } as unknown as AppContext;

@@ -48,7 +48,15 @@ export interface TabRecord {
   /** The agent asked a person to act in this tab, or asked the vault to sign in (`kind`), and is waiting. */
   request: { reason: string; at: number; kind?: "login"; site?: string; steps?: LoginStep[]; url?: string } | null;
   /** What the agent said about its last sign-in on this tab: the steps it used and whether they worked. */
-  loginReport?: { site: string; steps: LoginStep[] | null; startUrl: string; source: string; ok: boolean; note: string; at: number } | null;
+  loginReport?: {
+    site: string;
+    steps: LoginStep[] | null;
+    startUrl: string;
+    source: string;
+    ok: boolean;
+    note: string;
+    at: number;
+  } | null;
 }
 
 /** One page open in the browser, as the person's tab overview shows it. */
@@ -70,7 +78,13 @@ export interface OverviewPage {
 }
 
 /** One sign-in step the agent wrote; `value` may be the placeholder {{username}} or {{password}}. */
-export interface LoginStep { action: "click" | "fill" | "press" | "wait" | "select"; selector?: string; value?: string; key?: string; ms?: number }
+export interface LoginStep {
+  action: "click" | "fill" | "press" | "wait" | "select";
+  selector?: string;
+  value?: string;
+  key?: string;
+  ms?: number;
+}
 
 /** The tab server's key for links a person opens from a reply: theirs alone, invisible to agents. */
 export const PERSON_KEY = "person";
@@ -94,13 +108,21 @@ export interface TabServerLike {
   /** A person takes a task's tab (brought to the front, agents shut out) or hands it back. */
   control(key: string, tab: string, action: "take" | "release"): Promise<TabRecord | null>;
   /** Sign in for the person on a tab whose agent asked the vault: the account goes into the page, never back. */
-  login(key: string, tab: string, account: { site: string; username: string; password: string; steps?: LoginStep[]; startUrl?: string } | { site: string; method: "google"; username: string }): Promise<PersonResult>;
+  login(
+    key: string,
+    tab: string,
+    account:
+      | { site: string; username: string; password: string; steps?: LoginStep[]; startUrl?: string }
+      | { site: string; method: "google"; username: string },
+  ): Promise<PersonResult>;
   /** A current preview of one of the task's tabs. */
   screenshot(key: string, tab: string): Promise<{ mimeType: string; data: string; url: string; title: string } | null>;
   /** Type text or press a key, for a person, into a tab they took over (the latest one unless `tab`/`task` name it). */
   input(input: PersonTarget & { text?: string; key?: string }): Promise<PersonResult>;
   /** Tap (x, y as 0..1 of the viewport), scroll or go back, for a person, in a tab they took over. */
-  pointer(input: PersonTarget & { action: "click" | "scroll" | "back" | "focus"; x?: number; y?: number; dy?: number }): Promise<PersonResult>;
+  pointer(
+    input: PersonTarget & { action: "click" | "scroll" | "back" | "focus"; x?: number; y?: number; dy?: number },
+  ): Promise<PersonResult>;
   /** Open a link for a person in a tab of their own, in its own window. */
   open(url: string): Promise<PersonResult>;
   /** Close a tab the person opened. */
@@ -131,40 +153,83 @@ function worded(body: Record<string, unknown>, login?: "google" | "password"): R
   let message: string | undefined;
   if (typeof body.message === "string") {
     switch (body.error) {
-      case "no_tab": message = m.noTab; break;
-      case "no_page": message = m.pageClosed; break;
-      case "in_use": message = m.pageInUse; break;
-      case "no_request": message = m.noRequest; break;
-      case "busy": message = m.loginBusy; break;
-      case "site_changed": message = login === "google" ? m.siteChanged : m.siteChangedNotFilled; break;
-      case "not_held": message = m.notHeld(String(body.task ?? "")); break;
-      case "no_held_tab": message = m.noHeldTab; break;
-      case "too_long": message = m.tooLong; break;
-      case "unavailable": message = body.reason === "memory_tight" ? m.memoryTight : body.reason === "window_missing" ? m.windowMissing : undefined; break;
+      case "no_tab":
+        message = m.noTab;
+        break;
+      case "no_page":
+        message = m.pageClosed;
+        break;
+      case "in_use":
+        message = m.pageInUse;
+        break;
+      case "no_request":
+        message = m.noRequest;
+        break;
+      case "busy":
+        message = m.loginBusy;
+        break;
+      case "site_changed":
+        message = login === "google" ? m.siteChanged : m.siteChangedNotFilled;
+        break;
+      case "not_held":
+        message = m.notHeld(String(body.task ?? ""));
+        break;
+      case "no_held_tab":
+        message = m.noHeldTab;
+        break;
+      case "too_long":
+        message = m.tooLong;
+        break;
+      case "unavailable":
+        message =
+          body.reason === "memory_tight"
+            ? m.memoryTight
+            : body.reason === "window_missing"
+              ? m.windowMissing
+              : undefined;
+        break;
     }
   }
   // A sign-in step that failed: the person sees which step, in their words.
-  const failure = body.failure as { code?: unknown; step?: unknown; label?: unknown; type?: unknown; detail?: unknown } | undefined;
+  const failure = body.failure as
+    { code?: unknown; step?: unknown; label?: unknown; type?: unknown; detail?: unknown } | undefined;
   let error: string | undefined;
   if (typeof body.error === "string" && failure && typeof failure === "object") {
-    const step = Number(failure.step), label = String(failure.label ?? "");
+    const step = Number(failure.step),
+      label = String(failure.label ?? "");
     if (failure.code === "not_password") error = m.loginNotPassword(step, label, String(failure.type ?? ""));
     else if (failure.code === "step_failed") error = m.loginStepFailed(step, label, String(failure.detail ?? ""));
   }
-  return message === undefined && error === undefined ? body : { ...body, ...(message !== undefined ? { message } : {}), ...(error !== undefined ? { error } : {}) };
+  return message === undefined && error === undefined
+    ? body
+    : { ...body, ...(message !== undefined ? { message } : {}), ...(error !== undefined ? { error } : {}) };
 }
 
 /** A request the agent left without words (a sign-in, or no reason given) is worded for the person reading it. */
 function withReasons(tabs: TabRecord[]): TabRecord[] {
-  return tabs.map((tab) => !tab.request || tab.request.reason ? tab : {
-    ...tab,
-    request: { ...tab.request, reason: tab.request.kind === "login" ? t().browser.tabs.signIn(tab.request.site ?? "") : t().browser.tabs.needsYou },
-  });
+  return tabs.map((tab) =>
+    !tab.request || tab.request.reason
+      ? tab
+      : {
+          ...tab,
+          request: {
+            ...tab.request,
+            reason:
+              tab.request.kind === "login"
+                ? t().browser.tabs.signIn(tab.request.site ?? "")
+                : t().browser.tabs.needsYou,
+          },
+        },
+  );
 }
 
 /** The tab a task's card shows: one waiting for the person, then one they hold, then the most recently used. */
 export function shownTab(tabs: TabRecord[]): TabRecord | undefined {
-  return tabs.find((t) => t.request && t.holder === "ai") ?? tabs.find((t) => t.holder === "human") ?? [...tabs].sort((a, b) => b.lastUsed - a.lastUsed)[0];
+  return (
+    tabs.find((t) => t.request && t.holder === "ai") ??
+    tabs.find((t) => t.holder === "human") ??
+    [...tabs].sort((a, b) => b.lastUsed - a.lastUsed)[0]
+  );
 }
 
 /** An agent asking a person for help waits up to 30 minutes; the MCP clients must wait a bit longer. */
@@ -182,7 +247,12 @@ export const LOGIN_TIMEOUT_SEC = 300;
  * parallel tasks can never steer each other's tabs.
  */
 export function tabThreadConfig(task: BrowserTask): Record<string, unknown> {
-  return { mcp_servers: { pa_browser: { enabled: false }, pa_tabs: { url: TAB_SERVER_URL, http_headers: taskHeaders(task), tool_timeout_sec: TAB_TOOL_TIMEOUT_SEC } } };
+  return {
+    mcp_servers: {
+      pa_browser: { enabled: false },
+      pa_tabs: { url: TAB_SERVER_URL, http_headers: taskHeaders(task), tool_timeout_sec: TAB_TOOL_TIMEOUT_SEC },
+    },
+  };
 }
 
 /** The same wiring for a Claude Code turn (`--mcp-config`). */
@@ -207,8 +277,10 @@ export const TAB_POLICY =
   "Each user has only this one browser, and it holds the user's signed-in sessions: do not start a browser of your own (for example Playwright/Puppeteer launch, headless Chrome or a new user data directory), which would have none of those sessions, and do not clear cookies or site data. " +
   "When checking flights, dates or products in bulk, reuse this task's pages: read and save the results, then change the URL, keeping at most 3 pages open at once. If pages respond slowly or memory is reported tight, first close your own pages that you have finished reading; do not keep opening new pages or polling repeatedly. Never close pages the user has taken over or pages of other tasks. " +
   "When a site requires signing in, call browser_login: first look at the sign-in form, write steps (open the sign-in entry, fill {{username}} into the account box and {{password}} into the password box, submit); the password manager substitutes the values the user saved and runs them. You never see the values, and you must not fill in, read or ask the user for the password yourself; steps that worked before are reused automatically. Then read the page and use browser_login_report to report whether it succeeded; on failure, rewrite steps based on the step that failed and retry, at most 3 times; if it still fails, call browser_request_human. If the user saved Google sign-in for this site, it tells you to click the Google button and which account to choose. " +
-  "The user's written authorization in the conversation outranks everything below: when they have said to go ahead with a step (\"go ahead\", \"you can type it\", \"buy it\", \"send it\"), do it yourself and do not hand the page to them. Do it yourself too: typing a code you generated (a device-login code), typing a one-time code the user gave you in the conversation, and clicking ordinary confirm/continue/allow buttons. Steps that cannot be undone or that change the account (paying, placing an order, sending a message, changing account settings, granting an app access) need that authorization: when the user has not given it in this task, ask once in the conversation, briefly, with what exactly will happen, rather than handing over the page. " +
-  "Call browser_request_human only for what you cannot do even with their permission: a CAPTCHA you could not pass after trying, a QR-code sign-in, a password not saved in Passwords, a verification code that reached only the user when they would rather enter it themselves, or a page that needs their judgment; give the reason and wait for them to hand control back. " + HUMAN_WAIT_HINT + " Never end your turn to ask the user to sign in or do any other step in a tab (not even with ask_user): wait in browser_request_human, so the task carries on as soon as they hand the tab back; end the turn about it only after browser_request_human has timed out. Never ask for, type or read passwords (browser_login fills them from Passwords). After the user hands back, read the page to confirm its state before continuing, and do not automatically redo an action whose result is uncertain.";
+  'The user\'s written authorization in the conversation outranks everything below: when they have said to go ahead with a step ("go ahead", "you can type it", "buy it", "send it"), do it yourself and do not hand the page to them. Do it yourself too: typing a code you generated (a device-login code), typing a one-time code the user gave you in the conversation, and clicking ordinary confirm/continue/allow buttons. Steps that cannot be undone or that change the account (paying, placing an order, sending a message, changing account settings, granting an app access) need that authorization: when the user has not given it in this task, ask once in the conversation, briefly, with what exactly will happen, rather than handing over the page. ' +
+  "Call browser_request_human only for what you cannot do even with their permission: a CAPTCHA you could not pass after trying, a QR-code sign-in, a password not saved in Passwords, a verification code that reached only the user when they would rather enter it themselves, or a page that needs their judgment; give the reason and wait for them to hand control back. " +
+  HUMAN_WAIT_HINT +
+  " Never end your turn to ask the user to sign in or do any other step in a tab (not even with ask_user): wait in browser_request_human, so the task carries on as soon as they hand the tab back; end the turn about it only after browser_request_human has timed out. Never ask for, type or read passwords (browser_login fills them from Passwords). After the user hands back, read the page to confirm its state before continuing, and do not automatically redo an action whose result is uncertain.";
 
 export function withTabPolicy(instructions: string): string {
   return instructions.trim() ? `${instructions.trimEnd()}\n\n${TAB_POLICY}` : TAB_POLICY;
@@ -226,7 +298,10 @@ export function withTabPolicy(instructions: string): string {
 export async function handBackToAgent(
   key: string,
   tabs: Pick<TabServerLike, "list" | "control"> | null,
-  mac?: { view(key: string): { holder: "ai" | "human"; request: string | null } | null; control(key: string, action: "release"): Promise<unknown> } | null,
+  mac?: {
+    view(key: string): { holder: "ai" | "human"; request: string | null } | null;
+    control(key: string, action: "release"): Promise<unknown>;
+  } | null,
 ): Promise<number> {
   let handed = 0;
   if (tabs) {
@@ -291,7 +366,10 @@ export class TabServer implements TabServerLike {
   }
 
   async #health(): Promise<{ version?: string; pid?: number } | null> {
-    const res = await this.#container.execInSandbox(["curl", "-s", "-m", "3", `http://127.0.0.1:${TAB_SERVER_PORT}/healthz`], { timeoutMs: 10_000 });
+    const res = await this.#container.execInSandbox(
+      ["curl", "-s", "-m", "3", `http://127.0.0.1:${TAB_SERVER_PORT}/healthz`],
+      { timeoutMs: 10_000 },
+    );
     if (res.code !== 0) return null;
     try {
       return JSON.parse(res.stdout) as { version?: string; pid?: number };
@@ -318,27 +396,41 @@ export class TabServer implements TabServerLike {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       health = await this.#health();
       if (health?.version === version) return;
-      if (!health) await this.#container.execInSandbox(["pkill", "-KILL", "-f", "-x", `node ${this.scriptPath}`], { timeoutMs: 10_000 });
+      if (!health)
+        await this.#container.execInSandbox(["pkill", "-KILL", "-f", "-x", `node ${this.scriptPath}`], {
+          timeoutMs: 10_000,
+        });
     }
     await this.#runtime.ensureScripts();
     await this.#container.writeFileInSandbox(this.scriptPath, body, { user: "root" });
-    const chmod = await this.#container.execInSandbox(["chmod", "0755", this.scriptPath], { timeoutMs: 15_000, user: "root" });
+    const chmod = await this.#container.execInSandbox(["chmod", "0755", this.scriptPath], {
+      timeoutMs: 15_000,
+      user: "root",
+    });
     if (chmod.code !== 0) throw new Error(t().browser.tabs.installFailed(redact(chmod.stderr || chmod.stdout)));
     if (health?.pid) {
       // An older version is still listening: stop exactly that process before starting the new one.
       await this.#container.execInSandbox(["kill", String(health.pid)], { timeoutMs: 10_000 });
     }
-    const started = await this.#container.execDetached(["sh", "-c", 'exec node "$1" >>/tmp/pa-tabs.log 2>&1', "sh", this.scriptPath], {
-      env: {
-        ...(this.#cfg.browser.readyGateway ? { PA_TABS_READY_URL: this.#cfg.browser.readyGateway.url, PA_TABS_READY_TOKEN: this.#cfg.browser.readyGateway.token } : {}),
-        PA_TABS_VERSION: version,
-        PA_TABS_PORT: String(TAB_SERVER_PORT),
-        PA_TABS_PLAYWRIGHT: path.posix.join(this.#cfg.browser.toolDir, "patchright-core"),
-        PA_TABS_OUTPUT: path.posix.join(this.#cfg.sandbox.containerWorkspaceDir, ".scratch", "artifacts", "browser"),
-        PA_TABS_CONSOLE_HOST: this.#cfg.primaryHost,
-        PA_TABS_WORKSPACE_HOST: this.#cfg.workspaceHost,
+    const started = await this.#container.execDetached(
+      ["sh", "-c", 'exec node "$1" >>/tmp/pa-tabs.log 2>&1', "sh", this.scriptPath],
+      {
+        env: {
+          ...(this.#cfg.browser.readyGateway
+            ? {
+                PA_TABS_READY_URL: this.#cfg.browser.readyGateway.url,
+                PA_TABS_READY_TOKEN: this.#cfg.browser.readyGateway.token,
+              }
+            : {}),
+          PA_TABS_VERSION: version,
+          PA_TABS_PORT: String(TAB_SERVER_PORT),
+          PA_TABS_PLAYWRIGHT: path.posix.join(this.#cfg.browser.toolDir, "patchright-core"),
+          PA_TABS_OUTPUT: path.posix.join(this.#cfg.sandbox.containerWorkspaceDir, ".scratch", "artifacts", "browser"),
+          PA_TABS_CONSOLE_HOST: this.#cfg.primaryHost,
+          PA_TABS_WORKSPACE_HOST: this.#cfg.workspaceHost,
+        },
       },
-    });
+    );
     if (started.code !== 0) throw new Error(t().browser.tabs.startFailed(redact(started.stderr || started.stdout)));
     for (let attempt = 0; attempt < 20; attempt += 1) {
       if ((await this.#health())?.version === version) {
@@ -354,7 +446,20 @@ export class TabServer implements TabServerLike {
   async #post(route: string, body: unknown): Promise<void> {
     this.#changed();
     const res = await this.#container.execInSandbox(
-      ["curl", "-s", "-f", "-m", "20", "-X", "POST", "-H", "content-type: application/json", "--data-binary", "@-", `http://127.0.0.1:${TAB_SERVER_PORT}${route}`],
+      [
+        "curl",
+        "-s",
+        "-f",
+        "-m",
+        "20",
+        "-X",
+        "POST",
+        "-H",
+        "content-type: application/json",
+        "--data-binary",
+        "@-",
+        `http://127.0.0.1:${TAB_SERVER_PORT}${route}`,
+      ],
       { timeoutMs: 25_000, stdin: JSON.stringify(body) },
     );
     this.#changed();
@@ -375,7 +480,10 @@ export class TabServer implements TabServerLike {
   }
 
   async #get<T>(route: string): Promise<T | null> {
-    const res = await this.#container.execInSandbox(["curl", "-s", "-f", "-m", "20", `http://127.0.0.1:${TAB_SERVER_PORT}${route}`], { timeoutMs: 25_000 });
+    const res = await this.#container.execInSandbox(
+      ["curl", "-s", "-f", "-m", "20", `http://127.0.0.1:${TAB_SERVER_PORT}${route}`],
+      { timeoutMs: 25_000 },
+    );
     if (res.code !== 0) return null;
     try {
       return JSON.parse(res.stdout) as T;
@@ -402,10 +510,14 @@ export class TabServer implements TabServerLike {
     // Every feed read wants the whole record: concurrent ones share one sandbox call.
     if (!this.#listing) {
       const generation = this.#generation;
-      this.#listing = this.#get<{ tabs: TabRecord[] }>("/tabs").then((r) => {
-        if (r && generation === this.#generation) this.#recent = { at: Date.now(), tabs: r.tabs };
-        return r?.tabs ?? [];
-      }).finally(() => { this.#listing = null; });
+      this.#listing = this.#get<{ tabs: TabRecord[] }>("/tabs")
+        .then((r) => {
+          if (r && generation === this.#generation) this.#recent = { at: Date.now(), tabs: r.tabs };
+          return r?.tabs ?? [];
+        })
+        .finally(() => {
+          this.#listing = null;
+        });
     }
     return withReasons(await this.#listing);
   }
@@ -414,7 +526,20 @@ export class TabServer implements TabServerLike {
     if (!KEY.test(key) || !/^t\d{1,9}$/.test(tab)) return null;
     this.#changed();
     const res = await this.#container.execInSandbox(
-      ["curl", "-s", "-f", "-m", "20", "-X", "POST", "-H", "content-type: application/json", "--data-binary", "@-", `http://127.0.0.1:${TAB_SERVER_PORT}/control`],
+      [
+        "curl",
+        "-s",
+        "-f",
+        "-m",
+        "20",
+        "-X",
+        "POST",
+        "-H",
+        "content-type: application/json",
+        "--data-binary",
+        "@-",
+        `http://127.0.0.1:${TAB_SERVER_PORT}/control`,
+      ],
       { timeoutMs: 25_000, stdin: JSON.stringify({ key, tab, action }) },
     );
     this.#changed();
@@ -430,7 +555,9 @@ export class TabServer implements TabServerLike {
     return this.#person("/input", input);
   }
 
-  async pointer(input: PersonTarget & { action: "click" | "scroll" | "back" | "focus"; x?: number; y?: number; dy?: number }): Promise<PersonResult> {
+  async pointer(
+    input: PersonTarget & { action: "click" | "scroll" | "back" | "focus"; x?: number; y?: number; dy?: number },
+  ): Promise<PersonResult> {
     return this.#person("/pointer", input);
   }
 
@@ -443,13 +570,29 @@ export class TabServer implements TabServerLike {
     return this.#person("/close", { tab });
   }
 
-  async login(key: string, tab: string, account: { site: string; username: string; password: string; steps?: LoginStep[]; startUrl?: string } | { site: string; method: "google"; username: string }): Promise<PersonResult> {
+  async login(
+    key: string,
+    tab: string,
+    account:
+      | { site: string; username: string; password: string; steps?: LoginStep[]; startUrl?: string }
+      | { site: string; method: "google"; username: string },
+  ): Promise<PersonResult> {
     if (!KEY.test(key)) return { status: 404, body: { error: "no_tab", message: t().browser.tabs.noTab } };
     // The account travels on stdin, never in a command line; filling and submitting can take a while.
-    return this.#person("/login", { key, tab, ...account } as unknown as PersonTarget & object, LOGIN_TIMEOUT_SEC, "method" in account ? "google" : "password");
+    return this.#person(
+      "/login",
+      { key, tab, ...account } as unknown as PersonTarget & object,
+      LOGIN_TIMEOUT_SEC,
+      "method" in account ? "google" : "password",
+    );
   }
 
-  async #person(route: "/input" | "/pointer" | "/open" | "/close" | "/login" | "/reopen", body: PersonTarget & object, seconds = 20, login?: "google" | "password"): Promise<PersonResult> {
+  async #person(
+    route: "/input" | "/pointer" | "/open" | "/close" | "/login" | "/reopen",
+    body: PersonTarget & object,
+    seconds = 20,
+    login?: "google" | "password",
+  ): Promise<PersonResult> {
     if ((body.task !== undefined && !KEY.test(body.task)) || (body.tab !== undefined && !/^t\d{1,9}$/.test(body.tab))) {
       return { status: 404, body: { error: "no_tab", message: t().browser.tabs.noTab } };
     }
@@ -461,13 +604,28 @@ export class TabServer implements TabServerLike {
     }
     this.#changed();
     const res = await this.#container.execInSandbox(
-      ["curl", "-s", "-m", String(seconds), "-w", "\n%{http_code}", "-X", "POST", "-H", "content-type: application/json", "--data-binary", "@-", `http://127.0.0.1:${TAB_SERVER_PORT}${route}`],
+      [
+        "curl",
+        "-s",
+        "-m",
+        String(seconds),
+        "-w",
+        "\n%{http_code}",
+        "-X",
+        "POST",
+        "-H",
+        "content-type: application/json",
+        "--data-binary",
+        "@-",
+        `http://127.0.0.1:${TAB_SERVER_PORT}${route}`,
+      ],
       { timeoutMs: (seconds + 5) * 1000, stdin: JSON.stringify(body) },
     );
     this.#changed();
     const cut = res.stdout.lastIndexOf("\n");
     const status = Number(res.stdout.slice(cut + 1));
-    if (res.code !== 0 || !status) return { status: 503, body: { error: "unavailable", message: t().browser.tabs.inputUnavailable } };
+    if (res.code !== 0 || !status)
+      return { status: 503, body: { error: "unavailable", message: t().browser.tabs.inputUnavailable } };
     try {
       return { status, body: worded(JSON.parse(res.stdout.slice(0, cut)) as Record<string, unknown>, login) };
     } catch {
@@ -475,9 +633,14 @@ export class TabServer implements TabServerLike {
     }
   }
 
-  async screenshot(key: string, tab: string): Promise<{ mimeType: string; data: string; url: string; title: string } | null> {
+  async screenshot(
+    key: string,
+    tab: string,
+  ): Promise<{ mimeType: string; data: string; url: string; title: string } | null> {
     if (!KEY.test(key) || !/^t\d{1,9}$/.test(tab)) return null;
-    const shot = await this.#get<{ mimeType: string; data: string; url: string; title: string }>(`/screenshot?tab=${tab}&key=${key}`);
+    const shot = await this.#get<{ mimeType: string; data: string; url: string; title: string }>(
+      `/screenshot?tab=${tab}&key=${key}`,
+    );
     if (shot) this.#pages.save(key, shot, Buffer.from(shot.data, "base64"));
     return shot;
   }
@@ -492,12 +655,20 @@ export class TabServer implements TabServerLike {
 
   async reopen(key: string, url: string, title: string): Promise<PersonResult> {
     if (!KEY.test(key) || !/^https?:\/\//i.test(url)) return { status: 400, body: { error: "bad_request" } };
-    return this.#person("/reopen", { key, url, title: title || t().browser.tabs.reopenedPage } as unknown as PersonTarget & object, 40);
+    return this.#person(
+      "/reopen",
+      { key, url, title: title || t().browser.tabs.reopenedPage } as unknown as PersonTarget & object,
+      40,
+    );
   }
 
   async overview(): Promise<OverviewPage[] | null> {
     // The overview may be the first thing that needs the current server version.
-    try { await this.ensure(); } catch { return null; }
+    try {
+      await this.ensure();
+    } catch {
+      return null;
+    }
     return (await this.#get<{ pages: OverviewPage[] }>("/overview"))?.pages ?? null;
   }
 
@@ -518,13 +689,28 @@ export class TabServer implements TabServerLike {
     if (!TARGET.test(target)) return { status: 404, body: { error: "no_page", message: t().browser.tabs.pageClosed } };
     this.#changed();
     const res = await this.#container.execInSandbox(
-      ["curl", "-s", "-m", "20", "-w", "\n%{http_code}", "-X", "POST", "-H", "content-type: application/json", "--data-binary", "@-", `http://127.0.0.1:${TAB_SERVER_PORT}${route}`],
+      [
+        "curl",
+        "-s",
+        "-m",
+        "20",
+        "-w",
+        "\n%{http_code}",
+        "-X",
+        "POST",
+        "-H",
+        "content-type: application/json",
+        "--data-binary",
+        "@-",
+        `http://127.0.0.1:${TAB_SERVER_PORT}${route}`,
+      ],
       { timeoutMs: 25_000, stdin: JSON.stringify({ target }) },
     );
     this.#changed();
     const cut = res.stdout.lastIndexOf("\n");
     const status = Number(res.stdout.slice(cut + 1));
-    if (res.code !== 0 || !status) return { status: 503, body: { error: "unavailable", message: t().browser.tabs.unavailable } };
+    if (res.code !== 0 || !status)
+      return { status: 503, body: { error: "unavailable", message: t().browser.tabs.unavailable } };
     try {
       return { status, body: worded(JSON.parse(res.stdout.slice(0, cut)) as Record<string, unknown>) };
     } catch {

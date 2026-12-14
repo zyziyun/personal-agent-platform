@@ -22,13 +22,18 @@ const TIMEOUT_MS = 90_000;
 
 const KB_FILE_TOOL = {
   name: "kb_file",
-  description: "Save the original file itself that a page cites (a photo, scan, PDF or document, as stored) into the workspace and return its path, to send it, convert it (e.g. HEIC to JPG) or attach it. id and n are the page and the source number from kb_read's source list. The file is not shown to you; open or convert it in the workspace.",
+  description:
+    "Save the original file itself that a page cites (a photo, scan, PDF or document, as stored) into the workspace and return its path, to send it, convert it (e.g. HEIC to JPG) or attach it. id and n are the page and the source number from kb_read's source list. The file is not shown to you; open or convert it in the workspace.",
   inputSchema: {
     type: "object",
     properties: {
       id: { type: "string", description: "The page id that lists the source, e.g. t0/some-topic" },
       n: { type: "integer", description: "The source number (from 1) in kb_read's source list" },
-      path: { type: "string", description: "Where to save it: an absolute path in the workspace, inside this task's folder; if omitted, /home/gem/workspace/kb-files/<original name>" },
+      path: {
+        type: "string",
+        description:
+          "Where to save it: an absolute path in the workspace, inside this task's folder; if omitted, /home/gem/workspace/kb-files/<original name>",
+      },
     },
     required: ["id", "n"],
   },
@@ -53,7 +58,10 @@ export class KbGateway extends McpGateway {
   #fileUrl: string;
 
   constructor(opts: {
-    cfg: Config; log: Logger; port: number; usernameOf: (userId: string) => string | null;
+    cfg: Config;
+    log: Logger;
+    port: number;
+    usernameOf: (userId: string) => string | null;
     /** An account's workspace, where kb_file saves originals. */
     files?: (username: string) => Promise<ClipFiles>;
     onToolCall?: (username: string, tool: unknown) => void;
@@ -66,7 +74,9 @@ export class KbGateway extends McpGateway {
       secretsFile: opts.cfg.kbMcp.secretsFile,
       // The owner, and the members the owner listed.
       granted: (username, runtime) => !runtime.memberRuntime || opts.cfg.kbMcp.members.includes(username),
-      assign: (runtime, url) => { runtime.kb = { url }; },
+      assign: (runtime, url) => {
+        runtime.kb = { url };
+      },
       timeoutMs: TIMEOUT_MS,
     });
     this.#files = opts.files ?? null;
@@ -76,7 +86,11 @@ export class KbGateway extends McpGateway {
 
   /** The backend's tools plus kb_file, which the gateway answers itself. */
   protected override async local(message: unknown, username: string): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: { name?: unknown; arguments?: unknown } };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: { name?: unknown; arguments?: unknown };
+    };
     if (!this.#files || id === undefined || id === null) return undefined;
     if (method === "tools/list") {
       const backend = (await this.rpcBackend(message, username)) as { result?: { tools?: unknown[] } };
@@ -84,7 +98,8 @@ export class KbGateway extends McpGateway {
       return { ...backend, result: { ...backend.result, tools: [...backend.result.tools, KB_FILE_TOOL] } };
     }
     if (method === "tools/call" && params?.name === KB_FILE_TOOL.name) {
-      const args = params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
+      const args =
+        params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
       return { jsonrpc: "2.0", id, result: await this.#saveFile(args, username) };
     }
     return undefined;
@@ -94,7 +109,8 @@ export class KbGateway extends McpGateway {
     const fail = (text: string) => ({ content: [{ type: "text", text }], isError: true });
     const page = typeof args.id === "string" ? args.id.trim() : "";
     const n = Number(args.n);
-    if (!page || !Number.isInteger(n) || n < 1) return fail("id (the page) and n (a source number from 1) are required, from kb_read's source list");
+    if (!page || !Number.isInteger(n) || n < 1)
+      return fail("id (the page) and n (a source number from 1) are required, from kb_read's source list");
     let res: Response;
     try {
       res = await fetch(`${this.#fileUrl}?id=${encodeURIComponent(page)}&n=${n}`, {
@@ -108,7 +124,9 @@ export class KbGateway extends McpGateway {
       const detail = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`;
       return fail(`The original could not be fetched: ${detail}`);
     }
-    const name = path.posix.basename(decodeURIComponent(res.headers.get("x-file-name") ?? "")).replace(/[\u0000-\u001f/]/g, "_") || "original";
+    const name =
+      path.posix.basename(decodeURIComponent(res.headers.get("x-file-name") ?? "")).replace(/[\u0000-\u001f/]/g, "_") ||
+      "original";
     let target = `${this.#workspace}/kb-files/${name}`;
     if (typeof args.path === "string" && args.path.trim()) {
       const checked = requireWorkspaceFilePath(args.path.trim(), this.#workspace);
@@ -122,7 +140,14 @@ export class KbGateway extends McpGateway {
       return fail(err instanceof Error ? err.message : String(err));
     }
     const source = decodeURIComponent(res.headers.get("x-source") ?? "");
-    return { content: [{ type: "text", text: `Original saved: ${target} (${bytes.length} bytes${source ? `, from ${source}` : ""}). Open or convert it in the workspace; link it in your reply to give it to the user.` }] };
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Original saved: ${target} (${bytes.length} bytes${source ? `, from ${source}` : ""}). Open or convert it in the workspace; link it in your reply to give it to the user.`,
+        },
+      ],
+    };
   }
 }
 
@@ -136,8 +161,18 @@ export async function kbSql(cfg: Config, query: string): Promise<unknown[][] | n
   if (!token.ok) return null;
   const res = await fetch(cfg.kbMcp.backendUrl, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json", authorization: `Bearer ${token.value}`, "x-pa-user": "pa-control" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "kb_sql", arguments: { query } } }),
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      authorization: `Bearer ${token.value}`,
+      "x-pa-user": "pa-control",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "kb_sql", arguments: { query } },
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

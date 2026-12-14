@@ -6,9 +6,16 @@ export const dispatch: typeof zh = {
   loading: "Loading…",
   loadFailed: "Couldn't load",
   userMessage: "User message",
-  noEntries: "No dispatch records for this message. (Dispatch logging started when the debug feature shipped; it may also be an addition appended directly by quoting a task.)",
+  noEntries:
+    "No dispatch records for this message. (Dispatch logging started when the debug feature shipped; it may also be an addition appended directly by quoting a task.)",
   sources: {
-    active: "Active", recent: "Recent", today: "Today", recall: "Recall", context: "Context recall", search: "Search", explicit: "Quoted",
+    active: "Active",
+    recent: "Recent",
+    today: "Today",
+    recall: "Recall",
+    context: "Context recall",
+    search: "Search",
+    explicit: "Quoted",
   },
   decision: {
     failed: (reason: string) => `Failed: ${reason}`,
@@ -37,7 +44,8 @@ export const dispatch: typeof zh = {
     suggestAppend: (title: string) => `Append to "${title}"`,
     suggestResume: (title: string) => `Resume "${title}"`,
     suggest: "Suggests ",
-    suggestTail: (share: string, confidence: string, ms: number) => ` (${share}, ${confidence}, ${ms} ms); the dispatcher decides.`,
+    suggestTail: (share: string, confidence: string, ms: number) =>
+      ` (${share}, ${confidence}, ${ms} ms); the dispatcher decides.`,
     highConfidence: "high confidence",
     uncertain: "uncertain",
     choose: "Chose ",
@@ -54,7 +62,8 @@ export const dispatch: typeof zh = {
     fullPrompt: (chars: string) => `Full prompt (${chars} chars)`,
     timing: (round: number) => `Dispatch timing · round ${round}`,
     noModel: "Model not reported",
-    attempts: (n: number) => `${n} attempt${n === 1 ? "" : "s"} (retried after creating the session timed out or the model was busy)`,
+    attempts: (n: number) =>
+      `${n} attempt${n === 1 ? "" : "s"} (retried after creating the session timed out or the model was busy)`,
     stagesLabel: "Time per stage",
     modelCall: (duration: string) => `Model call ${duration}`,
     roundTotal: (duration: string) => `Round total ${duration}`,
@@ -63,7 +72,8 @@ export const dispatch: typeof zh = {
     failed: "Dispatch failed",
     effort: "Reasoning effort (Auto)",
     effortJev: (level: string, share: string) => `Jev chose "${level}" (${share}); this task runs at it.`,
-    effortFallback: (level: string, reason: string) => `Jev was not sure; running at the default "${level}" (${reason}).`,
+    effortFallback: (level: string, reason: string) =>
+      `Jev was not sure; running at the default "${level}" (${reason}).`,
     effortUnsure: "not confident enough",
     effortModelDefault: "model default",
     effortLevels: "Probability per level",

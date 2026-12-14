@@ -1,4 +1,4 @@
-import type { vault as zh } from '../zh/vault';
+import type { vault as zh } from "../zh/vault";
 export const vault: typeof zh = {
   list: {
     title: "密碼器",
@@ -50,7 +50,8 @@ export const vault: typeof zh = {
     title: "密碼器",
     cardLabel: (site: string) => `登入 ${site}`,
     reasonBefore: "需要登入 ",
-    reasonAfter: "。在密碼器裡填一次，AI 只負責把它填進頁面，看不到密碼；這個網站用 Google 登入的話直接點「用 Google 登入」，不用填密碼。",
+    reasonAfter:
+      "。在密碼器裡填一次，AI 只負責把它填進頁面，看不到密碼；這個網站用 Google 登入的話直接點「用 Google 登入」，不用填密碼。",
     outcome: {
       google: "已告訴 AI 用 Google 登入，它會點頁面上的 Google 按鈕。",
       no_form: "頁面上沒找到帳號密碼輸入框，AI 會先把登入表單開啟。",

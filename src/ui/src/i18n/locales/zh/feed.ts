@@ -41,7 +41,9 @@ export const feed = {
   phoneDone: "我已在手机上操作完成，请继续。",
   actions: {
     quote: "引用任务",
-    helpful: "有帮助", notHelpful: "没帮助", quoteLabel: (title: string) => `引用任务：${title}`,
+    helpful: "有帮助",
+    notHelpful: "没帮助",
+    quoteLabel: (title: string) => `引用任务：${title}`,
     retryPlanning: "重试分配",
     retry: "重试",
     retryLabel: (title: string) => `重试任务：${title}`,
@@ -71,13 +73,35 @@ export const feed = {
     body: "要办的事直接告诉我，我在自己的电脑上替你办好。",
     hint: "点一个试试，或直接说：",
     features: [
-      { icon: "sharepages", title: "Sharepages 小程序", body: "一句话做出记账本、报名表，发链接就能用", prompt: "帮我做一个家庭记账小程序：可以记收入和支出、按月看统计，发布成链接，我和家人都能打开记账。" },
-      { icon: "knowledge", title: "共享知识库", body: "和家人、团队共用，大家的 AI 都能查能记", prompt: "帮我建一个家庭共享知识库，记全家人的饮食偏好、过敏和常去的店，再生成一个邀请链接，我发给家人加入。" },
-      { icon: "sun", title: "照片精修", body: "调光调色、压住天空，人还是原来的样子", prompt: "帮我精修一张人像照片：整体调亮、更通透，天空别过曝，皮肤稍微柔和一点，但脸和五官保持原样，不要 AI 重画。我这就把照片发给你。" },
+      {
+        icon: "sharepages",
+        title: "Sharepages 小程序",
+        body: "一句话做出记账本、报名表，发链接就能用",
+        prompt: "帮我做一个家庭记账小程序：可以记收入和支出、按月看统计，发布成链接，我和家人都能打开记账。",
+      },
+      {
+        icon: "knowledge",
+        title: "共享知识库",
+        body: "和家人、团队共用，大家的 AI 都能查能记",
+        prompt: "帮我建一个家庭共享知识库，记全家人的饮食偏好、过敏和常去的店，再生成一个邀请链接，我发给家人加入。",
+      },
+      {
+        icon: "sun",
+        title: "照片精修",
+        body: "调光调色、压住天空，人还是原来的样子",
+        prompt:
+          "帮我精修一张人像照片：整体调亮、更通透，天空别过曝，皮肤稍微柔和一点，但脸和五官保持原样，不要 AI 重画。我这就把照片发给你。",
+      },
     ],
     starters: [
-      { label: "查资料做成表格", prompt: "上网查 4 款热门降噪耳机的价格、续航和降噪口碑，整理成一个 Excel 表格文件发给我，再推荐一款最值的。" },
-      { label: "帮我盯价格", prompt: "去 Apple 官网查一下 iPhone 17 Pro 现在的价格告诉我，之后每天早上再查一次，降价了就提醒我。" },
+      {
+        label: "查资料做成表格",
+        prompt: "上网查 4 款热门降噪耳机的价格、续航和降噪口碑，整理成一个 Excel 表格文件发给我，再推荐一款最值的。",
+      },
+      {
+        label: "帮我盯价格",
+        prompt: "去 Apple 官网查一下 iPhone 17 Pro 现在的价格告诉我，之后每天早上再查一次，降价了就提醒我。",
+      },
     ],
   },
   report: {
@@ -87,7 +111,8 @@ export const feed = {
     writing: "正在回复",
   },
   scheduleRun: (title: string, rule: string) => `定时任务「${title}」自动运行 · ${rule} · `,
-  schedulePaused: (n: number) => `这个定时任务连续 ${n} 次没有完成，已自动暂停，不再消耗用量。可在「定时任务」页修改要求后恢复。`,
+  schedulePaused: (n: number) =>
+    `这个定时任务连续 ${n} 次没有完成，已自动暂停，不再消耗用量。可在「定时任务」页修改要求后恢复。`,
   supportNote: "客服发来的消息 · ",
   handBackNote: "你交还了浏览器，任务自动继续 · ",
   handBackSummary: "你交还了浏览器，任务自动继续",
@@ -126,5 +151,9 @@ export const feed = {
     viewTask: "查看这个任务",
   },
   /** Above the composer once a member has used 90% of the day's tokens (src/control/quota.ts). */
-  quota: { near: (percent: number, at: string) => `今日免费用量已用 ${percent}%，将于 ${at} 重置。`, used: (at: string) => `今日免费用量已用完，将于 ${at} 恢复。`, ok: "知道了" },
+  quota: {
+    near: (percent: number, at: string) => `今日免费用量已用 ${percent}%，将于 ${at} 重置。`,
+    used: (at: string) => `今日免费用量已用完，将于 ${at} 恢复。`,
+    ok: "知道了",
+  },
 };

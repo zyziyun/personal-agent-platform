@@ -8,7 +8,8 @@
 type LinkBridge = { postMessage(message: string): void };
 type LinkWindow = Window & { webkit?: { messageHandlers?: { paDeviceLink?: LinkBridge } } };
 
-export type NativeLinkState = "off" | "preparing" | "starting" | "connecting" | "online" | "offline" | "error" | "revoked";
+export type NativeLinkState =
+  "off" | "preparing" | "starting" | "connecting" | "online" | "offline" | "error" | "revoked";
 
 export interface NativeLink {
   state: NativeLinkState;

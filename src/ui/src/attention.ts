@@ -60,7 +60,11 @@ export class Attention {
     this.#timer = null;
     if (!this.#env.visible()) return;
     const left = this.#lastAt + ATTENTION_MS - this.#env.now();
-    if (left > 0) this.#timer = this.#env.setTimeout(() => { this.#timer = null; this.update(); }, left);
+    if (left > 0)
+      this.#timer = this.#env.setTimeout(() => {
+        this.#timer = null;
+        this.update();
+      }, left);
   }
 }
 

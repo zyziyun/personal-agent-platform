@@ -14,7 +14,8 @@ export interface ShareLink {
   title: string;
 }
 
-const SHARE_URL = /^https?:\/\/[^/\s]+\/u\/[A-Za-z0-9_-]{2,40}\/share(?:\/[a-z0-9][a-z0-9-]{0,62}\/?|\?[a-z0-9][a-z0-9-]{0,62})$/;
+const SHARE_URL =
+  /^https?:\/\/[^/\s]+\/u\/[A-Za-z0-9_-]{2,40}\/share(?:\/[a-z0-9][a-z0-9-]{0,62}\/?|\?[a-z0-9][a-z0-9-]{0,62})$/;
 
 export function isShareUrl(href: string): boolean {
   return SHARE_URL.test(href);

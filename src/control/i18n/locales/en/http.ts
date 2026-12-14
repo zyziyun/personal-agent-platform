@@ -9,7 +9,8 @@ export const http: typeof zh = {
     tooFrequent: "Too many requests. Please try again later",
     connecting: "Connecting to the service",
     runtimeUnavailable: "Your environment isn't available right now. Please try again later",
-    runtimeUnavailableFor: (username: string) => `${username}'s environment isn't available right now. Please try again later`,
+    runtimeUnavailableFor: (username: string) =>
+      `${username}'s environment isn't available right now. Please try again later`,
     unsupportedLocale: "Unsupported language",
     internalError: "Internal server error",
     nodeUnavailable: "The sandbox node isn't available",
@@ -20,7 +21,8 @@ export const http: typeof zh = {
     passwordRequired: "Enter your password",
     locked: "Too many wrong passwords. The account is temporarily locked",
     wrongPassword: "Wrong password",
-    accountSuspended: "This account has been stopped due to unusual activity. If you have questions, email feedback@personalagent.example",
+    accountSuspended:
+      "This account has been stopped due to unusual activity. If you have questions, email feedback@personalagent.example",
     sessionExpired: "Your session has expired. Please log in again",
     googleFailed: "Google sign-in failed or expired. Please sign in again",
     googleDisabled: "Google sign-in isn't set up",
@@ -55,7 +57,8 @@ export const http: typeof zh = {
     codeValid: (minutes: number) => `It works for ${minutes} minutes, once.`,
     ignore: "If this wasn't you, you can ignore this email.",
     takenSubject: "Personal Agent: this email already has an account",
-    takenBody: "Someone asked to sign up for Personal Agent with this email, but it already has an account, so there's nothing to register.",
+    takenBody:
+      "Someone asked to sign up for Personal Agent with this email, but it already has an account, so there's nothing to register.",
     takenSignIn: "Just log in: with your email and password, or with Google or Apple if that's how you signed up.",
   },
   /** Changing the password from the settings (src/control/auth/accountCode.ts). */
@@ -64,9 +67,21 @@ export const http: typeof zh = {
   },
   /** The emails with those codes, and the notice to an address that already belongs to another account (no code then). */
   accountMail: {
-    password: { subject: (code: string) => `Personal Agent verification code: ${code}`, intro: "You're changing your Personal Agent password. Your verification code is:", ignore: "If this wasn't you, ignore this email and your password stays the same." },
-    bind: { subject: (code: string) => `Personal Agent verification code: ${code}`, intro: "You're adding this email to your Personal Agent account and changing its password. Your verification code is:", ignore: "If this wasn't you, you can ignore this email." },
-    bindTaken: { subject: "Personal Agent: this email already has an account", body: "Someone tried to add this email to a Personal Agent account, but it already belongs to another account, so nothing was changed." },
+    password: {
+      subject: (code: string) => `Personal Agent verification code: ${code}`,
+      intro: "You're changing your Personal Agent password. Your verification code is:",
+      ignore: "If this wasn't you, ignore this email and your password stays the same.",
+    },
+    bind: {
+      subject: (code: string) => `Personal Agent verification code: ${code}`,
+      intro:
+        "You're adding this email to your Personal Agent account and changing its password. Your verification code is:",
+      ignore: "If this wasn't you, you can ignore this email.",
+    },
+    bindTaken: {
+      subject: "Personal Agent: this email already has an account",
+      body: "Someone tried to add this email to a Personal Agent account, but it already belongs to another account, so nothing was changed.",
+    },
   },
   session: {
     expired: "Your session has expired",
@@ -86,7 +101,8 @@ export const http: typeof zh = {
     parked: "The environment went to sleep while idle. Refresh the page to wake it",
     ticketTitle: "Authorization needed",
     ticketHeading: "This link has expired",
-    ticketBody: "This workspace entry ticket has expired or was already used. Go back to the main console and open it again.",
+    ticketBody:
+      "This workspace entry ticket has expired or was already used. Go back to the main console and open it again.",
     signInTitle: "Login required",
     workspaceUnauthorized: "The workspace needs authorization",
     openFromConsole: (link: string) => `Open the workspace from the main console (${link}).`,
@@ -114,7 +130,8 @@ export const http: typeof zh = {
     needsInput: (title: string) => `Needs your input: ${title}`,
     needsInputBody: "Open Personal Agent to add the details.",
     schedulePaused: (title: string) => `Scheduled task paused: ${title}`,
-    schedulePausedBody: (n: number, why: string) => `It did not finish ${n} times in a row, so it is paused and uses nothing more. Last time: ${why}`,
+    schedulePausedBody: (n: number, why: string) =>
+      `It did not finish ${n} times in a row, so it is paused and uses nothing more. Last time: ${why}`,
     approval: (title: string) => `Needs your OK: ${title}`,
     approvalBody: "An action is waiting for your OK. Open Personal Agent to see it.",
     browser: (title: string) => `Needs you in the browser: ${title}`,
@@ -122,8 +139,10 @@ export const http: typeof zh = {
     envAway: "A task is waiting for you in Personal Agent",
     envAwayBody: (name: string) => `The AI is using ${name}. Come back to the app and it carries on by itself.`,
     inkLow: "Printer ink is running low",
-    inkLevel: (name: string, level: number) => `${({"black":"Black","cyan":"Cyan","magenta":"Magenta","yellow":"Yellow"} as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
-    inkLowBody: (inks: string[], threshold: number) => `${inks.join(", ")}: at or below the ${threshold}% you asked to be told about.`,
+    inkLevel: (name: string, level: number) =>
+      `${({ black: "Black", cyan: "Cyan", magenta: "Magenta", yellow: "Yellow" } as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
+    inkLowBody: (inks: string[], threshold: number) =>
+      `${inks.join(", ")}: at or below the ${threshold}% you asked to be told about.`,
   },
   tasks: {
     badFilter: "Invalid filter",
@@ -141,7 +160,8 @@ export const http: typeof zh = {
     badDecision: "Invalid decision",
     titleNotString: "The title must be a string",
     renameConflict: "There's already an active, blank default conversation. Name or archive it before using this title",
-    restoreConflict: "There's already an active, blank default conversation. Use, rename or archive it before restoring this one",
+    restoreConflict:
+      "There's already an active, blank default conversation. Use, rename or archive it before restoring this one",
     scheduleNotFound: "The scheduled task doesn't exist",
     actionFailed: "The action failed",
     gadgetUsageUnavailable: "Usage data isn't available right now",
@@ -266,11 +286,20 @@ export const http: typeof zh = {
     invalid: "The profile is not in the right format",
     tooLong: (field: string, max: number) => `${field} can be at most ${max} characters`,
     sensitive: "The profile seems to contain a password, code, ID or card number; remove it and save again",
-    fields: { nickname: "Nickname", preferredName: "What to call you", location: "Location or time zone", language: "Languages", occupation: "Occupation or role", interests: "Interests", notes: "Things the assistant should keep in mind" } as Record<string, string>,
+    fields: {
+      nickname: "Nickname",
+      preferredName: "What to call you",
+      location: "Location or time zone",
+      language: "Languages",
+      occupation: "Occupation or role",
+      interests: "Interests",
+      notes: "Things the assistant should keep in mind",
+    } as Record<string, string>,
     anonymous: (code: string) => `Sharepage user ${code}`,
     memory: {
       title: (who: string) => `${who}'s profile`,
-      summary: (who: string) => `What ${who} wrote about themselves on the settings page; it takes precedence and is updated whenever they change it.`,
+      summary: (who: string) =>
+        `What ${who} wrote about themselves on the settings page; it takes precedence and is updated whenever they change it.`,
       claims: {
         nickname: (who: string, v: string) => `${who}'s nickname is "${v}"`,
         preferredName: (who: string, v: string) => `${who} would like to be called "${v}"`,

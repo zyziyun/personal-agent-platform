@@ -33,10 +33,24 @@ export function createGatewayRelay(backend: string, log: Logger, retryForMs = RE
     const started = Date.now();
     const send = (body: Buffer) => {
       const out = client.request(
-        { protocol: base.protocol, host: base.hostname, port: base.port || (base.protocol === "https:" ? 443 : 80), method: req.method, path: req.url, headers: { ...req.headers, host: base.host } },
+        {
+          protocol: base.protocol,
+          host: base.hostname,
+          port: base.port || (base.protocol === "https:" ? 443 : 80),
+          method: req.method,
+          path: req.url,
+          headers: { ...req.headers, host: base.host },
+        },
         (up) => {
           // While the control plane is down, the proxy in front of it (Tailscale Serve) answers 502 itself.
-          if (!res.headersSent && !res.destroyed && [502, 503, 504].includes(up.statusCode ?? 0) && !up.headers[GATEWAY_MARK_HEADER] && MODEL_CALL.test(req.url ?? "") && Date.now() - started < retryForMs) {
+          if (
+            !res.headersSent &&
+            !res.destroyed &&
+            [502, 503, 504].includes(up.statusCode ?? 0) &&
+            !up.headers[GATEWAY_MARK_HEADER] &&
+            MODEL_CALL.test(req.url ?? "") &&
+            Date.now() - started < retryForMs
+          ) {
             up.resume();
             setTimeout(() => send(body), RETRY_EVERY_MS);
             return;
@@ -45,7 +59,9 @@ export function createGatewayRelay(backend: string, log: Logger, retryForMs = RE
           up.pipe(res);
           // The gateway went away mid-answer (the control plane restarts): `pipe` would leave the
           // caller's stream open until its idle timeout (Codex waits 300 s); cut it so it retries now.
-          up.once("close", () => { if (!up.complete) res.destroy(); });
+          up.once("close", () => {
+            if (!up.complete) res.destroy();
+          });
         },
       );
       out.on("error", (err) => {
@@ -63,9 +79,15 @@ export function createGatewayRelay(backend: string, log: Logger, retryForMs = RE
     };
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY) { res.writeHead(413).end(); req.destroy(); return; }
+      if (size > MAX_BODY) {
+        res.writeHead(413).end();
+        req.destroy();
+        return;
+      }
       chunks.push(chunk);
     });
-    req.on("end", () => { if (!res.writableEnded) send(Buffer.concat(chunks)); });
+    req.on("end", () => {
+      if (!res.writableEnded) send(Buffer.concat(chunks));
+    });
   });
 }

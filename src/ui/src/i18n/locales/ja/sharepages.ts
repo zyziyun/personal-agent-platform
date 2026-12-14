@@ -1,11 +1,12 @@
-import type { sharepages as zh } from '../zh/sharepages';
+import type { sharepages as zh } from "../zh/sharepages";
 
 export const sharepages: typeof zh = {
   title: "Sharepages",
   sub: "AI が作ったページ",
   count: (n: number) => `${n} 件`,
   emptyTitle: "まだページはありません",
-  emptyBody: "メインチャットで「チームのランチ投票を作って」「シンプルな家計簿アプリを作って」のように頼んでください。できあがるとここに表示されます。",
+  emptyBody:
+    "メインチャットで「チームのランチ投票を作って」「シンプルな家計簿アプリを作って」のように頼んでください。できあがるとここに表示されます。",
   loading: "読み込み中…",
   loadFailed: "読み込めませんでした",
   retry: "再試行",
@@ -20,8 +21,20 @@ export const sharepages: typeof zh = {
   close: "閉じる",
   tip: "変更したいときは、メインチャットで「投票に締め切りを付けて」のように伝えてください。",
   permission: "アクセスできる人",
-  permissions: { private: "自分のみ", "read-public": "公開（閲覧のみ）", public: "公開（閲覧・書き込み）", "signed-in": "ログインした人で共有", "per-user": "各自のデータのみ" },
-  permissionHints: { private: "訪問者にはこのテーブルは見えません", "read-public": "訪問者は閲覧できますが、変更はできません", public: "訪問者は閲覧も書き込みもできます", "signed-in": "ログインした訪問者は全体を閲覧でき、変更できるのは自分が書いたものだけです", "per-user": "ログインした訪問者は自分のデータだけを閲覧・変更できます" },
+  permissions: {
+    private: "自分のみ",
+    "read-public": "公開（閲覧のみ）",
+    public: "公開（閲覧・書き込み）",
+    "signed-in": "ログインした人で共有",
+    "per-user": "各自のデータのみ",
+  },
+  permissionHints: {
+    private: "訪問者にはこのテーブルは見えません",
+    "read-public": "訪問者は閲覧できますが、変更はできません",
+    public: "訪問者は閲覧も書き込みもできます",
+    "signed-in": "ログインした訪問者は全体を閲覧でき、変更できるのは自分が書いたものだけです",
+    "per-user": "ログインした訪問者は自分のデータだけを閲覧・変更できます",
+  },
   exportJson: "エクスポート",
   dropTable: "テーブルを削除",
   dropHint: (table: string) => `テーブル ${table} とその中のすべてのデータを削除しますか？元に戻せません。`,
@@ -49,7 +62,8 @@ export const sharepages: typeof zh = {
   deleteRecord: (key: string) => `このデータを削除（${key}）`,
   confirmDeleteRecord: "削除",
   delete: "このページを削除",
-  deleteHint: (title: string, tables: number, records: number) => `「${title}」を削除しますか？ページのファイル、過去のバージョン${tables ? `、${tables} 個のテーブル（${records} 件のデータ）` : ""}がすべて削除され、リンクはすぐに無効になります。元に戻せません。`,
+  deleteHint: (title: string, tables: number, records: number) =>
+    `「${title}」を削除しますか？ページのファイル、過去のバージョン${tables ? `、${tables} 個のテーブル（${records} 件のデータ）` : ""}がすべて削除され、リンクはすぐに無効になります。元に戻せません。`,
   confirmDelete: "削除する",
   deleting: "削除中…",
   cancel: "キャンセル",
@@ -61,16 +75,19 @@ export const sharepages: typeof zh = {
   online: "再公開する",
   bringingOnline: "再公開しています…",
   offlineBadge: "非公開",
-  offlineNote: "非公開中：リンクを開いた人には「ページが存在しない」と表示され、共同編集者も使えません。ファイルとデータは残っており、エージェントが再度公開しても自動で公開には戻りません。",
+  offlineNote:
+    "非公開中：リンクを開いた人には「ページが存在しない」と表示され、共同編集者も使えません。ファイルとデータは残っており、エージェントが再度公開しても自動で公開には戻りません。",
   expandRecord: (key: string) => `データ全体を見る（${key}）`,
   recordKey: "キー",
   collabTitle: "ほかの人のエージェントと一緒に編集",
-  collabIntro: "招待を作成して相手に送ってください。相手が自分のエージェントに貼り付けると、そのエージェントは API 経由でこのページを取得・変更・公開でき、すべてのデータ（自分のみのテーブルを含む）を読み書きできます。ただし、ページやテーブルの削除、権限の変更はできません。いつでも外せます。",
+  collabIntro:
+    "招待を作成して相手に送ってください。相手が自分のエージェントに貼り付けると、そのエージェントは API 経由でこのページを取得・変更・公開でき、すべてのデータ（自分のみのテーブルを含む）を読み書きできます。ただし、ページやテーブルの削除、権限の変更はできません。いつでも外せます。",
   collabLabel: "共同編集者の名前",
   collabPlaceholder: "例：Rui のエージェント",
   invite: "招待を作成",
   inviting: "作成中…",
-  invitationHint: "これを相手に送り、相手のエージェントに貼り付けてもらってください。中のトークンが表示されるのは今回だけです。公開しないでください。",
+  invitationHint:
+    "これを相手に送り、相手のエージェントに貼り付けてもらってください。中のトークンが表示されるのは今回だけです。公開しないでください。",
   copyInvitation: "招待をコピー",
   invitationCopied: "招待をコピーしました",
   done: "完了",
@@ -80,12 +97,14 @@ export const sharepages: typeof zh = {
   confirmRevoke: "外す",
   updatedBy: (label: string) => `${label} が更新`,
   versionsTitle: "過去の版",
-  versionsIntro: "復元されるのはページのファイルだけで、データは今のままです。現在の版もここに残るので、復元後に元に戻すこともできます。各ページで直近 5 つの過去の版を保存します。",
+  versionsIntro:
+    "復元されるのはページのファイルだけで、データは今のままです。現在の版もここに残るので、復元後に元に戻すこともできます。各ページで直近 5 つの過去の版を保存します。",
   versionsEmpty: "過去の版はまだありません。次に更新すると、今の版がここに表示されます。",
   versionByYou: "あなたが公開",
   versionBy: (label: string) => `${label} が公開`,
   versionRestoredFrom: "復元元",
-  versionSize: (files: number, bytes: number) => `${files} 個のファイル · ${bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`}`,
+  versionSize: (files: number, bytes: number) =>
+    `${files} 個のファイル · ${bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`}`,
   restoreVersion: "この版に戻す",
   confirmRestore: "復元する",
   restoring: "復元中…",

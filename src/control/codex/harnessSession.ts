@@ -68,7 +68,9 @@ export class HarnessSession implements CodexSessionLike {
   }
 
   startThread(opts: Parameters<CodexSessionLike["startThread"]>[0]) {
-    return opts.modelProvider === CLAUDE_CODE_PROVIDER_ID ? this.#claude.startThread(opts) : this.#codex.startThread(opts);
+    return opts.modelProvider === CLAUDE_CODE_PROVIDER_ID
+      ? this.#claude.startThread(opts)
+      : this.#codex.startThread(opts);
   }
   forkThread(threadId: string, opts: Parameters<CodexSessionLike["forkThread"]>[1]) {
     if (isClaudeThread(threadId) || opts.modelProvider === CLAUDE_CODE_PROVIDER_ID) {
@@ -85,28 +87,40 @@ export class HarnessSession implements CodexSessionLike {
     return isClaudeThread(params.threadId) ? this.#claude.startTurn(params) : this.#codex.startTurn(params);
   }
   interrupt(threadId: string, turnId: string) {
-    return isClaudeThread(threadId) ? this.#claude.interrupt(threadId, turnId) : this.#codex.interrupt(threadId, turnId);
+    return isClaudeThread(threadId)
+      ? this.#claude.interrupt(threadId, turnId)
+      : this.#codex.interrupt(threadId, turnId);
   }
   restartIdle() {
     return this.#codex.restartIdle?.() ?? true;
   }
   compactThread(threadId: string) {
-    if (isClaudeThread(threadId) || !this.#codex.compactThread) return Promise.reject(new Error("This session cannot be compacted"));
+    if (isClaudeThread(threadId) || !this.#codex.compactThread)
+      return Promise.reject(new Error("This session cannot be compacted"));
     return this.#codex.compactThread(threadId);
   }
   steerTurn(params: { threadId: string; expectedTurnId: string; text: string; attachments?: TurnAttachment[] }) {
     if (isClaudeThread(params.threadId)) return this.#claude.steerTurn(params);
-    if (!this.#codex.steerTurn) return Promise.reject(new Error("This executor cannot take additions while a turn runs"));
+    if (!this.#codex.steerTurn)
+      return Promise.reject(new Error("This executor cannot take additions while a turn runs"));
     return this.#codex.steerTurn(params);
   }
   planTask(prompt: string, developerInstructions?: string, model?: string, onTiming?: DispatchTimingSink) {
-    if (model ? this.#claude.owns(model) : this.#claudeSelected()) return this.#claude.planTask(prompt, developerInstructions, onTiming);
+    if (model ? this.#claude.owns(model) : this.#claudeSelected())
+      return this.#claude.planTask(prompt, developerInstructions, onTiming);
     if (!this.#codex.planTask) return Promise.resolve(null);
     return this.#codex.planTask(prompt, developerInstructions, model, onTiming);
   }
   /** The knowledge maintainer always runs on Codex, whichever executor the owner chose. */
-  maintainKb(prompt: string, developerInstructions: string, opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number }) {
-    return this.#codex.maintainKb?.(prompt, developerInstructions, opts) ?? Promise.resolve({ text: null, error: "unavailable" });
+  maintainKb(
+    prompt: string,
+    developerInstructions: string,
+    opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number },
+  ) {
+    return (
+      this.#codex.maintainKb?.(prompt, developerInstructions, opts) ??
+      Promise.resolve({ text: null, error: "unavailable" })
+    );
   }
   titleTask(prompt: string, model?: string) {
     if (model ? this.#claude.owns(model) : this.#claudeSelected()) return this.#claude.titleTask(prompt);

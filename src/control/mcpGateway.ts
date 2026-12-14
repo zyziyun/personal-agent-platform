@@ -77,7 +77,12 @@ export class McpGateway {
   protected async rpcBackend(message: unknown, username: string): Promise<unknown> {
     const res = await fetch(this.#opts.backendUrl, {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${this.#token()}`, "x-pa-user": username },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${this.#token()}`,
+        "x-pa-user": username,
+      },
       body: JSON.stringify(message),
       signal: AbortSignal.timeout(this.#opts.timeoutMs),
     });
@@ -134,7 +139,8 @@ export class McpGateway {
     if (!username) return send(403, { error: "forbidden" });
     if (req.method === "DELETE") return send(200, {});
     if (req.method !== "POST") return send(405, { error: "method not allowed" });
-    const passed = (name: string) => (typeof req.headers[name] === "string" ? { [name]: req.headers[name] as string } : {});
+    const passed = (name: string) =>
+      typeof req.headers[name] === "string" ? { [name]: req.headers[name] as string } : {};
     try {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -153,7 +159,11 @@ export class McpGateway {
       if (rpc.method === "tools/call") this.#opts.onToolCall?.(username, rpc.params?.name);
       const answer = message === undefined ? undefined : await this.local(message, username, req.headers);
       if (answer !== undefined) return answer === null ? send(202) : send(200, answer);
-      const call: McpCall = { username, body: Buffer.concat(chunks), headers: { ...passed("mcp-session-id"), ...passed("mcp-protocol-version") } };
+      const call: McpCall = {
+        username,
+        body: Buffer.concat(chunks),
+        headers: { ...passed("mcp-session-id"), ...passed("mcp-protocol-version") },
+      };
       if (await this.forward(call, res)) return;
       const backend = await fetch(this.#opts.backendUrl, {
         method: "POST",
@@ -179,10 +189,15 @@ export class McpGateway {
         "cache-control": "no-store",
         ...(session ? { "mcp-session-id": session } : {}),
       });
-      if (backend.body) Readable.fromWeb(backend.body as never).on("error", () => res.destroy()).pipe(res);
+      if (backend.body)
+        Readable.fromWeb(backend.body as never)
+          .on("error", () => res.destroy())
+          .pipe(res);
       else res.end();
     } catch (err) {
-      this.#log.warn(`${this.#opts.name} MCP request failed`, { error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn(`${this.#opts.name} MCP request failed`, {
+        error: err instanceof Error ? err.message : String(err),
+      });
       if (!res.headersSent) send(502, { error: `${this.#opts.name} unavailable` });
       else res.destroy();
     }

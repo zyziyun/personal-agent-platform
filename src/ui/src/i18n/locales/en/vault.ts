@@ -51,14 +51,16 @@ export const vault: typeof zh = {
     title: "Passwords",
     cardLabel: (site: string) => `Sign in to ${site}`,
     reasonBefore: "Sign-in needed for ",
-    reasonAfter: ". Save it once in Passwords: the AI only fills it into the page and never sees the password. If this site uses Google sign-in, just click \"Sign in with Google\"; no password needed.",
+    reasonAfter:
+      '. Save it once in Passwords: the AI only fills it into the page and never sees the password. If this site uses Google sign-in, just click "Sign in with Google"; no password needed.',
     outcome: {
       google: "Told the AI to sign in with Google; it will click the Google button on the page.",
       no_form: "No username or password field found on the page. The AI will open the sign-in form first.",
       username_only: "Username filled in. You'll be asked again once the password field appears.",
       failed: "Sign-in didn't work this time. The AI will rewrite its sign-in steps and retry, up to 3 times.",
     },
-    failedWith: (error: string) => `Sign-in didn't work this time (${error}). The AI will rewrite its sign-in steps and retry, up to 3 times.`,
+    failedWith: (error: string) =>
+      `Sign-in didn't work this time (${error}). The AI will rewrite its sign-in steps and retry, up to 3 times.`,
     useGoogleAs: (username: string) => `Sign in with Google (${username})`,
     useGoogle: "Sign in with Google",
     useAccount: (username: string) => `Sign in as ${username}`,
@@ -67,6 +69,7 @@ export const vault: typeof zh = {
     saveToVault: "Save to Passwords and sign in automatically next time",
     filling: "Filling in…",
     fillAndSignIn: "Fill in and sign in",
-    googleHint: "No password: the AI clicks the site's Google sign-in button, choosing the Gmail account if you entered one",
+    googleHint:
+      "No password: the AI clicks the site's Google sign-in button, choosing the Gmail account if you entered one",
   },
 };

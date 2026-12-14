@@ -31,7 +31,8 @@ it("keeps every layer to itself and to src/common", () => {
         if (targetLayer === layer) continue;
         const where = `${path.relative(ROOT, file)} -> ${target}`;
         if (targetLayer !== "common" || layer === "common") problems.push(where);
-        else if (layer === "ui" && !UI_SAFE_COMMON.has(rest.join("/").replace(/\.(js|ts)$/, ""))) problems.push(`${where} (not browser-safe)`);
+        else if (layer === "ui" && !UI_SAFE_COMMON.has(rest.join("/").replace(/\.(js|ts)$/, "")))
+          problems.push(`${where} (not browser-safe)`);
       }
     }
   }

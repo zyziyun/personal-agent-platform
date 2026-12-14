@@ -10,20 +10,35 @@ import { listChanges, nodeChanges, restoreNode, undoChange } from "../../src/con
 import { applyKbAnswer } from "../../src/control/taskKb/kernel.js";
 
 const dirs: string[] = [];
-afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
 
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shared-kb-"));
   dirs.push(dir);
   const db = openDb(path.join(dir, "root.sqlite"));
-  for (const [id, name] of [["owner_1", "owner"], ["user_cora", "cora"], ["user_x", "xena"]]) {
-    db.prepare("INSERT OR IGNORE INTO owners (id, username, role, password_hash, password_salt, password_params, created_at) VALUES (?,?,?,'x','x','{}',?)").run(id, name, id === "owner_1" ? "owner" : "member", Date.now());
+  for (const [id, name] of [
+    ["owner_1", "owner"],
+    ["user_cora", "cora"],
+    ["user_x", "xena"],
+  ]) {
+    db.prepare(
+      "INSERT OR IGNORE INTO owners (id, username, role, password_hash, password_salt, password_params, created_at) VALUES (?,?,?,'x','x','{}',?)",
+    ).run(id, name, id === "owner_1" ? "owner" : "member", Date.now());
   }
   const kbs = new SharedKbs({ db, dataDir: dir, log: new Logger("error", undefined, false) });
   return { db, kbs, dir };
 }
 
-const code = (fn: () => unknown) => { try { fn(); return null; } catch (err) { return err instanceof SharedKbError ? err.code : String(err); } };
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+    return null;
+  } catch (err) {
+    return err instanceof SharedKbError ? err.code : String(err);
+  }
+};
 
 describe("shared libraries: membership", () => {
   it("joins by an invitation link, keeps strangers out, and lets the last one dissolve it", () => {
@@ -35,7 +50,13 @@ describe("shared libraries: membership", () => {
     expect(code(() => kbs.createEntry(id, "user_cora", { title: "x", claims: ["y"] }))).toBe("not_found");
 
     const invite = kbs.createInvite(id, "owner_1");
-    expect(kbs.previewInvite(invite.token, "user_cora")).toMatchObject({ library: id, name: "张家", inviter: "owner", member: false, members: 1 });
+    expect(kbs.previewInvite(invite.token, "user_cora")).toMatchObject({
+      library: id,
+      name: "张家",
+      inviter: "owner",
+      member: false,
+      members: 1,
+    });
     expect(kbs.join(invite.token, "user_cora")).toBe(id);
     expect(kbs.join(invite.token, "user_x")).toBe(id);
     expect(kbs.members(id).map((m) => m.username)).toEqual(["owner", "cora", "xena"]);
@@ -66,7 +87,11 @@ describe("shared libraries: membership", () => {
     kbs.setRules(id, "owner_1", "v2");
     kbs.restoreRules(id, "owner_1", 1);
     expect(kbs.rules(id)).toMatchObject({ version: 3, text: "v1" });
-    expect(kbs.ruleHistory(id, "owner_1").map((r) => [r.version, r.text, r.restoredFrom])).toEqual([[3, "v1", 1], [2, "v2", null], [1, "v1", null]]);
+    expect(kbs.ruleHistory(id, "owner_1").map((r) => [r.version, r.text, r.restoredFrom])).toEqual([
+      [3, "v1", 1],
+      [2, "v2", null],
+      [1, "v1", null],
+    ]);
     expect(code(() => kbs.setRules(id, "owner_1", "wifi 密码是 hunter22"))).toBe("sensitive");
   });
 });
@@ -79,7 +104,13 @@ describe("shared libraries: editing and rolling back", () => {
     kbs.join(invite.token, "user_cora");
     const db = kbs.db(id);
 
-    const node = kbs.createEntry(id, "owner_1", { title: "Ada 的饮食", domain: "family", kind: "entity", summary: "一岁半", claims: ["不吃鸡蛋", "喜欢香蕉"] });
+    const node = kbs.createEntry(id, "owner_1", {
+      title: "Ada 的饮食",
+      domain: "family",
+      kind: "entity",
+      summary: "一岁半",
+      claims: ["不吃鸡蛋", "喜欢香蕉"],
+    });
     const v1 = listChanges(db)[0]!.id;
     expect(searchKb(db, id, { query: "香蕉" }).map((h) => h.id)).toEqual([node]);
     const claim = getKbNode(db, id, node)!.claims.find((c) => c.text === "不吃鸡蛋")!;
@@ -88,14 +119,22 @@ describe("shared libraries: editing and rolling back", () => {
     kbs.updateClaim(id, "user_cora", claim.id, "鸡蛋过敏已好，可以吃鸡蛋");
     kbs.updateNode(id, "user_cora", node, { title: "Ada 的饮食习惯" });
     kbs.addClaim(id, "user_cora", node, "每天一杯奶");
-    expect(getKbNode(db, id, node)!.claims.map((c) => c.text).sort()).toEqual(["喜欢香蕉", "每天一杯奶", "鸡蛋过敏已好，可以吃鸡蛋"]);
+    expect(
+      getKbNode(db, id, node)!
+        .claims.map((c) => c.text)
+        .sort(),
+    ).toEqual(["喜欢香蕉", "每天一杯奶", "鸡蛋过敏已好，可以吃鸡蛋"]);
     expect(nodeChanges(db, node).length).toBe(4);
 
     // Undo the last change only: the added claim goes, the rest stays.
     const last = listChanges(db)[0]!;
     expect(last).toMatchObject({ by: "user_cora", kind: "edit" });
     expect(undoChange(db, last.id, "owner_1")).toMatchObject({ ok: true });
-    expect(getKbNode(db, id, node)!.claims.map((c) => c.text).sort()).toEqual(["喜欢香蕉", "鸡蛋过敏已好，可以吃鸡蛋"]);
+    expect(
+      getKbNode(db, id, node)!
+        .claims.map((c) => c.text)
+        .sort(),
+    ).toEqual(["喜欢香蕉", "鸡蛋过敏已好，可以吃鸡蛋"]);
     expect(listChanges(db)[1]).toMatchObject({ id: last.id, undone: true });
 
     // An earlier change whose rows were changed again since cannot be undone on its own.
@@ -128,15 +167,47 @@ describe("shared libraries: editing and rolling back", () => {
     const { kbs } = setup();
     const id = kbs.create("owner_1", "张家", "");
     const db = kbs.db(id);
-    const pid = kbs.enqueue(id, { from: "owner_1", type: "add", task: "task_1", target: null, text: "Costco 退货 90 天", evidence: [{ task: "task_1", path: null, url: null, sha256: null, excerpt: "电子产品 90 天内可退" }] });
-    const r = await applyKbAnswer({
-      db, ownerId: id, workspaceDir: "/w", readFile: async () => null, packets: [pid], noWiki: true,
-      change: { by: "owner_1", kind: "maintainer", summary: "1 item" },
-      verify: async (_where, input) => ({ task: "task_1", path: null, url: null, sha256: null, excerpt: String((input as { quote: string }).quote), kind: "task", contributor: "owner_1" }),
-    }, { decisions: [{ packet: pid, status: "accepted" }], ops: [
-      { op: "node", ref: "n1", kind: "procedure", domain: "shopping", title: "Costco 退货", summary: "" },
-      { op: "claim", node: "n1", text: "电子产品 90 天内可退", certainty: "observed", sources: [{ packet: pid, quote: "90 天内可退" }] },
-    ] });
+    const pid = kbs.enqueue(id, {
+      from: "owner_1",
+      type: "add",
+      task: "task_1",
+      target: null,
+      text: "Costco 退货 90 天",
+      evidence: [{ task: "task_1", path: null, url: null, sha256: null, excerpt: "电子产品 90 天内可退" }],
+    });
+    const r = await applyKbAnswer(
+      {
+        db,
+        ownerId: id,
+        workspaceDir: "/w",
+        readFile: async () => null,
+        packets: [pid],
+        noWiki: true,
+        change: { by: "owner_1", kind: "maintainer", summary: "1 item" },
+        verify: async (_where, input) => ({
+          task: "task_1",
+          path: null,
+          url: null,
+          sha256: null,
+          excerpt: String((input as { quote: string }).quote),
+          kind: "task",
+          contributor: "owner_1",
+        }),
+      },
+      {
+        decisions: [{ packet: pid, status: "accepted" }],
+        ops: [
+          { op: "node", ref: "n1", kind: "procedure", domain: "shopping", title: "Costco 退货", summary: "" },
+          {
+            op: "claim",
+            node: "n1",
+            text: "电子产品 90 天内可退",
+            certainty: "observed",
+            sources: [{ packet: pid, quote: "90 天内可退" }],
+          },
+        ],
+      },
+    );
     expect(r.ok).toBe(true);
     const change = listChanges(db)[0]!;
     expect(change).toMatchObject({ kind: "maintainer", by: "owner_1" });

@@ -28,7 +28,9 @@ export function SharepageSignIn() {
       setState(err instanceof ApiError && err.status === 404 ? "missing" : "failed");
     }
   }, [query]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const allow = async () => {
     setState("busy");
@@ -39,31 +41,55 @@ export function SharepageSignIn() {
     }
   };
 
-  if (state === "loading") return <PageLoading label={t.common.loading}/>;
-  if (state === "login") return <Login onSuccess={load}/>;
+  if (state === "loading") return <PageLoading label={t.common.loading} />;
+  if (state === "login") return <Login onSuccess={load} />;
   const words = t.sharepages.sso;
   const who = info?.account?.name ?? "";
   return (
     <div className="login">
       <div className="login-card sharepage-sso" data-testid="sharepage-sso">
-        <div className="login-brand"><BrandMark size={36}/><span>{t.auth.brand}</span></div>
-        {state === "missing" || !info ? <p role="alert">{state === "missing" ? words.missing : words.failed}</p> : <>
-          <header className="login-heading">
-            <h1>{words.heading(info.title)}</h1>
-            <p>{words.madeBy(info.owner)}</p>
-          </header>
-          <p className="sharepage-sso-intro">{words.intro}</p>
-          <ul className="sharepage-sso-list">
-            <li>{words.identity(who)}</li>
-            <li>{words.data}</li>
-            <li>{words.ai}</li>
-          </ul>
-          <p className="muted tiny">{words.remember}</p>
-          {state === "failed" && <p className="banner error" role="alert">{words.failed}</p>}
-          <button type="button" className="primary block" disabled={state === "busy"} onClick={() => void allow()}>{state === "busy" ? words.allowing : words.allow}</button>
-          <button type="button" className="ghost block" disabled={state === "busy"} onClick={() => location.replace(info.cancelUrl)}>{words.deny}</button>
-        </>}
-        {state === "failed" && !info && <button type="button" className="primary block" onClick={() => void load()}>{words.retry}</button>}
+        <div className="login-brand">
+          <BrandMark size={36} />
+          <span>{t.auth.brand}</span>
+        </div>
+        {state === "missing" || !info ? (
+          <p role="alert">{state === "missing" ? words.missing : words.failed}</p>
+        ) : (
+          <>
+            <header className="login-heading">
+              <h1>{words.heading(info.title)}</h1>
+              <p>{words.madeBy(info.owner)}</p>
+            </header>
+            <p className="sharepage-sso-intro">{words.intro}</p>
+            <ul className="sharepage-sso-list">
+              <li>{words.identity(who)}</li>
+              <li>{words.data}</li>
+              <li>{words.ai}</li>
+            </ul>
+            <p className="muted tiny">{words.remember}</p>
+            {state === "failed" && (
+              <p className="banner error" role="alert">
+                {words.failed}
+              </p>
+            )}
+            <button type="button" className="primary block" disabled={state === "busy"} onClick={() => void allow()}>
+              {state === "busy" ? words.allowing : words.allow}
+            </button>
+            <button
+              type="button"
+              className="ghost block"
+              disabled={state === "busy"}
+              onClick={() => location.replace(info.cancelUrl)}
+            >
+              {words.deny}
+            </button>
+          </>
+        )}
+        {state === "failed" && !info && (
+          <button type="button" className="primary block" onClick={() => void load()}>
+            {words.retry}
+          </button>
+        )}
       </div>
     </div>
   );

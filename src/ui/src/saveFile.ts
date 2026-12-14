@@ -25,11 +25,23 @@ import { t } from "./i18n";
  */
 export function savesBySharing(): boolean {
   const shell = (window as ShellWindow).webkit?.messageHandlers?.paSaveFiles;
-  return ((navigator as Navigator & { standalone?: boolean }).standalone === true || Boolean(shell)) && typeof navigator.canShare === "function";
+  return (
+    ((navigator as Navigator & { standalone?: boolean }).standalone === true || Boolean(shell)) &&
+    typeof navigator.canShare === "function"
+  );
 }
 
 /** What both apps put in Photos / the gallery as they are; anything else keeps the way it was saved before. */
-const PHOTO_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/heic", "video/mp4", "video/quicktime", "video/x-m4v"]);
+const PHOTO_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/heic",
+  "video/mp4",
+  "video/quicktime",
+  "video/x-m4v",
+]);
 
 type MediaMessage =
   | { type: "begin"; name: string; mime: string; to?: "files" }
@@ -40,8 +52,14 @@ type MediaMessage =
 type MediaReply = { id?: string; error?: string };
 /** iOS: a reply handler whose promise is the answer. Android: a web message listener that answers with a message. */
 type WebkitBridge = { postMessage(message: string): Promise<string> };
-type AndroidBridge = { postMessage(message: string): void; addEventListener(type: "message", listener: (event: MessageEvent<string>) => void): void };
-type ShellWindow = Window & { webkit?: { messageHandlers?: { paSaveFiles?: unknown; paSaveToFiles?: unknown; paSaveMedia?: WebkitBridge } }; paSaveMedia?: AndroidBridge };
+type AndroidBridge = {
+  postMessage(message: string): void;
+  addEventListener(type: "message", listener: (event: MessageEvent<string>) => void): void;
+};
+type ShellWindow = Window & {
+  webkit?: { messageHandlers?: { paSaveFiles?: unknown; paSaveToFiles?: unknown; paSaveMedia?: WebkitBridge } };
+  paSaveMedia?: AndroidBridge;
+};
 
 /** Android answers out of band, so each message carries a number its answer repeats. */
 const androidWaiting = new Map<number, (reply: MediaReply) => void>();
@@ -62,11 +80,12 @@ function mediaBridge(): ((message: MediaMessage) => Promise<MediaReply>) | null 
       androidWaiting.delete(reply.seq);
     });
   }
-  return (message) => new Promise((resolve) => {
-    const seq = ++androidSeq;
-    androidWaiting.set(seq, resolve);
-    android.postMessage(JSON.stringify({ ...message, seq }));
-  });
+  return (message) =>
+    new Promise((resolve) => {
+      const seq = ++androidSeq;
+      androidWaiting.set(seq, resolve);
+      android.postMessage(JSON.stringify({ ...message, seq }));
+    });
 }
 
 /** Bytes cross to the app in pieces this size (as base64), so a long video never becomes one huge message. */
@@ -75,7 +94,10 @@ const CHUNK = 512 * 1024;
 function base64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => { const url = String(reader.result); resolve(url.slice(url.indexOf(",") + 1)); };
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(",") + 1));
+    };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
@@ -91,13 +113,22 @@ async function fetchBlob(url: string): Promise<Blob> {
  * Into Photos through the app: permission first (iOS asks once), then the bytes, then one line for how it went.
  * `files`: into Files instead, through the picker "finish" opens; closing it without saving says nothing.
  */
-async function saveThroughApp(ask: (message: MediaMessage) => Promise<MediaReply>, source: string | Blob, name: string, mime: string, files: boolean): Promise<void> {
+async function saveThroughApp(
+  ask: (message: MediaMessage) => Promise<MediaReply>,
+  source: string | Blob,
+  name: string,
+  mime: string,
+  files: boolean,
+): Promise<void> {
   notice(t.files.save.saving, { keep: true });
   let id: string | undefined;
   try {
     const begun = await ask({ type: "begin", name, mime, ...(files ? { to: "files" as const } : {}) });
     if (begun.error === "denied") {
-      notice(t.files.save.denied, { error: true, action: { label: t.files.save.settings, run: () => void ask({ type: "settings" }).catch(() => undefined) } });
+      notice(t.files.save.denied, {
+        error: true,
+        action: { label: t.files.save.settings, run: () => void ask({ type: "settings" }).catch(() => undefined) },
+      });
       return;
     }
     if (!begun.id) throw new Error(begun.error ?? "begin");
@@ -129,9 +160,22 @@ async function saveThroughApp(ask: (message: MediaMessage) => Promise<MediaReply
 
 /** The download endpoint sends octet-stream; the share sheet offers "Save Image" only for an image type. */
 const TYPE_BY_EXTENSION: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic",
-  avif: "image/avif", bmp: "image/bmp", svg: "image/svg+xml", pdf: "application/pdf",
-  mp4: "video/mp4", mov: "video/quicktime", m4v: "video/x-m4v", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  heic: "image/heic",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  wav: "audio/wav",
 };
 
 function typeOf(name: string, blob?: Blob): string {
@@ -140,7 +184,10 @@ function typeOf(name: string, blob?: Blob): string {
 }
 
 /** One line above everything, optionally with a button; a newer one replaces it. `keep`: until a newer one. */
-function notice(text: string, opts: { error?: boolean; keep?: boolean; action?: { label: string; run: () => void } } = {}): void {
+function notice(
+  text: string,
+  opts: { error?: boolean; keep?: boolean; action?: { label: string; run: () => void } } = {},
+): void {
   const { action } = opts;
   document.querySelector(".save-notice")?.remove();
   const bar = document.createElement("div");
@@ -148,8 +195,15 @@ function notice(text: string, opts: { error?: boolean; keep?: boolean; action?: 
   bar.setAttribute("role", "status");
   bar.append(Object.assign(document.createElement("span"), { textContent: text }));
   if (action) {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "primary tiny", textContent: action.label });
-    button.addEventListener("click", () => { bar.remove(); action.run(); });
+    const button = Object.assign(document.createElement("button"), {
+      type: "button",
+      className: "primary tiny",
+      textContent: action.label,
+    });
+    button.addEventListener("click", () => {
+      bar.remove();
+      action.run();
+    });
     bar.append(button);
   }
   document.body.append(bar);
@@ -173,7 +227,9 @@ async function share(file: File, again: boolean): Promise<void> {
     // A slow fetch outlives the tap that asked for it, and the share sheet needs
     // a fresh one: the file is ready now, so one more tap opens it.
     if (again && err instanceof DOMException && err.name === "NotAllowedError") {
-      notice(t.files.save.ready(file.name), { action: { label: t.files.save.save, run: () => void share(file, false) } });
+      notice(t.files.save.ready(file.name), {
+        action: { label: t.files.save.save, run: () => void share(file, false) },
+      });
     }
     // AbortError: the sheet was dismissed, nothing to say.
   } finally {
@@ -193,7 +249,9 @@ export function saveFile(source: string | Blob, name: string): boolean {
   if (ask && (PHOTO_TYPES.has(mime) || files)) {
     if (sharing) return true;
     sharing = true;
-    void saveThroughApp(ask, source, name, mime, files && !PHOTO_TYPES.has(mime)).finally(() => { sharing = false; });
+    void saveThroughApp(ask, source, name, mime, files && !PHOTO_TYPES.has(mime)).finally(() => {
+      sharing = false;
+    });
     return true;
   }
   if (!savesBySharing()) return false;
@@ -232,6 +290,9 @@ export function downloadFile(url: string, name: string): void {
 /** For a download link's onClick: its own download, unless this device saves by sharing. */
 export function onDownloadClick(event: MouseEvent<HTMLAnchorElement>): void {
   const link = event.currentTarget;
-  const name = link.getAttribute("download") || decodeURIComponent(new URL(link.href).searchParams.get("path")?.split("/").pop() ?? "") || "download";
+  const name =
+    link.getAttribute("download") ||
+    decodeURIComponent(new URL(link.href).searchParams.get("path")?.split("/").pop() ?? "") ||
+    "download";
   if (saveFile(link.href, name)) event.preventDefault();
 }

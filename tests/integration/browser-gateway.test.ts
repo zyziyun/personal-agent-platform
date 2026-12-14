@@ -10,23 +10,45 @@ it("recovers only the authenticated account and reports recovery failure without
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
   const asked: string[] = [];
   let fail = false;
-  const browser = new BrowserGateway({ port: 0, log: h.ctx.log, readyFor: async id => {
-    asked.push(id);
-    if (fail) throw new Error("private URL and credentials");
-  } });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, undefined, undefined, browser);
+  const browser = new BrowserGateway({
+    port: 0,
+    log: h.ctx.log,
+    readyFor: async (id) => {
+      asked.push(id);
+      if (fail) throw new Error("private URL and credentials");
+    },
+  });
+  const gateway = new MemberModelGateway(
+    cfg,
+    h.ctx.log,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    browser,
+  );
   await gateway.start();
   try {
-    const owner = { ...cfg, browser: { ...cfg.browser }, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner") };
+    const owner = {
+      ...cfg,
+      browser: { ...cfg.browser },
+      runtimeUserId: "owner_1",
+      dataDir: path.join(h.dataDir, "owner"),
+    };
     browser.provision(owner);
     const member = memberConfig(owner, "user_m", 18092);
     expect(member.browser.readyGateway).toBeUndefined();
     gateway.provision(member);
     expect(member.browser.readyGateway!.token).not.toBe(owner.browser.readyGateway!.token);
     const url = `http://127.0.0.1:${gateway.port}/browser/ready`;
-    const call = (token?: string, method = "POST", suffix = "") => fetch(url + suffix, { method,
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-      ...(method === "POST" ? { body: JSON.stringify({ userId: "owner_1" }) } : {}) });
+    const call = (token?: string, method = "POST", suffix = "") =>
+      fetch(url + suffix, {
+        method,
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+        ...(method === "POST" ? { body: JSON.stringify({ userId: "owner_1" }) } : {}),
+      });
     expect((await call()).status).toBe(403);
     expect((await call("f".repeat(64))).status).toBe(403);
     expect(asked).toEqual([]);
@@ -42,5 +64,8 @@ it("recovers only the authenticated account and reports recovery failure without
     expect(await failed.text()).not.toContain("private");
     fail = false;
     expect((await call(member.browser.readyGateway!.token)).status).toBe(200);
-  } finally { gateway.close(); await h.shutdown(); }
+  } finally {
+    gateway.close();
+    await h.shutdown();
+  }
 });

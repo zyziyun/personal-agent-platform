@@ -53,19 +53,69 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        prompt: { type: "string", description: "What to draw: subject, scene, style, composition, lighting, colors; put any text that should appear in the image verbatim in quotes. When editing an image, say clearly what to change and what to keep the same" },
-        path: { type: "string", description: "Where to save it: an absolute .png path (.gif when animated, .svg when svg) in the workspace, inside this task's folder, e.g. /home/gem/workspace/tasks/<task id>/poster.png; if omitted, it is saved in /home/gem/workspace/images/" },
-        reference_paths: { type: "array", items: { type: "string" }, description: "Paths of images to edit or reference (optional)" },
-        markup_path: { type: "string", description: "A transparent PNG the size of the first reference image whose circles, boxes or sketches mark the only part to change (optional; needs reference_paths)" },
-        complexity: { type: "string", enum: COMPLEXITIES, description: "How much the model plans before drawing: low for a focused edit (one object, a background, a sign; it also changes the least around it), high (the default) for dense text, complex layouts and many related objects" },
-        fast: { type: "boolean", description: "true for the faster model (drafts, quick variations, simple pictures); default false: the detailed one, best for precise edits" },
-        transparent_background: { type: "boolean", description: "true when a transparent background is needed (stickers, cutouts, icons)" },
-        size: { type: "string", enum: SIZES, description: "Canvas: auto chooses automatically; 1024x1024 square; 1536x1024 landscape; 1024x1536 portrait" },
+        prompt: {
+          type: "string",
+          description:
+            "What to draw: subject, scene, style, composition, lighting, colors; put any text that should appear in the image verbatim in quotes. When editing an image, say clearly what to change and what to keep the same",
+        },
+        path: {
+          type: "string",
+          description:
+            "Where to save it: an absolute .png path (.gif when animated, .svg when svg) in the workspace, inside this task's folder, e.g. /home/gem/workspace/tasks/<task id>/poster.png; if omitted, it is saved in /home/gem/workspace/images/",
+        },
+        reference_paths: {
+          type: "array",
+          items: { type: "string" },
+          description: "Paths of images to edit or reference (optional)",
+        },
+        markup_path: {
+          type: "string",
+          description:
+            "A transparent PNG the size of the first reference image whose circles, boxes or sketches mark the only part to change (optional; needs reference_paths)",
+        },
+        complexity: {
+          type: "string",
+          enum: COMPLEXITIES,
+          description:
+            "How much the model plans before drawing: low for a focused edit (one object, a background, a sign; it also changes the least around it), high (the default) for dense text, complex layouts and many related objects",
+        },
+        fast: {
+          type: "boolean",
+          description:
+            "true for the faster model (drafts, quick variations, simple pictures); default false: the detailed one, best for precise edits",
+        },
+        transparent_background: {
+          type: "boolean",
+          description: "true when a transparent background is needed (stickers, cutouts, icons)",
+        },
+        size: {
+          type: "string",
+          enum: SIZES,
+          description: "Canvas: auto chooses automatically; 1024x1024 square; 1536x1024 landscape; 1024x1536 portrait",
+        },
         quality: { type: "string", enum: QUALITIES, description: "Default auto" },
-        animated: { type: "boolean", description: "true for an animated GIF; describe the subject, the motion and how it loops in the prompt. Cannot be combined with reference_paths or transparent_background" },
-        frame_count: { type: "integer", minimum: FRAMES.min, maximum: FRAMES.max, description: "Animated GIF only: number of frames, default 9" },
-        frame_duration_ms: { type: "integer", minimum: FRAME_MS.min, maximum: FRAME_MS.max, description: "Animated GIF only: milliseconds per frame, default 200" },
-        svg: { type: "boolean", description: "true for an editable vector SVG (a logo, an icon, a flat illustration), path ending in .svg. Cannot be combined with reference_paths, animated or transparent_background" },
+        animated: {
+          type: "boolean",
+          description:
+            "true for an animated GIF; describe the subject, the motion and how it loops in the prompt. Cannot be combined with reference_paths or transparent_background",
+        },
+        frame_count: {
+          type: "integer",
+          minimum: FRAMES.min,
+          maximum: FRAMES.max,
+          description: "Animated GIF only: number of frames, default 9",
+        },
+        frame_duration_ms: {
+          type: "integer",
+          minimum: FRAME_MS.min,
+          maximum: FRAME_MS.max,
+          description: "Animated GIF only: milliseconds per frame, default 200",
+        },
+        svg: {
+          type: "boolean",
+          description:
+            "true for an editable vector SVG (a logo, an icon, a flat illustration), path ending in .svg. Cannot be combined with reference_paths, animated or transparent_background",
+        },
       },
       required: ["prompt"],
     },
@@ -87,7 +137,7 @@ export const IMAGE_POLICY =
   "To change one part of an image and keep the rest, give markup_path (a transparent PNG of the same size with the part circled) and complexity low, and say in the prompt what to change inside the marks, what stays the same, and to remove the marks. Set fast for quick drafts or several variations to choose from; keep the default for the final picture and for precise edits. " +
   "A logo, an icon or a flat illustration the user may want to edit or scale: svg true with a .svg path. " +
   "When the user wants an animated picture (a GIF, a moving sticker or emoji, a short looping animation), make it in one image_generate call with animated set to true and path set to a .gif in this task's folder, describing the subject, the motion and how it loops in the prompt (frame_count 2-64, default 9; frame_duration_ms per frame, default 200); show it the same way. " +
-  "An illustrated graphic (a recipe card, a poster, a picture guide, a product or travel sheet, an invitation, an infographic with photos or drawings, anything the user will show to others, and anything asked for as \"like this picture\") is one image_generate call that draws the whole image, never an HTML page, a text card or a list: the default model and complexity, and a prompt that gives the format and size, the overall look, then each section in order with what its pictures show (the finished result as the main picture, a picture for each ingredient or item, a picture for each step, fact badges) and every line of its text verbatim in quotes, in the user's language. " +
+  'An illustrated graphic (a recipe card, a poster, a picture guide, a product or travel sheet, an invitation, an infographic with photos or drawings, anything the user will show to others, and anything asked for as "like this picture") is one image_generate call that draws the whole image, never an HTML page, a text card or a list: the default model and complexity, and a prompt that gives the format and size, the overall look, then each section in order with what its pictures show (the finished result as the main picture, a picture for each ingredient or item, a picture for each step, fact badges) and every line of its text verbatim in quotes, in the user\'s language. ' +
   "When the user gives a reference image, pass it in reference_paths and say to keep its layout, sections, picture style, palette and density while replacing all content with yours; the result should stand next to the reference as its equal. " +
   "Then look at the result once and read every word in it: if a character, a number or an amount is wrong or a section is missing, generate again from the same prompt with that part stressed (at most twice more), and tell the user about anything still wrong. Keep the prompt in a .txt next to the image; a later change to the text edits that prompt and generates anew instead of editing the previous picture. " +
   "A plain working sheet (tables, schedules, meal or study plans, checklists, menus, certificates: exact text in a grid, edited again and again) is never drawn or edited with image_generate, which redraws every pixel and garbles text a little more on each edit: build it as HTML and render it to PNG with the pa-graphic skill, and change it by editing that HTML. " +
@@ -111,12 +161,18 @@ export function sandboxImageFiles(ctx: Pick<AppContext, "documents" | "container
   return {
     read: (file) => ctx.documents.image(file),
     async write(file, bytes) {
-      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], { timeoutMs: 30_000 });
+      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], {
+        timeoutMs: 30_000,
+      });
       if (mkdir.code !== 0) throw new Error(`Failed to create the folder: ${mkdir.stderr.trim().slice(0, 200)}`);
       const form = new FormData();
       form.append("file", new Blob([new Uint8Array(bytes)]), path.posix.basename(file));
       form.append("path", file);
-      const res = await ctx.container.fetch("/v1/file/upload", { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
+      const res = await ctx.container.fetch("/v1/file/upload", {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(60_000),
+      });
       const json = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string };
       if (!res.ok || json.success === false) throw new Error(`Failed to save the image: ${json.message ?? res.status}`);
     },
@@ -152,7 +208,9 @@ export class ImageGateway {
     this.#log = opts.log.child("image-tool");
     this.#hostTokens = opts.hostTokens;
     this.#chatgptUrl = opts.chatgptUrl.replace(/\/$/, "");
-    this.#openai = opts.openaiApiKey ? { url: (opts.openaiUrl ?? OPENAI_API_URL).replace(/\/$/, ""), key: opts.openaiApiKey } : null;
+    this.#openai = opts.openaiApiKey
+      ? { url: (opts.openaiUrl ?? OPENAI_API_URL).replace(/\/$/, ""), key: opts.openaiApiKey }
+      : null;
     this.#workspace = opts.workspace.replace(/\/$/, "");
     this.#filesFor = opts.filesFor;
     this.#analytics = opts.analytics;
@@ -197,7 +255,8 @@ export class ImageGateway {
       return send(400, { error: "bad request" });
     }
     const headers: Record<string, string> = {};
-    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize") headers["mcp-session-id"] = randomUUID();
+    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize")
+      headers["mcp-session-id"] = randomUUID();
     const messages = Array.isArray(body) ? body : [body];
     const out = (await Promise.all(messages.map((m) => this.#rpc(userId, m)))).filter(Boolean);
     if (!out.length) return send(202, undefined, headers);
@@ -205,7 +264,11 @@ export class ImageGateway {
   }
 
   async #rpc(userId: string, message: unknown): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: Record<string, unknown> };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: Record<string, unknown>;
+    };
     if (id === undefined || id === null) return null; // a notification
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
@@ -222,7 +285,8 @@ export class ImageGateway {
         return reply({ tools: TOOLS });
       case "tools/call": {
         const name = String(params?.name);
-        if (!TOOLS.some((t) => t.name === name)) return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${name}` } };
+        if (!TOOLS.some((t) => t.name === name))
+          return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${name}` } };
         return reply(await this.#generate(userId, (params?.arguments ?? {}) as Record<string, unknown>));
       }
       default:
@@ -231,7 +295,10 @@ export class ImageGateway {
   }
 
   async #generate(userId: string, args: Record<string, unknown>): Promise<unknown> {
-    const text = (value: string, isError = false) => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
+    const text = (value: string, isError = false) => ({
+      content: [{ type: "text", text: value }],
+      ...(isError ? { isError: true } : {}),
+    });
     const started = Date.now();
     try {
       const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
@@ -243,17 +310,32 @@ export class ImageGateway {
       const refs = Array.isArray(args.reference_paths) ? args.reference_paths : [];
       if (refs.length > MAX_REFERENCES) throw new ImageError(`reference_paths allows at most ${MAX_REFERENCES} images`);
       const markup = typeof args.markup_path === "string" && args.markup_path ? args.markup_path : null;
-      if (markup && !refs.length) throw new ImageError("markup_path marks a part of the first reference image: put that image in reference_paths");
-      if (svg && (refs.length || args.transparent_background === true)) throw new ImageError("An SVG is drawn from the prompt only, without reference images or a transparent background setting");
-      if (args.complexity !== undefined && args.complexity !== null && !COMPLEXITIES.includes(String(args.complexity))) throw new ImageError(`complexity must be one of ${COMPLEXITIES.join(", ")}`);
+      if (markup && !refs.length)
+        throw new ImageError(
+          "markup_path marks a part of the first reference image: put that image in reference_paths",
+        );
+      if (svg && (refs.length || args.transparent_background === true))
+        throw new ImageError(
+          "An SVG is drawn from the prompt only, without reference images or a transparent background setting",
+        );
+      if (args.complexity !== undefined && args.complexity !== null && !COMPLEXITIES.includes(String(args.complexity)))
+        throw new ImageError(`complexity must be one of ${COMPLEXITIES.join(", ")}`);
       const gif: Record<string, number> = {};
       if (animated) {
-        if (refs.length) throw new ImageError("An animated GIF is made from the prompt only: remove reference_paths and describe the picture instead");
-        if (args.transparent_background === true) throw new ImageError("An animated GIF cannot have a transparent background");
-        for (const [key, range] of [["frame_count", FRAMES], ["frame_duration_ms", FRAME_MS]] as const) {
+        if (refs.length)
+          throw new ImageError(
+            "An animated GIF is made from the prompt only: remove reference_paths and describe the picture instead",
+          );
+        if (args.transparent_background === true)
+          throw new ImageError("An animated GIF cannot have a transparent background");
+        for (const [key, range] of [
+          ["frame_count", FRAMES],
+          ["frame_duration_ms", FRAME_MS],
+        ] as const) {
           if (args[key] === undefined || args[key] === null) continue;
           const value = Number(args[key]);
-          if (!Number.isInteger(value) || value < range.min || value > range.max) throw new ImageError(`${key} must be a whole number from ${range.min} to ${range.max}`);
+          if (!Number.isInteger(value) || value < range.min || value > range.max)
+            throw new ImageError(`${key} must be a whole number from ${range.min} to ${range.max}`);
           gif[key] = value;
         }
       } else if (args.frame_count !== undefined || args.frame_duration_ms !== undefined) {
@@ -267,7 +349,8 @@ export class ImageGateway {
         const checked = requireWorkspaceFilePath(String(ref), this.#workspace);
         if (!checked.ok) throw new ImageError(`Reference image ${String(ref)}: ${checked.message}`);
         const { bytes, contentType } = await files.read(checked.path);
-        if (contentType === "image/svg+xml") throw new ImageError(`Reference image ${checked.path} is an SVG; convert it to png first`);
+        if (contentType === "image/svg+xml")
+          throw new ImageError(`Reference image ${checked.path} is an SVG; convert it to png first`);
         images.push({ image_url: `data:${contentType};base64,${bytes.toString("base64")}` });
       }
       let layer: { image_url: string } | null = null;
@@ -275,7 +358,8 @@ export class ImageGateway {
         const checked = requireWorkspaceFilePath(markup, this.#workspace);
         if (!checked.ok) throw new ImageError(`markup_path: ${checked.message}`);
         const { bytes, contentType } = await files.read(checked.path);
-        if (contentType !== "image/png") throw new ImageError("markup_path must be a transparent PNG (the marks on transparent pixels)");
+        if (contentType !== "image/png")
+          throw new ImageError("markup_path must be a transparent PNG (the marks on transparent pixels)");
         layer = { image_url: `data:image/png;base64,${bytes.toString("base64")}` };
       }
       const picture = await this.#request(images.length ? "edits" : "generations", {
@@ -291,14 +375,41 @@ export class ImageGateway {
         ...(animated ? { output_format: "gif", ...gif } : svg ? { output_format: "svg" } : {}),
       });
       await files.write(target, picture);
-      this.#log.info("image generated", { userId, edit: images.length > 0, markup: layer !== null, animated, svg, fast: args.fast === true, bytes: picture.length, ms: Date.now() - started });
-      this.#analytics?.track("image_generate", { userId, props: { via: "agent", ok: true, animated, svg, markup: layer !== null, edit: images.length > 0, seconds: Math.round((Date.now() - started) / 1000) } });
-      return text(`${animated ? "Animated GIF" : svg ? "SVG" : "Image"} saved: ${target}\nShow it in your reply with ![description](${target}).`);
+      this.#log.info("image generated", {
+        userId,
+        edit: images.length > 0,
+        markup: layer !== null,
+        animated,
+        svg,
+        fast: args.fast === true,
+        bytes: picture.length,
+        ms: Date.now() - started,
+      });
+      this.#analytics?.track("image_generate", {
+        userId,
+        props: {
+          via: "agent",
+          ok: true,
+          animated,
+          svg,
+          markup: layer !== null,
+          edit: images.length > 0,
+          seconds: Math.round((Date.now() - started) / 1000),
+        },
+      });
+      return text(
+        `${animated ? "Animated GIF" : svg ? "SVG" : "Image"} saved: ${target}\nShow it in your reply with ![description](${target}).`,
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (!(err instanceof ImageError)) this.#log.warn("image generation failed", { userId, error: message, ms: Date.now() - started });
+      if (!(err instanceof ImageError))
+        this.#log.warn("image generation failed", { userId, error: message, ms: Date.now() - started });
       // Only a generation that failed at the backend: a request the tool refused is the executor's mistake, not the feature failing.
-      if (!(err instanceof ImageError)) this.#analytics?.track("image_generate", { userId, props: { via: "agent", ok: false, animated: args.animated === true } });
+      if (!(err instanceof ImageError))
+        this.#analytics?.track("image_generate", {
+          userId,
+          props: { via: "agent", ok: false, animated: args.animated === true },
+        });
       return text(message, true);
     }
   }
@@ -312,7 +423,13 @@ export class ImageGateway {
     const checked = requireWorkspaceFilePath(String(raw), this.#workspace);
     if (!checked.ok) throw new ImageError(`path: ${checked.message}`);
     if (!checked.path.toLowerCase().endsWith(`.${ext}`)) {
-      throw new ImageError(ext === "gif" ? "path must end in .gif (an animated image is a GIF)" : ext === "svg" ? "path must end in .svg (a vector drawing is an SVG)" : "path must end in .png (the generated image is a PNG; set animated to true for a .gif, svg to true for a .svg)");
+      throw new ImageError(
+        ext === "gif"
+          ? "path must end in .gif (an animated image is a GIF)"
+          : ext === "svg"
+            ? "path must end in .svg (a vector drawing is an SVG)"
+            : "path must end in .png (the generated image is a PNG; set animated to true for a .gif, svg to true for a .svg)",
+      );
     }
     return checked.path;
   }
@@ -324,7 +441,11 @@ export class ImageGateway {
     const post = (payload: Record<string, unknown>) =>
       fetch(`${this.#chatgptUrl}/images/${kind}`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${tokens.accessToken}`, "chatgpt-account-id": tokens.chatgptAccountId },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${tokens.accessToken}`,
+          "chatgpt-account-id": tokens.chatgptAccountId,
+        },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -334,16 +455,29 @@ export class ImageGateway {
     if (!res.ok) {
       let detail = await detailOf(res);
       // The endpoint does not know the model (not a refused prompt): draw with the previous one.
-      const modelRefused = (res.status === 400 || res.status === 404) && (detail.includes(String(body.model)) || /"param"\s*:\s*"model"/.test(detail));
+      const modelRefused =
+        (res.status === 400 || res.status === 404) &&
+        (detail.includes(String(body.model)) || /"param"\s*:\s*"model"/.test(detail));
       if (modelRefused && body.model !== FALLBACK_MODEL) {
-        this.#log.warn("image model refused, falling back", { model: body.model, fallback: FALLBACK_MODEL, status: res.status, detail });
+        this.#log.warn("image model refused, falling back", {
+          model: body.model,
+          fallback: FALLBACK_MODEL,
+          status: res.status,
+          detail,
+        });
         res = await post({ ...body, model: FALLBACK_MODEL });
         if (res.status === 401) this.#hostTokens.invalidate();
         if (!res.ok) detail = await detailOf(res);
       }
       if (!res.ok) {
-        if (res.status === 429) throw new Error(`The image generation quota is used up for now or requests are too frequent; try again later (${detail})`);
-        if (res.status === 400) throw new ImageError(`The image request was refused, possibly because the content does not meet the requirements; try a different description (${detail})`);
+        if (res.status === 429)
+          throw new Error(
+            `The image generation quota is used up for now or requests are too frequent; try again later (${detail})`,
+          );
+        if (res.status === 400)
+          throw new ImageError(
+            `The image request was refused, possibly because the content does not meet the requirements; try a different description (${detail})`,
+          );
         throw new Error(`The image service returned ${res.status} (${detail})`);
       }
     }
@@ -358,7 +492,10 @@ export class ImageGateway {
   async #api(body: Record<string, unknown>): Promise<Buffer> {
     const svg = body.output_format === "svg";
     const what = svg ? "SVG" : "animated GIF";
-    if (!this.#openai) throw new ImageError(`${svg ? "SVGs" : "Animated GIFs"} are not available on this server; make a still image instead`);
+    if (!this.#openai)
+      throw new ImageError(
+        `${svg ? "SVGs" : "Animated GIFs"} are not available on this server; make a still image instead`,
+      );
     const res = await fetch(`${this.#openai.url}/images/generations`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.#openai.key}` },
@@ -367,14 +504,24 @@ export class ImageGateway {
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
-      if (res.status === 429) throw new Error(`The ${what} quota is used up for now or requests are too frequent; try again later (${detail})`);
-      if (res.status === 400) throw new ImageError(`The ${what} request was refused; try a different description${svg ? "" : " or fewer, smaller frames"} (${detail})`);
+      if (res.status === 429)
+        throw new Error(
+          `The ${what} quota is used up for now or requests are too frequent; try again later (${detail})`,
+        );
+      if (res.status === 400)
+        throw new ImageError(
+          `The ${what} request was refused; try a different description${svg ? "" : " or fewer, smaller frames"} (${detail})`,
+        );
       throw new Error(`The image service returned ${res.status} (${detail})`);
     }
     const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
     const picture = Buffer.from(json.data?.[0]?.b64_json ?? "", "base64");
     // Only GIF bytes are saved under a .gif name, only an SVG document under a .svg name.
-    if (svg ? !/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(picture.subarray(0, 512).toString("utf8")) : !/^GIF8[79]a$/.test(picture.subarray(0, 6).toString("latin1"))) {
+    if (
+      svg
+        ? !/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(picture.subarray(0, 512).toString("utf8"))
+        : !/^GIF8[79]a$/.test(picture.subarray(0, 6).toString("latin1"))
+    ) {
       throw new Error(`The image service did not return ${svg ? "an SVG" : "a GIF image"}`);
     }
     return picture;

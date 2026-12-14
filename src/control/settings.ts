@@ -46,9 +46,7 @@ export interface ValidatableModel {
   defaultReasoningEffort: string | null;
 }
 
-export type SettingsValidation =
-  | { ok: true; settings: AgentSettings }
-  | { ok: false; message: string };
+export type SettingsValidation = { ok: true; settings: AgentSettings } | { ok: false; message: string };
 
 /** A settings field is either an explicit string, or null for "use the default". */
 function normalizeField(value: unknown): string | null {
@@ -112,6 +110,7 @@ export function effectiveAgentSettings(
   // Only clear a stored effort when the catalog is known AND the resolved model
   // genuinely does not support it. An unavailable catalog (Codex not reached
   // yet) must not discard a value that was already validated at save time.
-  const effort = settings.effort && catalog && !catalog.supportedReasoningEfforts.includes(settings.effort) ? null : settings.effort;
+  const effort =
+    settings.effort && catalog && !catalog.supportedReasoningEfforts.includes(settings.effort) ? null : settings.effort;
   return { model: settings.model, effort };
 }

@@ -1,4 +1,4 @@
-import type { dispatch as zh } from '../zh/dispatch';
+import type { dispatch as zh } from "../zh/dispatch";
 export const dispatch: typeof zh = {
   title: "派單日誌",
   close: "關閉",
@@ -8,7 +8,13 @@ export const dispatch: typeof zh = {
   noEntries: "這條訊息沒有派單記錄（派單日誌從除錯功能上線後開始記錄，也可能是手動引用直接追加的補充）。",
   /** Where a candidate task came from. */
   sources: {
-    active: "進行中", recent: "最近", today: "今天", recall: "召回", context: "上下文召回", search: "搜尋", explicit: "手動引用",
+    active: "進行中",
+    recent: "最近",
+    today: "今天",
+    recall: "召回",
+    context: "上下文召回",
+    search: "搜尋",
+    explicit: "手動引用",
   } as Record<string, string>,
   decision: {
     failed: (reason: string) => `失敗：${reason}`,
@@ -37,7 +43,8 @@ export const dispatch: typeof zh = {
     suggestAppend: (title: string) => `追加「${title}」`,
     suggestResume: (title: string) => `續接「${title}」`,
     suggest: "建議 ",
-    suggestTail: (share: string, confidence: string, ms: number) => `（${share}，${confidence}，${ms} ms）；由派單器最終決定。`,
+    suggestTail: (share: string, confidence: string, ms: number) =>
+      `（${share}，${confidence}，${ms} ms）；由派單器最終決定。`,
     highConfidence: "高置信",
     uncertain: "不確定",
     choose: "選擇 ",

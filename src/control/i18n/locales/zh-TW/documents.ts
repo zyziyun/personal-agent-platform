@@ -132,7 +132,10 @@ export const documents: typeof zh = {
     linkHttpOnly: "只允許 http/https 連結",
     linkCredentials: "連結不能包含使用者名稱或密碼",
     groups: {
-      browser: { title: "瀏覽器與桌面", description: "真實的 Chromium 瀏覽器、CDP 偵錯與 VNC 桌面，可在手機上以觸控操作。" },
+      browser: {
+        title: "瀏覽器與桌面",
+        description: "真實的 Chromium 瀏覽器、CDP 偵錯與 VNC 桌面，可在手機上以觸控操作。",
+      },
       terminal: { title: "終端與 Shell", description: "互動式終端工作階段、背景程序、等待與寫入。" },
       files: { title: "檔案管理", description: "在沙箱內任意路徑瀏覽、讀寫、搜尋、上傳與下載檔案。" },
       editor: { title: "程式碼編輯器", description: "code-server（VS Code 網頁版），可直接編輯沙箱內的專案。" },

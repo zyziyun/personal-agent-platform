@@ -19,7 +19,10 @@ function seedConversation(db: Db, id: string, model: string | null): void {
   ).run(id, "owner_1", "seeded", model, "/home/gem/workspace", now, now);
 }
 
-function makeManager(extraEnv: Record<string, string> = {}, db: Db = openDb(":memory:")): { agent: AgentManager; codex: FakeCodex; db: Db } {
+function makeManager(
+  extraEnv: Record<string, string> = {},
+  db: Db = openDb(":memory:"),
+): { agent: AgentManager; codex: FakeCodex; db: Db } {
   const codex = new FakeCodex();
   const cfg = testConfig("/tmp/pa-manager-test", 1, extraEnv);
   const agent = new AgentManager({ cfg, db, log: new Logger("error", undefined, false), codex });
@@ -48,7 +51,10 @@ describe("AgentManager", () => {
       const made = makeManager();
       let calls = 0;
       const listModels = made.codex.listModels.bind(made.codex);
-      made.codex.listModels = async () => { calls += 1; return listModels(); };
+      made.codex.listModels = async () => {
+        calls += 1;
+        return listModels();
+      };
       await made.agent.init({ cold });
       await tick();
       made.agent.shutdown();
@@ -73,8 +79,12 @@ describe("AgentManager", () => {
     const a = agent.createConversation({ title: "a" });
     const b = agent.createConversation({ title: "b" });
     agent.submitTurn({ conversationId: a.id, text: "hi", clientMessageId: "m1" });
-    expect(() => agent.submitTurn({ conversationId: a.id, text: "different", clientMessageId: "m1" })).toThrow(TurnConflictError);
-    expect(() => agent.submitTurn({ conversationId: b.id, text: "hi", clientMessageId: "m1" })).toThrow(TurnConflictError);
+    expect(() => agent.submitTurn({ conversationId: a.id, text: "different", clientMessageId: "m1" })).toThrow(
+      TurnConflictError,
+    );
+    expect(() => agent.submitTurn({ conversationId: b.id, text: "hi", clientMessageId: "m1" })).toThrow(
+      TurnConflictError,
+    );
   });
 
   it("runs up to three conversations concurrently and queues the fourth", async () => {
@@ -116,7 +126,9 @@ describe("AgentManager", () => {
     // The first turn holds the conversation's slot; the second stays queued even
     // though two other execution slots are free.
     expect(codex.startedTurns.length).toBe(1);
-    expect((db.prepare("SELECT status FROM turns WHERE client_message_id = 'm2'").get() as { status: string }).status).toBe("queued");
+    expect(
+      (db.prepare("SELECT status FROM turns WHERE client_message_id = 'm2'").get() as { status: string }).status,
+    ).toBe("queued");
 
     codex.completeTurn(codex.startedTurns[0]!.turnId);
     await tick(80);
@@ -171,7 +183,11 @@ describe("AgentManager", () => {
     agent.submitTurn({ conversationId: a.id, text: "hello", clientMessageId: "m1" });
     await tick(40);
     const turnId = codex.startedTurns[0]!.turnId;
-    codex.emitServerRequest("sr1", "item/commandExecution/requestApproval", { threadId: "thread_1", turnId, command: "ls" });
+    codex.emitServerRequest("sr1", "item/commandExecution/requestApproval", {
+      threadId: "thread_1",
+      turnId,
+      command: "ls",
+    });
     await tick(20);
 
     const events = agent.listEvents(a.id, 0);
@@ -195,9 +211,15 @@ describe("AgentManager", () => {
 
   it("pages a conversation's events from the latest turns back, never starting inside a turn", () => {
     const a = agent.createConversation({ title: "long" });
-    const put = db.prepare("INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, ?, ?, '{}', 0)");
+    const put = db.prepare(
+      "INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, ?, ?, '{}', 0)",
+    );
     // Three turns of 5, 120 and 150 events.
-    for (const [turn, n] of [["t1", 5], ["t2", 120], ["t3", 150]] as const)
+    for (const [turn, n] of [
+      ["t1", 5],
+      ["t2", 120],
+      ["t3", 150],
+    ] as const)
       for (let i = 0; i < n; i++) put.run(a.id, turn, i === 0 ? "turn.queued" : "item/completed");
     const all = agent.listEvents(a.id, 0, -1);
 
@@ -264,7 +286,10 @@ describe("AgentManager", () => {
     await tick(40);
     codex.emitClosed("exit code=137 signal=null");
     await tick(60);
-    const row = db.prepare("SELECT status, error FROM turns WHERE client_message_id = 'm1'").get() as { status: string; error: string };
+    const row = db.prepare("SELECT status, error FROM turns WHERE client_message_id = 'm1'").get() as {
+      status: string;
+      error: string;
+    };
     expect(row.status).toBe("unknown");
     expect(row.error).toContain("outcome of this run is unknown");
     // No automatic replay of the unknown turn.
@@ -399,8 +424,13 @@ describe("AgentManager", () => {
     const conv = agent.createConversation({ title: "queued" });
     agent.submitTurn({ conversationId: conv.id, text: "queued", clientMessageId: "q1" });
     await tick(40);
-    expect((db.prepare("SELECT status FROM turns WHERE client_message_id = 'q1'").get() as { status: string }).status).toBe("queued");
-    const frozen = db.prepare("SELECT model, effort FROM turns WHERE client_message_id = 'q1'").get() as { model: string; effort: string };
+    expect(
+      (db.prepare("SELECT status FROM turns WHERE client_message_id = 'q1'").get() as { status: string }).status,
+    ).toBe("queued");
+    const frozen = db.prepare("SELECT model, effort FROM turns WHERE client_message_id = 'q1'").get() as {
+      model: string;
+      effort: string;
+    };
     expect(frozen.model).toBe("gpt-6-sol");
 
     // The owner changes the unified config, and another turn rewrites the stored
@@ -474,7 +504,9 @@ describe("AgentManager", () => {
 
     const second = makeManager({}, db2);
     await second.agent.init();
-    const row = db2.prepare("SELECT model FROM turns WHERE client_message_id = 'old-1'").get() as { model: string | null };
+    const row = db2.prepare("SELECT model FROM turns WHERE client_message_id = 'old-1'").get() as {
+      model: string | null;
+    };
     expect(row.model).toBe("gpt-6-sol");
     second.agent.shutdown();
     db2.close();
@@ -511,9 +543,19 @@ describe("AgentManager", () => {
     await tick();
     const turn = codex.startedTurns[0]!;
     // An auxiliary / unknown thread must never contribute to the main stream.
-    codex.emitNotification("item/agentMessage/delta", { threadId: "aux_1", turnId: "turn_aux", itemId: "i1", delta: "标题泄漏" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: "aux_1",
+      turnId: "turn_aux",
+      itemId: "i1",
+      delta: "标题泄漏",
+    });
     // The registered main thread still buffers normally.
-    codex.emitNotification("item/agentMessage/delta", { threadId: turn.threadId, turnId: turn.turnId, itemId: "i2", delta: "正常增量" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      itemId: "i2",
+      delta: "正常增量",
+    });
     await tick(300);
     const deltas = agent.listEvents(conv.id, 0).filter((e) => e.type === "stream.delta");
     expect(deltas).toHaveLength(1);
@@ -540,15 +582,37 @@ describe("AgentManager", () => {
     const turnC = codex.startedTurns[2]!;
 
     // Interleaved deltas must land on their own conversation only.
-    codex.emitNotification("item/agentMessage/delta", { threadId: turnA.threadId, turnId: turnA.turnId, itemId: "ia", delta: "A" });
-    codex.emitNotification("item/agentMessage/delta", { threadId: turnC.threadId, turnId: turnC.turnId, itemId: "ic", delta: "C" });
-    codex.emitNotification("item/agentMessage/delta", { threadId: turnB.threadId, turnId: turnB.turnId, itemId: "ib", delta: "B" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turnA.threadId,
+      turnId: turnA.turnId,
+      itemId: "ia",
+      delta: "A",
+    });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turnC.threadId,
+      turnId: turnC.turnId,
+      itemId: "ic",
+      delta: "C",
+    });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turnB.threadId,
+      turnId: turnB.turnId,
+      itemId: "ib",
+      delta: "B",
+    });
     // A non-delta item for B must not flush A's or C's buffered delta into B.
-    codex.emitNotification("item/completed", { threadId: turnB.threadId, turnId: turnB.turnId, item: { id: "ib", type: "agentMessage", text: "B" } });
+    codex.emitNotification("item/completed", {
+      threadId: turnB.threadId,
+      turnId: turnB.turnId,
+      item: { id: "ib", type: "agentMessage", text: "B" },
+    });
     await tick(20);
 
     const deltas = (conv: string) =>
-      agent.listEvents(conv, 0).filter((e) => e.type === "stream.delta").map((e) => (e.payload as { delta: string }).delta);
+      agent
+        .listEvents(conv, 0)
+        .filter((e) => e.type === "stream.delta")
+        .map((e) => (e.payload as { delta: string }).delta);
     expect(deltas(a.id)).toEqual(["A"]);
     expect(deltas(b.id)).toEqual(["B"]);
     expect(deltas(c.id)).toEqual(["C"]);
@@ -557,15 +621,26 @@ describe("AgentManager", () => {
     expect(completedB?.turnId).toBe(agent.listTurns(b.id).find((t) => t.client_message_id === "mb")!.id);
 
     // An approval for C is attributed to C and only C.
-    codex.emitServerRequest("sr-a", "item/commandExecution/requestApproval", { threadId: turnA.threadId, turnId: turnA.turnId, command: "ls a" });
-    codex.emitServerRequest("sr-c", "item/commandExecution/requestApproval", { threadId: turnC.threadId, turnId: turnC.turnId, command: "ls c" });
+    codex.emitServerRequest("sr-a", "item/commandExecution/requestApproval", {
+      threadId: turnA.threadId,
+      turnId: turnA.turnId,
+      command: "ls a",
+    });
+    codex.emitServerRequest("sr-c", "item/commandExecution/requestApproval", {
+      threadId: turnC.threadId,
+      turnId: turnC.turnId,
+      command: "ls c",
+    });
     await tick(20);
     expect(agent.listPendingRequests(a.id)).toHaveLength(1);
     expect(agent.listPendingRequests(b.id)).toHaveLength(0);
     expect(agent.listPendingRequests(c.id)).toHaveLength(1);
 
     // An approval whose thread cannot be routed is denied, not shown anywhere.
-    codex.emitServerRequest("sr-unknown", "item/commandExecution/requestApproval", { threadId: "thread_unknown", turnId: "turn_unknown" });
+    codex.emitServerRequest("sr-unknown", "item/commandExecution/requestApproval", {
+      threadId: "thread_unknown",
+      turnId: "turn_unknown",
+    });
     await tick(20);
     expect(codex.answers.find((x) => x.id === "sr-unknown")?.result).toEqual({ decision: "decline" });
     expect(agent.listPendingRequests().length).toBe(2);
@@ -588,7 +663,9 @@ describe("AgentManager", () => {
     await tick(80);
     const result = await agent.interrupt(b.id);
     expect(result.status).toBe("running");
-    expect(codex.interrupted).toEqual([{ threadId: codex.startedTurns[1]!.threadId, turnId: codex.startedTurns[1]!.turnId }]);
+    expect(codex.interrupted).toEqual([
+      { threadId: codex.startedTurns[1]!.threadId, turnId: codex.startedTurns[1]!.turnId },
+    ]);
     // The other two turns were never interrupted.
     expect(codex.interrupted.some((i) => i.turnId === codex.startedTurns[0]!.turnId)).toBe(false);
     expect(codex.interrupted.some((i) => i.turnId === codex.startedTurns[2]!.turnId)).toBe(false);
@@ -616,14 +693,9 @@ describe("AgentManager", () => {
     const conv = agent.createConversation({ title: "multi" });
     const now = Date.now();
     for (const id of ["t1", "t2", "t3", "t4"]) {
-      db.prepare("INSERT INTO turns (id, conversation_id, client_message_id, status, input_text, created_at) VALUES (?,?,?,?,?,?)").run(
-        id,
-        conv.id,
-        id,
-        id === "t4" ? "queued" : "running",
-        id,
-        now,
-      );
+      db.prepare(
+        "INSERT INTO turns (id, conversation_id, client_message_id, status, input_text, created_at) VALUES (?,?,?,?,?,?)",
+      ).run(id, conv.id, id, id === "t4" ? "queued" : "running", id, now);
     }
     const freshCodex = new FakeCodex();
     const fresh = new AgentManager({
@@ -633,7 +705,10 @@ describe("AgentManager", () => {
       codex: freshCodex,
     });
     await fresh.init();
-    const statuses = db.prepare("SELECT id, status FROM turns ORDER BY id").all() as Array<{ id: string; status: string }>;
+    const statuses = db.prepare("SELECT id, status FROM turns ORDER BY id").all() as Array<{
+      id: string;
+      status: string;
+    }>;
     expect(statuses.map((s) => s.status)).toEqual(["unknown", "unknown", "unknown", "interrupted"]);
     expect(freshCodex.startedTurns.length).toBe(0);
     fresh.shutdown();
@@ -644,7 +719,11 @@ describe("AgentManager", () => {
     agent.submitTurn({ conversationId: conv.id, text: "run", clientMessageId: "m1" });
     await tick(40);
     const turn = codex.startedTurns[0]!;
-    codex.emitNotification("item/started", { threadId: turn.threadId, turnId: turn.turnId, item: { id: "cmd1", type: "commandExecution", command: "probe" } });
+    codex.emitNotification("item/started", {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      item: { id: "cmd1", type: "commandExecution", command: "probe" },
+    });
     // Each of these is buffered by the manager and re-emitted as `stream.delta`
     // carrying the original method in `kind`, keyed by the tool's itemId. The web
     // client relies on that shape to route output into the tool card.
@@ -679,8 +758,19 @@ describe("AgentManager", () => {
     // The manager must opt into summaries on the main turn.
     expect(codex.lastStartTurnSummary).toBe("concise");
     // Raw reasoning text deltas are dropped; summary deltas are kept.
-    codex.emitNotification("item/reasoning/textDelta", { threadId: turn.threadId, turnId: turn.turnId, itemId: "r1", delta: "RAW" });
-    codex.emitNotification("item/reasoning/summaryTextDelta", { threadId: turn.threadId, turnId: turn.turnId, itemId: "r1", summaryIndex: 0, delta: "摘要" });
+    codex.emitNotification("item/reasoning/textDelta", {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      itemId: "r1",
+      delta: "RAW",
+    });
+    codex.emitNotification("item/reasoning/summaryTextDelta", {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      itemId: "r1",
+      summaryIndex: 0,
+      delta: "摘要",
+    });
     await tick(300);
     const deltas = agent.listEvents(conv.id, 0).filter((e) => e.type === "stream.delta");
     expect(deltas).toHaveLength(1);
@@ -699,7 +789,12 @@ describe("AgentManager", () => {
     const turnB = codex.startedTurns[1]!;
 
     // A's thread paired with B's turn id must never be written into A (or B).
-    codex.emitNotification("item/agentMessage/delta", { threadId: turnA.threadId, turnId: turnB.turnId, itemId: "mix", delta: "MIX" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turnA.threadId,
+      turnId: turnB.turnId,
+      itemId: "mix",
+      delta: "MIX",
+    });
     codex.emitNotification("item/completed", {
       threadId: turnA.threadId,
       turnId: turnB.turnId,
@@ -722,7 +817,12 @@ describe("AgentManager", () => {
     expect(agent.listPendingRequests()).toHaveLength(0);
 
     // The correctly paired identity still routes to A's own turn.
-    codex.emitNotification("item/agentMessage/delta", { threadId: turnA.threadId, turnId: turnA.turnId, itemId: "ok", delta: "OK" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: turnA.threadId,
+      turnId: turnA.turnId,
+      itemId: "ok",
+      delta: "OK",
+    });
     await tick(300);
     const ok = agent.listEvents(a.id, 0).filter((e) => e.type === "stream.delta");
     expect(ok).toHaveLength(1);
@@ -746,23 +846,39 @@ describe("AgentManager", () => {
     expect(second.threadId).toBe(first.threadId);
 
     // Same thread, but an older turn: no longer live, so it is dropped.
-    codex.emitNotification("item/agentMessage/delta", { threadId: second.threadId, turnId: first.turnId, itemId: "old", delta: "OLD" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: second.threadId,
+      turnId: first.turnId,
+      itemId: "old",
+      delta: "OLD",
+    });
     codex.emitNotification("item/completed", {
       threadId: second.threadId,
       turnId: first.turnId,
       item: { id: "old", type: "agentMessage", text: "OLD" },
     });
-    codex.emitServerRequest("sr-old", "item/commandExecution/requestApproval", { threadId: second.threadId, turnId: first.turnId, command: "ls" });
+    codex.emitServerRequest("sr-old", "item/commandExecution/requestApproval", {
+      threadId: second.threadId,
+      turnId: first.turnId,
+      command: "ls",
+    });
     await tick(300);
     expect(agent.listEvents(a.id, 0).filter((e) => e.type === "stream.delta")).toHaveLength(0);
     expect(
-      agent.listEvents(a.id, 0).some((e) => e.type === "item/completed" && (e.payload as { item?: { id?: string } }).item?.id === "old"),
+      agent
+        .listEvents(a.id, 0)
+        .some((e) => e.type === "item/completed" && (e.payload as { item?: { id?: string } }).item?.id === "old"),
     ).toBe(false);
     expect(codex.answers.find((x) => x.id === "sr-old")?.result).toEqual({ decision: "decline" });
     expect(agent.listPendingRequests()).toHaveLength(0);
 
     // The live turn id still routes.
-    codex.emitNotification("item/agentMessage/delta", { threadId: second.threadId, turnId: second.turnId, itemId: "new", delta: "NEW" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: second.threadId,
+      turnId: second.turnId,
+      itemId: "new",
+      delta: "NEW",
+    });
     await tick(300);
     const live = agent.listEvents(a.id, 0).filter((e) => e.type === "stream.delta");
     expect(live).toHaveLength(1);
@@ -778,13 +894,22 @@ describe("AgentManager", () => {
     await tick(40);
     const turnA = codex.startedTurns[0]!;
 
-    codex.emitNotification("item/agentMessage/delta", { threadId: "thread_other", turnId: turnA.turnId, itemId: "x", delta: "X" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: "thread_other",
+      turnId: turnA.turnId,
+      itemId: "x",
+      delta: "X",
+    });
     codex.emitNotification("item/completed", {
       threadId: "thread_other",
       turnId: turnA.turnId,
       item: { id: "x", type: "agentMessage", text: "X" },
     });
-    codex.emitServerRequest("sr-other", "item/commandExecution/requestApproval", { threadId: "thread_other", turnId: turnA.turnId, command: "ls" });
+    codex.emitServerRequest("sr-other", "item/commandExecution/requestApproval", {
+      threadId: "thread_other",
+      turnId: turnA.turnId,
+      command: "ls",
+    });
     await tick(300);
     expect(agent.listEvents(a.id, 0).filter((e) => e.type === "stream.delta")).toHaveLength(0);
     expect(agent.listEvents(a.id, 0).some((e) => e.type === "item/completed")).toBe(false);
@@ -805,7 +930,11 @@ describe("AgentManager", () => {
 
     // The codex turn id is not persisted yet; the thread identity alone must be
     // enough to attach the event to the turn that is still starting.
-    codex.emitNotification("item/started", { threadId, turnId: "turn_not_yet_known", item: { id: "e1", type: "agentMessage" } });
+    codex.emitNotification("item/started", {
+      threadId,
+      turnId: "turn_not_yet_known",
+      item: { id: "e1", type: "agentMessage" },
+    });
     await tick(20);
     const early = agent.listEvents(a.id, 0).find((e) => e.type === "item/started");
     expect(early).toBeDefined();
@@ -840,7 +969,12 @@ describe("AgentManager", () => {
       [tb, "B"],
       [tc, "C"],
     ] as const) {
-      codex.emitNotification("item/agentMessage/delta", { threadId: turn.threadId, turnId: turn.turnId, itemId: `i${delta}`, delta });
+      codex.emitNotification("item/agentMessage/delta", {
+        threadId: turn.threadId,
+        turnId: turn.turnId,
+        itemId: `i${delta}`,
+        delta,
+      });
       codex.emitServerRequest(`sr-${delta}`, "item/commandExecution/requestApproval", {
         threadId: turn.threadId,
         turnId: turn.turnId,
@@ -859,7 +993,11 @@ describe("AgentManager", () => {
     });
 
     // A cross-thread mismatch among the three is still denied.
-    codex.emitServerRequest("sr-mix", "item/commandExecution/requestApproval", { threadId: ta.threadId, turnId: tb.turnId, command: "ls" });
+    codex.emitServerRequest("sr-mix", "item/commandExecution/requestApproval", {
+      threadId: ta.threadId,
+      turnId: tb.turnId,
+      command: "ls",
+    });
     await tick(20);
     expect(codex.answers.find((x) => x.id === "sr-mix")?.result).toEqual({ decision: "decline" });
     expect(agent.listPendingRequests()).toHaveLength(3);
@@ -882,12 +1020,17 @@ describe("approval response mapping", () => {
   });
 
   it("uses the MCP elicitation action envelope rather than an answers map", () => {
-    expect(buildApprovalResponse("mcpServer/elicitation/request", "decline")).toEqual({ action: "decline", content: null });
+    expect(buildApprovalResponse("mcpServer/elicitation/request", "decline")).toEqual({
+      action: "decline",
+      content: null,
+    });
     expect(buildApprovalResponse("mcpServer/elicitation/request", "accept", { content: { name: "x" } })).toEqual({
       action: "accept",
       content: { name: "x" },
     });
-    expect(buildApprovalResponse("item/tool/requestUserInput", "accept", { answers: { q1: { answers: ["a"] } } })).toEqual({
+    expect(
+      buildApprovalResponse("item/tool/requestUserInput", "accept", { answers: { q1: { answers: ["a"] } } }),
+    ).toEqual({
       answers: { q1: { answers: ["a"] } },
     });
   });
@@ -899,7 +1042,9 @@ describe("approval response mapping", () => {
 
 describe("attachment parsing", () => {
   it("normalises stored attachments and tolerates malformed json", () => {
-    expect(parseAttachments('[{"path":"/a.png","kind":"image"}]')).toEqual([{ path: "/a.png", kind: "image", name: undefined }]);
+    expect(parseAttachments('[{"path":"/a.png","kind":"image"}]')).toEqual([
+      { path: "/a.png", kind: "image", name: undefined },
+    ]);
     expect(parseAttachments("not json")).toEqual([]);
     expect(parseAttachments(null)).toEqual([]);
   });
@@ -1048,9 +1193,13 @@ describe("conversation lifecycle management", () => {
 
     const { agent } = makeManager({}, db);
     await agent.init();
-    const active = db.prepare("SELECT id FROM conversations WHERE archived = 0 ORDER BY id").all() as Array<{ id: string }>;
+    const active = db.prepare("SELECT id FROM conversations WHERE archived = 0 ORDER BY id").all() as Array<{
+      id: string;
+    }>;
     expect(active.map((r) => r.id)).toEqual(["blank_new", "has_message"]);
-    const archived = db.prepare("SELECT id FROM conversations WHERE archived = 1 ORDER BY id").all() as Array<{ id: string }>;
+    const archived = db.prepare("SELECT id FROM conversations WHERE archived = 1 ORDER BY id").all() as Array<{
+      id: string;
+    }>;
     expect(archived.map((r) => r.id)).toEqual(["blank_mid", "blank_old"]);
     agent.shutdown();
     db.close();
@@ -1059,11 +1208,22 @@ describe("conversation lifecycle management", () => {
 
 describe("conversation list ordering", () => {
   let turnSeq = 0;
-  function addTurn(db: Db, conversationId: string, opts: { createdAt: number; completedAt?: number | null; status?: string }): void {
+  function addTurn(
+    db: Db,
+    conversationId: string,
+    opts: { createdAt: number; completedAt?: number | null; status?: string },
+  ): void {
     turnSeq += 1;
     db.prepare(
       "INSERT INTO turns (id, conversation_id, client_message_id, status, input_text, created_at, completed_at) VALUES (?, ?, ?, ?, '', ?, ?)",
-    ).run(`turn_sort_${turnSeq}`, conversationId, `cm_sort_${turnSeq}`, opts.status ?? "completed", opts.createdAt, opts.completedAt ?? null);
+    ).run(
+      `turn_sort_${turnSeq}`,
+      conversationId,
+      `cm_sort_${turnSeq}`,
+      opts.status ?? "completed",
+      opts.createdAt,
+      opts.completedAt ?? null,
+    );
   }
   const ids = (agent: AgentManager): string[] => agent.listConversations().map((c) => c.id);
 
@@ -1149,7 +1309,10 @@ describe("conversation list ordering", () => {
 
     // A rename and a status change both bump `updated_at`; neither is a message.
     agent.renameConversation(old.id, "旧（改名）");
-    db.prepare("UPDATE conversations SET status = 'running', updated_at = ? WHERE id = ?").run(Date.now() + 100_000, old.id);
+    db.prepare("UPDATE conversations SET status = 'running', updated_at = ? WHERE id = ?").run(
+      Date.now() + 100_000,
+      old.id,
+    );
     expect(ids(agent)).toEqual([recent.id, old.id]);
 
     // Archiving then restoring the recent conversation must not demote it either.
@@ -1171,7 +1334,10 @@ describe("conversation list ordering", () => {
     agent.archiveConversation(blank.id, true);
     agent.archiveConversation(used.id, true);
 
-    const archived = agent.listConversations(true).filter((c) => c.archived === 1).map((c) => c.id);
+    const archived = agent
+      .listConversations(true)
+      .filter((c) => c.archived === 1)
+      .map((c) => c.id);
     expect(archived).toEqual([used.id, blank.id]);
     agent.shutdown();
     db.close();
@@ -1200,11 +1366,19 @@ describe("AgentManager item lifecycle idempotency", () => {
     codex.holdTurn("thread_1");
     agent.submitTurn({ conversationId: conv.id, text: "hi", clientMessageId: `idem-${++seq}` });
     await tick(40);
-    return { conversationId: conv.id, threadId: codex.startedThreads[0]!.threadId, turnId: codex.startedTurns[0]!.turnId };
+    return {
+      conversationId: conv.id,
+      threadId: codex.startedThreads[0]!.threadId,
+      turnId: codex.startedTurns[0]!.turnId,
+    };
   }
 
   function startedItem(ids: { threadId: string; turnId: string }, itemId: string, extra: Record<string, unknown> = {}) {
-    return { threadId: ids.threadId, turnId: ids.turnId, item: { id: itemId, type: "agentMessage", text: "", ...extra } };
+    return {
+      threadId: ids.threadId,
+      turnId: ids.turnId,
+      item: { id: itemId, type: "agentMessage", text: "", ...extra },
+    };
   }
 
   it("persists and emits an identical item/started re-send only once", async () => {
@@ -1227,7 +1401,11 @@ describe("AgentManager item lifecycle idempotency", () => {
 
   it("persists an identical item/completed re-send only once", async () => {
     const ids = await startHeldTurn("completed");
-    const payload = { threadId: ids.threadId, turnId: ids.turnId, item: { id: "msg_done", type: "agentMessage", text: "DONE" } };
+    const payload = {
+      threadId: ids.threadId,
+      turnId: ids.turnId,
+      item: { id: "msg_done", type: "agentMessage", text: "DONE" },
+    };
     codex.emitNotification("item/completed", payload);
     codex.emitNotification("item/completed", payload);
     await tick(10);
@@ -1275,7 +1453,12 @@ describe("AgentManager item lifecycle idempotency", () => {
     const ids = await startHeldTurn("delta-order");
     const payload = startedItem(ids, "msg_stream");
     codex.emitNotification("item/started", payload);
-    codex.emitNotification("item/agentMessage/delta", { threadId: ids.threadId, turnId: ids.turnId, itemId: "msg_stream", delta: "PROBE" });
+    codex.emitNotification("item/agentMessage/delta", {
+      threadId: ids.threadId,
+      turnId: ids.turnId,
+      itemId: "msg_stream",
+      delta: "PROBE",
+    });
     // The duplicate arrives while PROBE is still buffered: its flush must win
     // before the duplicate is dropped.
     codex.emitNotification("item/started", payload);

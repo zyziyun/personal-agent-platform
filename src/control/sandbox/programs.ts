@@ -37,7 +37,10 @@ export interface ProgramContainer {
 
 export interface OnDemandOptions {
   container: ProgramContainer;
-  log: { info(message: string, meta?: Record<string, unknown>): void; warn(message: string, meta?: Record<string, unknown>): void };
+  log: {
+    info(message: string, meta?: Record<string, unknown>): void;
+    warn(message: string, meta?: Record<string, unknown>): void;
+  };
   idleMs: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -113,9 +116,14 @@ export class OnDemandPrograms {
     this.#reaping = true;
     this.#reapedAt = now;
     try {
-      const idle = ON_DEMAND.filter((p) => !this.#starting.has(p.program) && now - (this.#lastUse.get(p.program) ?? 0) >= this.#idleMs);
+      const idle = ON_DEMAND.filter(
+        (p) => !this.#starting.has(p.program) && now - (this.#lastUse.get(p.program) ?? 0) >= this.#idleMs,
+      );
       if (idle.length === 0) return;
-      const status = await this.#container.execInSandbox(["supervisorctl", "status", ...idle.map((p) => p.program)], { timeoutMs: 15_000, user: "root" });
+      const status = await this.#container.execInSandbox(["supervisorctl", "status", ...idle.map((p) => p.program)], {
+        timeoutMs: 15_000,
+        user: "root",
+      });
       this.#checked = true;
       for (const entry of idle) {
         const line = status.stdout.split("\n").find((l) => l.startsWith(`${entry.program} `)) ?? "";
@@ -124,9 +132,13 @@ export class OnDemandPrograms {
           continue;
         }
         // A request that arrived since the look keeps it.
-        if (this.#now() - (this.#lastUse.get(entry.program) ?? 0) < this.#idleMs || this.#starting.has(entry.program)) continue;
+        if (this.#now() - (this.#lastUse.get(entry.program) ?? 0) < this.#idleMs || this.#starting.has(entry.program))
+          continue;
         this.#up.delete(entry.program);
-        const stop = await this.#container.execInSandbox(["supervisorctl", "stop", entry.program], { timeoutMs: 30_000, user: "root" });
+        const stop = await this.#container.execInSandbox(["supervisorctl", "stop", entry.program], {
+          timeoutMs: 30_000,
+          user: "root",
+        });
         if (stop.code === 0) this.#log.info("sandbox program stopped while unused", { program: entry.program });
         else this.#log.warn("sandbox program not stopped", { program: entry.program, exit: stop.code });
       }
@@ -140,7 +152,10 @@ export class OnDemandPrograms {
       this.#up.add(entry.program);
       return;
     }
-    const res = await this.#container.execInSandbox(["supervisorctl", "start", entry.program], { timeoutMs: 30_000, user: "root" });
+    const res = await this.#container.execInSandbox(["supervisorctl", "start", entry.program], {
+      timeoutMs: 30_000,
+      user: "root",
+    });
     // "already started" exits non-zero but is what we want.
     if (res.code !== 0 && !/already started/i.test(`${res.stdout}${res.stderr}`)) {
       this.#log.warn("sandbox program did not start", { program: entry.program, exit: res.code });

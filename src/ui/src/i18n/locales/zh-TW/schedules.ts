@@ -1,15 +1,17 @@
-import type { schedules as zh } from '../zh/schedules';
+import type { schedules as zh } from "../zh/schedules";
 export const schedules: typeof zh = {
   list: {
     title: "排程任務",
     liveCount: (n: number) => `${n} 個進行中或已暫停`,
     loading: "正在讀取…",
     hint: "在主對話裡直接說就能建立或修改",
-    hintExamples: "例如「每天早上 8 點查天氣提醒我帶傘」「每 2 小時看一下這個商品降價沒」「10 月 8 日上午 9 點和 15 日下午兩點半提醒我交材料」。也可以在這裡修改。每次執行的結果會出現在主對話。",
+    hintExamples:
+      "例如「每天早上 8 點查天氣提醒我帶傘」「每 2 小時看一下這個商品降價沒」「10 月 8 日上午 9 點和 15 日下午兩點半提醒我交材料」。也可以在這裡修改。每次執行的結果會出現在主對話。",
     emptyTitle: "還沒有排程任務",
     emptyBody: "在主對話裡說出時間和要做的事，就會出現在這裡。",
     builtin: "內建",
-    dailyFeedHint: "前一天發過訊息才會推播：根據你過往的任務整理今天值得留意的內容，以唯讀方式看看你已登入的電子郵件信箱和關注的動態；記住你的回饋，不再關注的話題會自動少推。想改要求、時間或關心的內容，在主對話裡直接說。",
+    dailyFeedHint:
+      "前一天發過訊息才會推播：根據你過往的任務整理今天值得留意的內容，以唯讀方式看看你已登入的電子郵件信箱和關注的動態；記住你的回饋，不再關注的話題會自動少推。想改要求、時間或關心的內容，在主對話裡直接說。",
     nextRun: (when: string) => ` · 下次 ${when}`,
     yourRequest: "你的要求",
     feedMemory: "推播記住的內容",

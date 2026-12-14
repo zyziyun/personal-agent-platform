@@ -6,17 +6,30 @@ import { FakeCodex, testConfig } from "../helpers/harness.js";
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const cleanups: Array<() => void> = [];
-afterEach(() => { for (const fn of cleanups.splice(0)) fn(); });
+afterEach(() => {
+  for (const fn of cleanups.splice(0)) fn();
+});
 
 it("continues a thread whose gateway tools failed to start on a fork, which starts them again", async () => {
   const codex = new FakeCodex();
   const db = openDb(":memory:");
-  const agent = new AgentManager({ cfg: testConfig("/tmp/pa-mcp-fork", 1), db, log: new Logger("error", undefined, false), codex });
-  cleanups.push(() => { agent.shutdown(); db.close(); });
+  const agent = new AgentManager({
+    cfg: testConfig("/tmp/pa-mcp-fork", 1),
+    db,
+    log: new Logger("error", undefined, false),
+    codex,
+  });
+  cleanups.push(() => {
+    agent.shutdown();
+    db.close();
+  });
   await agent.init();
   const conv = agent.createConversation({ title: "phone" });
   const status = (threadId: string, name: string, s: string) =>
-    db.prepare("INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, NULL, 'mcpServer/startupStatus/updated', ?, ?)")
+    db
+      .prepare(
+        "INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, NULL, 'mcpServer/startupStatus/updated', ?, ?)",
+      )
       .run(conv.id, JSON.stringify({ threadId, name, status: s }), Date.now());
 
   agent.submitTurn({ conversationId: conv.id, text: "one", clientMessageId: "m1" });
@@ -52,11 +65,17 @@ it("continues a thread that began before the execution environments on a fork, w
   const db = openDb(":memory:");
   const cfg = testConfig("/tmp/pa-mcp-fork-env", 1);
   const agent = new AgentManager({ cfg, db, log: new Logger("error", undefined, false), codex });
-  cleanups.push(() => { agent.shutdown(); db.close(); });
+  cleanups.push(() => {
+    agent.shutdown();
+    db.close();
+  });
   await agent.init();
   const conv = agent.createConversation({ title: "iphone" });
   const status = (threadId: string, name: string) =>
-    db.prepare("INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, NULL, 'mcpServer/startupStatus/updated', ?, ?)")
+    db
+      .prepare(
+        "INSERT INTO events (conversation_id, turn_id, type, payload, created_at) VALUES (?, NULL, 'mcpServer/startupStatus/updated', ?, ?)",
+      )
       .run(conv.id, JSON.stringify({ threadId, name, status: "ready" }), Date.now());
 
   agent.submitTurn({ conversationId: conv.id, text: "one", clientMessageId: "m1" });

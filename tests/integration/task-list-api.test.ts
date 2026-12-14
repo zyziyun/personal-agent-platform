@@ -1,17 +1,55 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { login, startHarness, type TestHarness } from "../helpers/harness.js";
 
-type Page = { counts: Record<string, number>; tasks: Array<{ id: string; status: string; browser?: { request: string | null } }>; nextCursor: string | null };
+type Page = {
+  counts: Record<string, number>;
+  tasks: Array<{ id: string; status: string; browser?: { request: string | null } }>;
+  nextCursor: string | null;
+};
 let h: TestHarness;
 let cookie: string;
 let owner: string;
 
 /** Rows written straight to the table: the list only reads them, nothing schedules them. */
-function insert(id: string, status: string, createdAt: number, extra: { completedAt?: number; ownerId?: string; title?: string; text?: string; result?: string; plan?: object; mergedInto?: string; scheduleId?: string } = {}) {
+function insert(
+  id: string,
+  status: string,
+  createdAt: number,
+  extra: {
+    completedAt?: number;
+    ownerId?: string;
+    title?: string;
+    text?: string;
+    result?: string;
+    plan?: object;
+    mergedInto?: string;
+    scheduleId?: string;
+  } = {},
+) {
   const db = h.ctx.db;
-  db.prepare("INSERT INTO conversations (id, owner_id, title, created_at, updated_at) VALUES (?,?,?,?,?)").run(`conv-${id}`, extra.ownerId ?? owner, id, createdAt, createdAt);
-  db.prepare("INSERT INTO tasks (id, client_message_id, conversation_id, title, input_text, status, result, plan_json, merged_into, schedule_id, created_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run(id, `msg-${id}`, `conv-${id}`, extra.title ?? id, extra.text ?? "", status, extra.result ?? null, extra.plan ? JSON.stringify(extra.plan) : null, extra.mergedInto ?? null, extra.scheduleId ?? null, createdAt, extra.completedAt ?? null);
+  db.prepare("INSERT INTO conversations (id, owner_id, title, created_at, updated_at) VALUES (?,?,?,?,?)").run(
+    `conv-${id}`,
+    extra.ownerId ?? owner,
+    id,
+    createdAt,
+    createdAt,
+  );
+  db.prepare(
+    "INSERT INTO tasks (id, client_message_id, conversation_id, title, input_text, status, result, plan_json, merged_into, schedule_id, created_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+  ).run(
+    id,
+    `msg-${id}`,
+    `conv-${id}`,
+    extra.title ?? id,
+    extra.text ?? "",
+    status,
+    extra.result ?? null,
+    extra.plan ? JSON.stringify(extra.plan) : null,
+    extra.mergedInto ?? null,
+    extra.scheduleId ?? null,
+    createdAt,
+    extra.completedAt ?? null,
+  );
 }
 const get = async (query: string) => {
   const res = await h.request(`/api/tasks?${query}`, { headers: { cookie } });
@@ -24,12 +62,21 @@ beforeAll(async () => {
   const session = await login(h);
   cookie = session.cookie;
   const csrf = session.csrf;
-  const made = await h.request("/api/tasks", { method: "POST", headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json" }, body: JSON.stringify({ text: "probe", clientMessageId: "probe-owner" }) });
+  const made = await h.request("/api/tasks", {
+    method: "POST",
+    headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json" },
+    body: JSON.stringify({ text: "probe", clientMessageId: "probe-owner" }),
+  });
   const conv = ((await made.json()) as { task: { conversationId: string } }).task.conversationId;
-  owner = (h.ctx.db.prepare("SELECT owner_id FROM conversations WHERE id=?").get(conv) as { owner_id: string }).owner_id;
+  owner = (h.ctx.db.prepare("SELECT owner_id FROM conversations WHERE id=?").get(conv) as { owner_id: string })
+    .owner_id;
   h.ctx.db.prepare("DELETE FROM tasks").run();
   // Paused, so the scheduler never starts it; only its name is searched.
-  h.ctx.db.prepare("INSERT INTO schedules (id, owner_id, title, instruction, spec_json, timezone, status, created_at, updated_at) VALUES ('sched-1', ?, '每日账单检查', 'x', '{}', 'UTC', 'paused', 1, 1)").run(owner);
+  h.ctx.db
+    .prepare(
+      "INSERT INTO schedules (id, owner_id, title, instruction, spec_json, timezone, status, created_at, updated_at) VALUES ('sched-1', ?, '每日账单检查', 'x', '{}', 'UTC', 'paused', 1, 1)",
+    )
+    .run(owner);
   insert("done-old", "completed", 100, { completedAt: 200, title: "订东京机票", result: "已订好 ANA 航班" });
   insert("done-new", "completed", 300, { completedAt: 900, text: "帮我看 Reddit 上的推荐" });
   insert("failed", "failed", 400, { completedAt: 800, plan: { description: "整理相册里的照片" } });
@@ -40,7 +87,9 @@ beforeAll(async () => {
   insert("supplement", "merged", 650, { completedAt: 660, mergedInto: "running-new" });
   insert("someone-else", "completed", 950, { completedAt: 960, ownerId: "user_other" });
 });
-afterAll(async () => { await h?.shutdown(); });
+afterAll(async () => {
+  await h?.shutdown();
+});
 
 it("counts every task of the account by status on the first page, apart from folded supplements and other accounts", async () => {
   const { status, body } = await get("filter=all&limit=3");
@@ -73,7 +122,15 @@ it("filters by status on the server while the counts stay those of every task", 
 });
 
 it("searches title, request, result, description and question, and the counts follow the search", async () => {
-  for (const [q, want] of [["东京", ["done-old"]], ["reddit", ["done-new"]], ["ANA", ["done-old"]], ["相册", ["failed"]], ["几号", ["asking"]], ["账单", ["stopped"]], ["100%", []]] as const) {
+  for (const [q, want] of [
+    ["东京", ["done-old"]],
+    ["reddit", ["done-new"]],
+    ["ANA", ["done-old"]],
+    ["相册", ["failed"]],
+    ["几号", ["asking"]],
+    ["账单", ["stopped"]],
+    ["100%", []],
+  ] as const) {
     const { body } = await get(`filter=all&q=${encodeURIComponent(q)}`);
     expect(ids(body)).toEqual(want);
     expect(body.counts.all).toBe(want.length);
@@ -82,7 +139,9 @@ it("searches title, request, result, description and question, and the counts fo
 
 it("counts a task whose browser waits on the person as their turn", async () => {
   const tabs = h.ctx.tabs;
-  Object.assign(h.ctx, { tabs: { list: async () => [{ key: "conv-running-old", holder: "ai", request: { reason: "请登录 Target" } }] } });
+  Object.assign(h.ctx, {
+    tabs: { list: async () => [{ key: "conv-running-old", holder: "ai", request: { reason: "请登录 Target" } }] },
+  });
   try {
     const { body } = await get("filter=attention");
     expect(body.counts).toMatchObject({ attention: 2, working: 1 });

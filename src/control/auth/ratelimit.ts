@@ -21,8 +21,7 @@ export class LoginRateLimiter {
 
   state(ip: string, now = Date.now()): LockState {
     const row = this.#db.prepare("SELECT failures, first_at, locked_until FROM login_failures WHERE ip = ?").get(ip) as
-      | { failures: number; first_at: number; locked_until: number | null }
-      | undefined;
+      { failures: number; first_at: number; locked_until: number | null } | undefined;
     if (!row) return { locked: false, retryAfterMs: 0, failures: 0 };
     if (row.locked_until && row.locked_until > now) {
       return { locked: true, retryAfterMs: row.locked_until - now, failures: row.failures };
@@ -33,8 +32,7 @@ export class LoginRateLimiter {
 
   recordFailure(ip: string, now = Date.now()): LockState {
     const row = this.#db.prepare("SELECT failures, first_at, locked_until FROM login_failures WHERE ip = ?").get(ip) as
-      | { failures: number; first_at: number; locked_until: number | null }
-      | undefined;
+      { failures: number; first_at: number; locked_until: number | null } | undefined;
     let failures = 1;
     let firstAt = now;
     if (row && now - row.first_at <= this.#windowMs) {

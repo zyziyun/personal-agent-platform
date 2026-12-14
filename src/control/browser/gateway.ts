@@ -14,8 +14,9 @@ export class BrowserGateway {
     fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
     const file = path.join(cfg.dataDir, "browser-token");
     let token: string;
-    try { token = fs.readFileSync(file, "utf8").trim(); }
-    catch {
+    try {
+      token = fs.readFileSync(file, "utf8").trim();
+    } catch {
       token = randomBytes(32).toString("hex");
       fs.writeFileSync(file, token, { mode: 0o600, flag: "wx" });
     }

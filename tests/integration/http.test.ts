@@ -14,14 +14,21 @@ afterAll(async () => {
 });
 
 describe("host and origin gating", () => {
-  it("redirects the configured retired host without forwarding requests or query secrets",async()=>{
-    h.ctx.cfg.legacyPrimaryHost="old.personalagent.example";
+  it("redirects the configured retired host without forwarding requests or query secrets", async () => {
+    h.ctx.cfg.legacyPrimaryHost = "old.personalagent.example";
     try {
-      const r=await h.request("/old?token=private",{hostHeader:"old.personalagent.example"});
-      expect(r.status).toBe(302);expect(r.headers.get("location")).toBe("https://agent.personalagent.example/");
-      const write=await h.request("/api/auth/login",{method:"POST",hostHeader:"old.personalagent.example",body:"{}"});
+      const r = await h.request("/old?token=private", { hostHeader: "old.personalagent.example" });
+      expect(r.status).toBe(302);
+      expect(r.headers.get("location")).toBe("https://agent.personalagent.example/");
+      const write = await h.request("/api/auth/login", {
+        method: "POST",
+        hostHeader: "old.personalagent.example",
+        body: "{}",
+      });
       expect(write.status).toBe(410);
-    } finally {delete h.ctx.cfg.legacyPrimaryHost;}
+    } finally {
+      delete h.ctx.cfg.legacyPrimaryHost;
+    }
   });
   it("rejects unknown Host headers", async () => {
     const res = await h.request("/api/auth/session", { hostHeader: "evil.example.com" });
@@ -83,17 +90,20 @@ describe("session lifecycle", () => {
     expect(session.username).toBe("owner");
 
     // A phone resuming sends two heartbeats at once; both succeed and neither logs it out.
-    const renew = () => h.request("/api/auth/refresh", {
-      method: "POST",
-      headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json" },
-      body: "{}",
-    });
+    const renew = () =>
+      h.request("/api/auth/refresh", {
+        method: "POST",
+        headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json" },
+        body: "{}",
+      });
     const [first, second] = await Promise.all([renew(), renew()]);
     for (const refresh of [first, second]) {
       expect(refresh.status).toBe(200);
       const set = refresh.headers.getSetCookie();
       // The same session token and CSRF value, each with a fresh full lifetime.
-      expect(set.find((c) => c.startsWith("pa_session="))!.split(";")[0]).toBe(cookie.split("; ").find((c) => c.startsWith("pa_session=")));
+      expect(set.find((c) => c.startsWith("pa_session="))!.split(";")[0]).toBe(
+        cookie.split("; ").find((c) => c.startsWith("pa_session=")),
+      );
       expect(set.find((c) => c.startsWith("pa_session="))).toMatch(/Max-Age=\d{6,}/);
       expect(set.find((c) => c.startsWith("pa_csrf="))).toContain(`pa_csrf=${csrf}`);
     }
@@ -113,7 +123,12 @@ describe("session lifecycle", () => {
     const { csrf } = await login(h);
     const badOrigin = await h.request("/api/conversations", {
       method: "POST",
-      headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json", origin: "https://sibling.example.com" },
+      headers: {
+        cookie,
+        "x-csrf-token": csrf,
+        "content-type": "application/json",
+        origin: "https://sibling.example.com",
+      },
       body: JSON.stringify({ title: "x" }),
     });
     expect(badOrigin.status).toBe(403);
@@ -160,8 +175,13 @@ describe("conversation and agent endpoints", () => {
 
     // A reconnecting EventSource keeps its ?since=0 URL; its Last-Event-ID header decides where the replay starts.
     const lastId = Math.max(...payload.events.map((e) => e.id));
-    for (const [extra, replayed] of [[{}, payload.events.length], [{ "last-event-id": String(lastId) }, 0]] as const) {
-      const sse = await fetch(`http://localhost:${h.primaryPort}/api/conversations/${conversation.id}/events?since=0`, { headers: { cookie, ...extra } });
+    for (const [extra, replayed] of [
+      [{}, payload.events.length],
+      [{ "last-event-id": String(lastId) }, 0],
+    ] as const) {
+      const sse = await fetch(`http://localhost:${h.primaryPort}/api/conversations/${conversation.id}/events?since=0`, {
+        headers: { cookie, ...extra },
+      });
       const reader = sse.body!.getReader();
       let text = "";
       while (!text.includes("event: replay.complete")) text += new TextDecoder().decode((await reader.read()).value);
@@ -268,7 +288,12 @@ describe("unified settings endpoint", () => {
     const { csrf } = await login(h);
     const badOrigin = await h.request("/api/settings", {
       method: "PUT",
-      headers: { cookie, "x-csrf-token": csrf, "content-type": "application/json", origin: "https://sibling.example.com" },
+      headers: {
+        cookie,
+        "x-csrf-token": csrf,
+        "content-type": "application/json",
+        origin: "https://sibling.example.com",
+      },
       body: JSON.stringify({ model: "gpt-6-sol" }),
     });
     expect(badOrigin.status).toBe(403);
@@ -429,18 +454,30 @@ describe("conversation management and sandbox browser tabs", () => {
     const { cookie, csrf } = await login(h);
     const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
 
-    const first = await h.request("/api/conversations", { method: "POST", headers, body: JSON.stringify({ title: "" }) });
+    const first = await h.request("/api/conversations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "" }),
+    });
     expect(first.status).toBe(201);
     const firstBody = (await first.json()) as { conversation: { id: string }; reused: boolean };
     expect(firstBody.reused).toBe(false);
 
-    const second = await h.request("/api/conversations", { method: "POST", headers, body: JSON.stringify({ title: "   " }) });
+    const second = await h.request("/api/conversations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "   " }),
+    });
     expect(second.status).toBe(200);
     const secondBody = (await second.json()) as { conversation: { id: string }; reused: boolean };
     expect(secondBody.reused).toBe(true);
     expect(secondBody.conversation.id).toBe(firstBody.conversation.id);
 
-    const explicit = await h.request("/api/conversations", { method: "POST", headers, body: JSON.stringify({ title: "显式标题" }) });
+    const explicit = await h.request("/api/conversations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "显式标题" }),
+    });
     expect(explicit.status).toBe(201);
     const explicitBody = (await explicit.json()) as { conversation: { id: string }; reused: boolean };
     expect(explicitBody.reused).toBe(false);
@@ -451,7 +488,11 @@ describe("conversation management and sandbox browser tabs", () => {
     const { cookie, csrf } = await login(h);
     const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
     // Ensure one active blank default exists (created or reused from the other test).
-    const active = await h.request("/api/conversations", { method: "POST", headers, body: JSON.stringify({ title: "" }) });
+    const active = await h.request("/api/conversations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "" }),
+    });
     expect([200, 201]).toContain(active.status);
 
     const now = Date.now();
@@ -474,7 +515,11 @@ describe("conversation management and sandbox browser tabs", () => {
     const { cookie, csrf } = await login(h);
     const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
     // Ensure one active blank default exists (created or reused from a prior test).
-    const active = await h.request("/api/conversations", { method: "POST", headers, body: JSON.stringify({ title: "" }) });
+    const active = await h.request("/api/conversations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "" }),
+    });
     expect([200, 201]).toContain(active.status);
 
     const created = await h.request("/api/conversations", {
@@ -524,7 +569,9 @@ describe("conversation management and sandbox browser tabs", () => {
       }
 
       // The stored title did not move.
-      const row = h.ctx.db.prepare("SELECT title FROM conversations WHERE id = 'conv_title_guard'").get() as { title: string };
+      const row = h.ctx.db.prepare("SELECT title FROM conversations WHERE id = 'conv_title_guard'").get() as {
+        title: string;
+      };
       expect(row.title).toBe("原始标题");
 
       // A valid, trimmed title still renames.
@@ -616,9 +663,7 @@ describe("conversation management and sandbox browser tabs", () => {
       const res = await h.request("/api/conversations?archived=1", { headers: { cookie } });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { conversations: Array<{ id: string; archived: number }> };
-      const ordered = body.conversations
-        .filter((c) => c.archived === 1 && ids.includes(c.id))
-        .map((c) => c.id);
+      const ordered = body.conversations.filter((c) => c.archived === 1 && ids.includes(c.id)).map((c) => c.id);
       expect(ordered).toEqual([archivedUsed, archivedBlank]);
     } finally {
       for (const id of ids) {
@@ -641,7 +686,14 @@ describe("conversation management and sandbox browser tabs", () => {
     expect(((await ok.json()) as { ok: boolean }).ok).toBe(true);
     expect((JSON.parse(h.sandbox.lastBrowserTabBody()) as { url: string }).url).toBe("https://example.com/a?b=1");
 
-    for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "https://user:pass@example.com/", "mailto:x@y.com", "not a url", ""]) {
+    for (const bad of [
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "https://user:pass@example.com/",
+      "mailto:x@y.com",
+      "not a url",
+      "",
+    ]) {
       const res = await h.request("/api/browser/tabs", { method: "POST", headers, body: JSON.stringify({ url: bad }) });
       expect(res.status, `rejecting ${bad}`).toBe(400);
     }
@@ -661,13 +713,32 @@ describe("conversation management and sandbox browser tabs", () => {
     // A released browser is brought back before the tab opens; a failed restore says why.
     const wake = h.ctx.browser.wake;
     let woke = 0;
-    h.ctx.browser.wake = async () => { woke += 1; };
-    expect((await h.request("/api/browser/tabs", { method: "POST", headers, body: JSON.stringify({ url: "https://example.com/" }) })).status).toBe(200);
+    h.ctx.browser.wake = async () => {
+      woke += 1;
+    };
+    expect(
+      (
+        await h.request("/api/browser/tabs", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ url: "https://example.com/" }),
+        })
+      ).status,
+    ).toBe(200);
     expect(woke).toBe(1);
-    h.ctx.browser.wake = async () => { throw new Error("浏览器恢复失败，快照仍然保留"); };
-    const asleep = await h.request("/api/browser/tabs", { method: "POST", headers, body: JSON.stringify({ url: "https://example.com/" }) });
+    h.ctx.browser.wake = async () => {
+      throw new Error("浏览器恢复失败，快照仍然保留");
+    };
+    const asleep = await h.request("/api/browser/tabs", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ url: "https://example.com/" }),
+    });
     expect(asleep.status).toBe(503);
-    expect(await asleep.json()).toMatchObject({ error: "browser_wake_failed", message: "浏览器恢复失败，快照仍然保留" });
+    expect(await asleep.json()).toMatchObject({
+      error: "browser_wake_failed",
+      message: "浏览器恢复失败，快照仍然保留",
+    });
     h.ctx.browser.wake = wake;
   });
 
@@ -677,15 +748,45 @@ describe("conversation management and sandbox browser tabs", () => {
     const opened: string[] = [];
     const tabs = h.ctx.tabs;
     h.ctx.tabs = {
-      open: async (url: string) => (opened.push(url), { status: 200, body: { tab: { id: "t9", key: "person", title: "你打开的网页", url, createdAt: 1, lastUsed: 1, finishedAt: null, holder: "human", humanSince: null, request: null } } }),
+      open: async (url: string) => (
+        opened.push(url),
+        {
+          status: 200,
+          body: {
+            tab: {
+              id: "t9",
+              key: "person",
+              title: "你打开的网页",
+              url,
+              createdAt: 1,
+              lastUsed: 1,
+              finishedAt: null,
+              holder: "human",
+              humanSince: null,
+              request: null,
+            },
+          },
+        }
+      ),
     } as unknown as NonNullable<typeof h.ctx.tabs>;
-    const stat = vi.spyOn(h.ctx.documents, "stat").mockResolvedValue({ exists: true, isFile: true, size: 652_000, mtimeToken: "m", realPath: "/home/gem/workspace/报告 1.html" });
+    const stat = vi.spyOn(h.ctx.documents, "stat").mockResolvedValue({
+      exists: true,
+      isFile: true,
+      size: 652_000,
+      mtimeToken: "m",
+      realPath: "/home/gem/workspace/报告 1.html",
+    });
     const wake = h.ctx.browser.wake;
     let woke = 0;
-    h.ctx.browser.wake = async () => { woke += 1; };
+    h.ctx.browser.wake = async () => {
+      woke += 1;
+    };
     try {
-      const post = (path: string, extra: Record<string, string> = headers) => h.request("/api/browser/files", { method: "POST", headers: extra, body: JSON.stringify({ path }) });
-      expect((await post("/home/gem/workspace/link.html", { cookie, "content-type": "application/json" })).status).toBe(403);
+      const post = (path: string, extra: Record<string, string> = headers) =>
+        h.request("/api/browser/files", { method: "POST", headers: extra, body: JSON.stringify({ path }) });
+      expect((await post("/home/gem/workspace/link.html", { cookie, "content-type": "application/json" })).status).toBe(
+        403,
+      );
       const ok = await post("/home/gem/workspace/link.html");
       expect(ok.status).toBe(200);
       expect(await ok.json()).toMatchObject({ ok: true, tab: { id: "t9" } });
@@ -697,7 +798,9 @@ describe("conversation management and sandbox browser tabs", () => {
       expect((await post("/home/gem/workspace/a.png")).status).toBe(415);
       stat.mockResolvedValueOnce({ exists: false, isFile: false, size: 0, mtimeToken: "", realPath: "" });
       expect((await post("/home/gem/workspace/gone.html")).status).toBe(404);
-      h.ctx.browser.wake = async () => { throw new Error("浏览器恢复失败，快照仍然保留"); };
+      h.ctx.browser.wake = async () => {
+        throw new Error("浏览器恢复失败，快照仍然保留");
+      };
       const asleep = await post("/home/gem/workspace/link.html");
       expect(asleep.status).toBe(503);
       expect(await asleep.json()).toMatchObject({ error: "browser_wake_failed" });
@@ -779,7 +882,9 @@ describe("workspace bootstrap tickets", () => {
     });
     const { ticket } = (await ticketRes.json()) as { ticket: string };
 
-    const boot = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2Fterminal`, { host: "workspace" });
+    const boot = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2Fterminal`, {
+      host: "workspace",
+    });
     expect(boot.status).toBe(303);
     expect(boot.headers.get("location")).toBe("/terminal");
     expect(boot.headers.get("cache-control")).toBe("no-store");
@@ -793,17 +898,29 @@ describe("workspace bootstrap tickets", () => {
     expect(replay.status).toBe(403);
     // The page is in the browser's language (English when it names none), and says so.
     expect(await replay.text()).toContain('<html lang="en">');
-    const replayTw = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}`, { host: "workspace", headers: { "accept-language": "zh-TW,zh;q=0.9" } });
+    const replayTw = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}`, {
+      host: "workspace",
+      headers: { "accept-language": "zh-TW,zh;q=0.9" },
+    });
     expect(await replayTw.text()).toMatch(/<html lang="zh-TW">.*連結已失效/s);
 
     // A frame that reloads its spent link (a phone back from the background) still
     // carries its workspace session, which is enough on its own.
-    const wsCookie = boot.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-    const reload = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2Fterminal`, { host: "workspace", headers: { cookie: wsCookie } });
+    const wsCookie = boot.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const reload = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2Fterminal`, {
+      host: "workspace",
+      headers: { cookie: wsCookie },
+    });
     expect(reload.status).toBe(303);
     expect(reload.headers.get("location")).toBe("/terminal");
     expect(reload.headers.getSetCookie()).toEqual([]);
-    const unsafe = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2F%2Fevil.example.com`, { host: "workspace", headers: { cookie: wsCookie } });
+    const unsafe = await h.request(`/_bootstrap?ticket=${encodeURIComponent(ticket)}&next=%2F%2Fevil.example.com`, {
+      host: "workspace",
+      headers: { cookie: wsCookie },
+    });
     expect(unsafe.headers.get("location")).toBe("/");
   });
 
@@ -951,9 +1068,14 @@ describe("companion session renewal across origins", () => {
       body: "{}",
     });
     expect(renew.status).toBe(200);
-    const renewed = renew.headers.getSetCookie().find((c) => c.startsWith("pa_ws_session="))!.split(";")[0]!;
+    const renewed = renew.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("pa_ws_session="))!
+      .split(";")[0]!;
     expect(boot.cookie).toContain(renewed);
-    expect((await h.request("/api/workspace/session", { host: "workspace", headers: { cookie: boot.cookie } })).status).toBe(200);
+    expect(
+      (await h.request("/api/workspace/session", { host: "workspace", headers: { cookie: boot.cookie } })).status,
+    ).toBe(200);
   });
 
   it("refuses a foreign origin on the renewal endpoint", async () => {
@@ -1092,7 +1214,12 @@ describe("sandbox upload and agent status", () => {
   it("honours an explicit upload dir and never overwrites a same-named upload", async () => {
     const { cookie, csrf } = await login(h);
     const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
-    const body = { name: "note.txt", mime: "text/plain", contentBase64: Buffer.from("x").toString("base64"), dir: "/home/gem/workspace/projects/demo" };
+    const body = {
+      name: "note.txt",
+      mime: "text/plain",
+      contentBase64: Buffer.from("x").toString("base64"),
+      dir: "/home/gem/workspace/projects/demo",
+    };
     const first = await h.request("/api/sandbox/upload", { method: "POST", headers, body: JSON.stringify(body) });
     const second = await h.request("/api/sandbox/upload", { method: "POST", headers, body: JSON.stringify(body) });
     expect(first.status).toBe(200);
@@ -1168,118 +1295,202 @@ async function bootstrapWorkspaceWithSession(h: TestHarness): Promise<{ cookie: 
 }
 
 describe("document endpoints", () => {
-  it("creates attachable terminals, lists only those, and closes them by exiting their shell",async()=>{
-    const route='/api/sandbox/shell-sessions';
-    const before=h.sandbox.requests.length;
-    expect((await h.request(route,{method:'POST',body:'{}'})).status).toBe(401);
-    expect((await h.request(route+'/session-a',{method:'DELETE'})).status).toBe(401);
+  it("creates attachable terminals, lists only those, and closes them by exiting their shell", async () => {
+    const route = "/api/sandbox/shell-sessions";
+    const before = h.sandbox.requests.length;
+    expect((await h.request(route, { method: "POST", body: "{}" })).status).toBe(401);
+    expect((await h.request(route + "/session-a", { method: "DELETE" })).status).toBe(401);
     expect((await h.request(route)).status).toBe(401);
-    const {cookie,csrf}=await login(h);
-    expect((await h.request(route+'/session-a',{method:'DELETE',headers:{cookie}})).status).toBe(403);
-    expect(h.sandbox.requests.slice(before).filter(r=>r.url.includes('/shell/'))).toHaveLength(0);
-    const headers={cookie,'x-csrf-token':csrf,'content-type':'application/json'};
-    expect((await h.request(route+'/%2e%2e%2fother',{method:'DELETE',headers})).status).toBe(400);
+    const { cookie, csrf } = await login(h);
+    expect((await h.request(route + "/session-a", { method: "DELETE", headers: { cookie } })).status).toBe(403);
+    expect(h.sandbox.requests.slice(before).filter((r) => r.url.includes("/shell/"))).toHaveLength(0);
+    const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
+    expect((await h.request(route + "/%2e%2e%2fother", { method: "DELETE", headers })).status).toBe(400);
     // The agent's command shells are never listed: the terminal page cannot attach to them.
-    const get=vi.spyOn(h.ctx.pa,'get');
-    const empty=await h.request(route,{headers:{cookie}});
-    expect(empty.headers.get('cache-control')).toBe('no-store');
-    expect(((await empty.json()) as {sessions:unknown[]}).sessions).toEqual([]);
-    expect(get).not.toHaveBeenCalled();get.mockRestore();
+    const get = vi.spyOn(h.ctx.pa, "get");
+    const empty = await h.request(route, { headers: { cookie } });
+    expect(empty.headers.get("cache-control")).toBe("no-store");
+    expect(((await empty.json()) as { sessions: unknown[] }).sessions).toEqual([]);
+    expect(get).not.toHaveBeenCalled();
+    get.mockRestore();
     // Created through /v1/shell/terminal-url, the one the terminal page attaches to.
-    const create=await h.request(route,{method:'POST',headers,body:'{}'});expect(create.status).toBe(201);
-    const {id}=await create.json() as {id:string};
-    expect(h.sandbox.requests.slice(before).map(r=>r.url)).toContain('/v1/shell/terminal-url');
-    expect(h.sandbox.requests.slice(before).some(r=>r.url.includes('/v1/shell/sessions/create'))).toBe(false);
-    const listed=(await (await h.request(route,{headers:{cookie}})).json()) as {sessions:Array<{id:string;status:string;workingDir:string}>};
-    expect(listed.sessions.map(s=>s.id)).toEqual([id]);
-    expect(listed.sessions[0]).toMatchObject({status:'ready',workingDir:'/home/gem/workspace'});
+    const create = await h.request(route, { method: "POST", headers, body: "{}" });
+    expect(create.status).toBe(201);
+    const { id } = (await create.json()) as { id: string };
+    expect(h.sandbox.requests.slice(before).map((r) => r.url)).toContain("/v1/shell/terminal-url");
+    expect(h.sandbox.requests.slice(before).some((r) => r.url.includes("/v1/shell/sessions/create"))).toBe(false);
+    const listed = (await (await h.request(route, { headers: { cookie } })).json()) as {
+      sessions: Array<{ id: string; status: string; workingDir: string }>;
+    };
+    expect(listed.sessions.map((s) => s.id)).toEqual([id]);
+    expect(listed.sessions[0]).toMatchObject({ status: "ready", workingDir: "/home/gem/workspace" });
     // Closing interrupts and exits the shell, then forgets it; an unknown id is not ours to close.
-    expect((await h.request(route+'/session-a',{method:'DELETE',headers})).status).toBe(404);
-    expect((await h.request(route+'/'+id,{method:'DELETE',headers})).status).toBe(200);
-    expect(h.sandbox.script.terminals?.get(id)).toEqual(['\u0003exit\n']);
-    expect(((await (await h.request(route,{headers:{cookie}})).json()) as {sessions:unknown[]}).sessions).toEqual([]);
+    expect((await h.request(route + "/session-a", { method: "DELETE", headers })).status).toBe(404);
+    expect((await h.request(route + "/" + id, { method: "DELETE", headers })).status).toBe(200);
+    expect(h.sandbox.script.terminals?.get(id)).toEqual(["\u0003exit\n"]);
+    expect(
+      ((await (await h.request(route, { headers: { cookie } })).json()) as { sessions: unknown[] }).sessions,
+    ).toEqual([]);
     // A frame still attached holds the only websocket slot: the close retries until it is released.
-    const held=(await (await h.request(route,{method:'POST',headers,body:'{}'})).json()) as {id:string};
+    const held = (await (await h.request(route, { method: "POST", headers, body: "{}" })).json()) as { id: string };
     h.sandbox.script.busyTerminals!.add(held.id);
-    setTimeout(()=>h.sandbox.script.busyTerminals!.delete(held.id),700);
-    expect((await h.request(route+'/'+held.id,{method:'DELETE',headers})).status).toBe(200);
-    expect(h.sandbox.script.terminals?.get(held.id)).toEqual(['\u0003exit\n']);
+    setTimeout(() => h.sandbox.script.busyTerminals!.delete(held.id), 700);
+    expect((await h.request(route + "/" + held.id, { method: "DELETE", headers })).status).toBe(200);
+    expect(h.sandbox.script.terminals?.get(held.id)).toEqual(["\u0003exit\n"]);
     // A terminal the sandbox no longer has (its shell exited) closes cleanly too.
-    const gone=(await (await h.request(route,{method:'POST',headers,body:'{}'})).json()) as {id:string};
+    const gone = (await (await h.request(route, { method: "POST", headers, body: "{}" })).json()) as { id: string };
     h.sandbox.script.terminals!.delete(gone.id);
-    expect((await h.request(route+'/'+gone.id,{method:'DELETE',headers})).status).toBe(200);
-    h.sandbox.script.shellSessionMutation={success:false};
+    expect((await h.request(route + "/" + gone.id, { method: "DELETE", headers })).status).toBe(200);
+    h.sandbox.script.shellSessionMutation = { success: false };
     try {
-      expect((await h.request(route,{method:'POST',headers,body:'{}'})).status).toBe(502);
-    }finally{delete h.sandbox.script.shellSessionMutation;}
+      expect((await h.request(route, { method: "POST", headers, body: "{}" })).status).toBe(502);
+    } finally {
+      delete h.sandbox.script.shellSessionMutation;
+    }
   });
-  it("forgets terminals from before the container's current start, and lists none while it is stopped",async()=>{
-    const {cookie,csrf}=await login(h);
-    const headers={cookie,'x-csrf-token':csrf,'content-type':'application/json'};
-    const route='/api/sandbox/shell-sessions';
-    const {id}=(await (await h.request(route,{method:'POST',headers,body:'{}'})).json()) as {id:string};
-    const inspect=vi.spyOn(h.ctx.container,'inspect');
+  it("forgets terminals from before the container's current start, and lists none while it is stopped", async () => {
+    const { cookie, csrf } = await login(h);
+    const headers = { cookie, "x-csrf-token": csrf, "content-type": "application/json" };
+    const route = "/api/sandbox/shell-sessions";
+    const { id } = (await (await h.request(route, { method: "POST", headers, body: "{}" })).json()) as { id: string };
+    const inspect = vi.spyOn(h.ctx.container, "inspect");
     try {
-      inspect.mockResolvedValue({exists:true,running:false,healthy:false,image:'x',startedAt:null,managedLabel:'1',mounts:[]});
-      expect(((await (await h.request(route,{headers:{cookie}})).json()) as {sessions:unknown[]}).sessions).toEqual([]);
-      const second=(await (await h.request(route,{method:'POST',headers,body:'{}'})).json()) as {id:string};
-      inspect.mockResolvedValue({exists:true,running:true,healthy:true,image:'x',startedAt:new Date(Date.now()+60_000).toISOString(),managedLabel:'1',mounts:[]});
-      expect(((await (await h.request(route,{headers:{cookie}})).json()) as {sessions:unknown[]}).sessions).toEqual([]);
+      inspect.mockResolvedValue({
+        exists: true,
+        running: false,
+        healthy: false,
+        image: "x",
+        startedAt: null,
+        managedLabel: "1",
+        mounts: [],
+      });
+      expect(
+        ((await (await h.request(route, { headers: { cookie } })).json()) as { sessions: unknown[] }).sessions,
+      ).toEqual([]);
+      const second = (await (await h.request(route, { method: "POST", headers, body: "{}" })).json()) as { id: string };
+      inspect.mockResolvedValue({
+        exists: true,
+        running: true,
+        healthy: true,
+        image: "x",
+        startedAt: new Date(Date.now() + 60_000).toISOString(),
+        managedLabel: "1",
+        mounts: [],
+      });
+      expect(
+        ((await (await h.request(route, { headers: { cookie } })).json()) as { sessions: unknown[] }).sessions,
+      ).toEqual([]);
       expect(second.id).not.toBe(id);
-      inspect.mockRejectedValue(new Error('docker down'));
-      expect((await h.request(route,{headers:{cookie}})).status).toBe(502);
-    } finally {inspect.mockRestore();}
+      inspect.mockRejectedValue(new Error("docker down"));
+      expect((await h.request(route, { headers: { cookie } })).status).toBe(502);
+    } finally {
+      inspect.mockRestore();
+    }
   });
-  it("authenticates video streams, validates paths, and preserves range/HEAD responses",async()=>{
-    const {cookie}=await login(h);
-    const video=vi.spyOn(h.ctx.documents,'media').mockImplementation(async(_path,range,head)=>new Response(head?null:'part',{
-      status:206,headers:{'content-length':'4','content-range':'bytes 2-5/100'}
-    }));
+  it("authenticates video streams, validates paths, and preserves range/HEAD responses", async () => {
+    const { cookie } = await login(h);
+    const video = vi.spyOn(h.ctx.documents, "media").mockImplementation(
+      async (_path, range, head) =>
+        new Response(head ? null : "part", {
+          status: 206,
+          headers: { "content-length": "4", "content-range": "bytes 2-5/100" },
+        }),
+    );
     try {
-      const url='/api/documents/video?path=/home/gem/workspace/movie.mp4';
+      const url = "/api/documents/video?path=/home/gem/workspace/movie.mp4";
       expect((await h.request(url)).status).toBe(401);
-      expect((await h.request('/api/documents/video?path=/etc/private.mp4',{headers:{cookie}})).status).toBe(400);
+      expect((await h.request("/api/documents/video?path=/etc/private.mp4", { headers: { cookie } })).status).toBe(400);
       expect(video).not.toHaveBeenCalled();
-      const res=await h.request(url,{headers:{cookie,range:'bytes=2-5'}});
-      expect(res.status).toBe(206);expect(res.headers.get('content-type')).toBe('video/mp4');expect(res.headers.get('content-range')).toBe('bytes 2-5/100');expect(res.headers.get('accept-ranges')).toBe('bytes');expect(res.headers.get('content-disposition')).toBe('inline');expect(res.headers.get('cache-control')).toBe('no-store');expect(await res.text()).toBe('part');
-      expect(video.mock.calls[0]![1]).toBe('bytes=2-5');
-      const head=await h.request(url,{method:'HEAD',headers:{cookie}});expect(head.status).toBe(206);expect(await head.text()).toBe('');expect(video.mock.calls.at(-1)![2]).toBe(true);
-      video.mockResolvedValue(new Response(null,{status:416,headers:{'content-range':'bytes */100'}}));
-      const bad=await h.request(url,{headers:{cookie,range:'bytes=999-'}});expect(bad.status).toBe(416);expect(bad.headers.get('content-range')).toBe('bytes */100');
+      const res = await h.request(url, { headers: { cookie, range: "bytes=2-5" } });
+      expect(res.status).toBe(206);
+      expect(res.headers.get("content-type")).toBe("video/mp4");
+      expect(res.headers.get("content-range")).toBe("bytes 2-5/100");
+      expect(res.headers.get("accept-ranges")).toBe("bytes");
+      expect(res.headers.get("content-disposition")).toBe("inline");
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await res.text()).toBe("part");
+      expect(video.mock.calls[0]![1]).toBe("bytes=2-5");
+      const head = await h.request(url, { method: "HEAD", headers: { cookie } });
+      expect(head.status).toBe(206);
+      expect(await head.text()).toBe("");
+      expect(video.mock.calls.at(-1)![2]).toBe(true);
+      video.mockResolvedValue(new Response(null, { status: 416, headers: { "content-range": "bytes */100" } }));
+      const bad = await h.request(url, { headers: { cookie, range: "bytes=999-" } });
+      expect(bad.status).toBe(416);
+      expect(bad.headers.get("content-range")).toBe("bytes */100");
       // Audio goes through the same route, with its own type; the old route name still answers.
-      const mp3=await h.request('/api/documents/media?path=/home/gem/workspace/cry.mp3',{headers:{cookie,range:'bytes=0-'}});
-      expect(mp3.headers.get('content-type')).toBe('audio/mpeg');expect(mp3.headers.get('accept-ranges')).toBe('bytes');
-      expect((await h.request('/api/documents/media?path=/home/gem/workspace/clip.mov',{headers:{cookie}})).headers.get('content-type')).toBe('video/quicktime');
-      expect((await h.request('/api/documents/media?path=/home/gem/workspace/song.flac',{headers:{cookie}})).headers.get('content-type')).toBe('audio/flac');
-      expect((await h.request('/api/documents/media?path=/home/gem/workspace/song.flac')).status).toBe(401);
-    } finally {video.mockRestore();}
+      const mp3 = await h.request("/api/documents/media?path=/home/gem/workspace/cry.mp3", {
+        headers: { cookie, range: "bytes=0-" },
+      });
+      expect(mp3.headers.get("content-type")).toBe("audio/mpeg");
+      expect(mp3.headers.get("accept-ranges")).toBe("bytes");
+      expect(
+        (
+          await h.request("/api/documents/media?path=/home/gem/workspace/clip.mov", { headers: { cookie } })
+        ).headers.get("content-type"),
+      ).toBe("video/quicktime");
+      expect(
+        (
+          await h.request("/api/documents/media?path=/home/gem/workspace/song.flac", { headers: { cookie } })
+        ).headers.get("content-type"),
+      ).toBe("audio/flac");
+      expect((await h.request("/api/documents/media?path=/home/gem/workspace/song.flac")).status).toBe(401);
+    } finally {
+      video.mockRestore();
+    }
   });
   it("serves HTML only with origin isolation, no network and size/path guards", async () => {
-    const {cookie}=await login(h);
-    const {cookie:wsCookie}=await bootstrapWorkspace(h);
+    const { cookie } = await login(h);
+    const { cookie: wsCookie } = await bootstrapWorkspace(h);
     // Streamed whole: no inline cap, so a page with its pictures inlined shows in the person's own browser.
-    const page=(body:string)=>({size:body.length,body:new Response(body).body!});
-    const big="<h1>Demo</h1><script>document.title='demo'</script>"+"x".repeat(600*1024);
-    const html=vi.spyOn(h.ctx.documents,"html").mockImplementation(async()=>page(big));
+    const page = (body: string) => ({ size: body.length, body: new Response(body).body! });
+    const big = "<h1>Demo</h1><script>document.title='demo'</script>" + "x".repeat(600 * 1024);
+    const html = vi.spyOn(h.ctx.documents, "html").mockImplementation(async () => page(big));
     try {
-      expect((await h.request("/api/documents/html?path=/home/gem/workspace/demo.html",{headers:{cookie}})).status).toBe(404);
-      expect((await h.request("/api/documents/html?path=/home/gem/workspace/demo.html",{host:"workspace"})).status).toBe(401);
-      const res=await h.request("/api/documents/html?path=/home/gem/workspace/demo.html",{host:"workspace",headers:{cookie:wsCookie}});
+      expect(
+        (await h.request("/api/documents/html?path=/home/gem/workspace/demo.html", { headers: { cookie } })).status,
+      ).toBe(404);
+      expect(
+        (await h.request("/api/documents/html?path=/home/gem/workspace/demo.html", { host: "workspace" })).status,
+      ).toBe(401);
+      const res = await h.request("/api/documents/html?path=/home/gem/workspace/demo.html", {
+        host: "workspace",
+        headers: { cookie: wsCookie },
+      });
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/html");
-      const csp=res.headers.get("content-security-policy")!;
-      expect(csp).toContain("sandbox allow-scripts");expect(csp).not.toContain("allow-same-origin");
-      expect(csp).toContain("connect-src 'none'");expect(csp).toContain("default-src 'none'");
+      const csp = res.headers.get("content-security-policy")!;
+      expect(csp).toContain("sandbox allow-scripts");
+      expect(csp).not.toContain("allow-same-origin");
+      expect(csp).toContain("connect-src 'none'");
+      expect(csp).toContain("default-src 'none'");
       expect(res.headers.get("cache-control")).toBe("no-store");
-      const body=await res.text();
+      const body = await res.text();
       expect(body.startsWith('<!doctype html><meta charset="utf-8">')).toBe(true);
-      expect(body).toContain("<h1>Demo");expect(body.length).toBeGreaterThan(600*1024);
-      for(const path of ["/etc/secret.html","/home/gem/workspace/a.svg"]){
-        expect((await h.request(`/api/documents/html?path=${encodeURIComponent(path)}`,{host:"workspace",headers:{cookie:wsCookie}})).status).toBe(400);
+      expect(body).toContain("<h1>Demo");
+      expect(body.length).toBeGreaterThan(600 * 1024);
+      for (const path of ["/etc/secret.html", "/home/gem/workspace/a.svg"]) {
+        expect(
+          (
+            await h.request(`/api/documents/html?path=${encodeURIComponent(path)}`, {
+              host: "workspace",
+              headers: { cookie: wsCookie },
+            })
+          ).status,
+        ).toBe(400);
       }
-      html.mockRejectedValue(new DocumentError("too_large","too large",413));
-      expect((await h.request("/api/documents/html?path=/home/gem/workspace/demo.html",{host:"workspace",headers:{cookie:wsCookie}})).status).toBe(413);
-    } finally {html.mockRestore();}
+      html.mockRejectedValue(new DocumentError("too_large", "too large", 413));
+      expect(
+        (
+          await h.request("/api/documents/html?path=/home/gem/workspace/demo.html", {
+            host: "workspace",
+            headers: { cookie: wsCookie },
+          })
+        ).status,
+      ).toBe(413);
+    } finally {
+      html.mockRestore();
+    }
   });
   it("serves a web picture for a message only to a signed-in console, fetched by the sandbox", async () => {
     const { cookie } = await login(h);
@@ -1298,21 +1509,33 @@ describe("document endpoints", () => {
       expect(res.headers.get("content-security-policy")).toContain("sandbox");
       expect(await res.text()).toBe("png-bytes");
       expect(web).toHaveBeenCalledWith("https://m.media-amazon.com/images/I/a.png");
-      const gone = await h.request(`/api/documents/web-image?url=${encodeURIComponent("https://x.example/gone.jpg")}`, { headers: { cookie } });
+      const gone = await h.request(`/api/documents/web-image?url=${encodeURIComponent("https://x.example/gone.jpg")}`, {
+        headers: { cookie },
+      });
       expect(gone.status).toBe(502);
       expect(await gone.json()).toMatchObject({ error: "fetch_failed" });
-    } finally { web.mockRestore(); }
+    } finally {
+      web.mockRestore();
+    }
   });
   it("answers a workspace picture the console already keeps with 304 and its version", async () => {
     const { cookie } = await login(h);
-    const image = vi.spyOn(h.ctx.documents, "image").mockImplementation(async (_path: string, known?: string) =>
-      known === '"v1"' ? { notModified: true as const, etag: '"v1"' } : { bytes: Buffer.from("png-bytes"), contentType: "image/png", etag: '"v1"' });
+    const image = vi
+      .spyOn(h.ctx.documents, "image")
+      .mockImplementation(async (_path: string, known?: string) =>
+        known === '"v1"'
+          ? { notModified: true as const, etag: '"v1"' }
+          : { bytes: Buffer.from("png-bytes"), contentType: "image/png", etag: '"v1"' },
+      );
     try {
       const fresh = await h.request("/api/documents/image?path=/home/gem/workspace/a.png", { headers: { cookie } });
       expect(fresh.status).toBe(200);
       expect(fresh.headers.get("etag")).toBe('"v1"');
       expect(await fresh.text()).toBe("png-bytes");
-      const same = await h.request(`/api/documents/image?path=/home/gem/workspace/a.png&known=${encodeURIComponent('"v1"')}`, { headers: { cookie } });
+      const same = await h.request(
+        `/api/documents/image?path=/home/gem/workspace/a.png&known=${encodeURIComponent('"v1"')}`,
+        { headers: { cookie } },
+      );
       expect(same.status).toBe(304);
       expect(same.headers.get("etag")).toBe('"v1"');
       expect(image).toHaveBeenLastCalledWith("/home/gem/workspace/a.png", '"v1"');
@@ -1323,7 +1546,10 @@ describe("document endpoints", () => {
 
   it("serves a workspace SVG only as an image under a scriptless sandbox CSP", async () => {
     const { cookie } = await login(h);
-    const image = vi.spyOn(h.ctx.documents, "image").mockResolvedValue({ bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), contentType: "image/svg+xml" });
+    const image = vi.spyOn(h.ctx.documents, "image").mockResolvedValue({
+      bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+      contentType: "image/svg+xml",
+    });
     try {
       const res = await h.request("/api/documents/image?path=/home/gem/workspace/chart.svg", { headers: { cookie } });
       expect(res.status).toBe(200);
@@ -1412,21 +1638,48 @@ describe("document endpoints", () => {
   });
 });
 
-describe('SOUL.md configuration',()=>{
- it('requires auth and CSRF, persists content and protects concurrent edits',async()=>{
-  expect((await h.request('/api/settings/soul')).status).toBe(401);
-  const {cookie,csrf}=await login(h);
-  const initial=await h.request('/api/settings/soul',{headers:{cookie}});
-  expect(initial.headers.get('cache-control')).toBe('no-store');
-  const doc=await initial.json() as {revision:string;content:string};
-  const headers={cookie,origin:`http://localhost:${h.primaryPort}`,'content-type':'application/json','x-csrf-token':csrf};
-  const body=JSON.stringify({content:'# SOUL\n我的个人助理。\n',revision:doc.revision});
-  expect((await h.request('/api/settings/soul',{method:'PUT',headers:{...headers,'x-csrf-token':''},body})).status).toBe(403);
-  const saved=await h.request('/api/settings/soul',{method:'PUT',headers,body});expect(saved.status).toBe(200);
-  const value=await saved.json() as {revision:string;content:string};
-  expect((await (await h.request('/api/settings/soul',{headers:{cookie}})).json() as any).content).toBe(value.content);
-  expect((await h.request('/api/settings/soul',{method:'PUT',headers,body})).status).toBe(409);
-  expect((await h.request('/api/settings/soul',{method:'PUT',headers,body:JSON.stringify({revision:value.revision,content:'x'.repeat(65537)})})).status).toBe(400);
-  expect((await h.request('/api/settings/soul',{method:'PUT',headers,body:JSON.stringify({revision:value.revision,content:doc.content})})).status).toBe(200);
- });
+describe("SOUL.md configuration", () => {
+  it("requires auth and CSRF, persists content and protects concurrent edits", async () => {
+    expect((await h.request("/api/settings/soul")).status).toBe(401);
+    const { cookie, csrf } = await login(h);
+    const initial = await h.request("/api/settings/soul", { headers: { cookie } });
+    expect(initial.headers.get("cache-control")).toBe("no-store");
+    const doc = (await initial.json()) as { revision: string; content: string };
+    const headers = {
+      cookie,
+      origin: `http://localhost:${h.primaryPort}`,
+      "content-type": "application/json",
+      "x-csrf-token": csrf,
+    };
+    const body = JSON.stringify({ content: "# SOUL\n我的个人助理。\n", revision: doc.revision });
+    expect(
+      (await h.request("/api/settings/soul", { method: "PUT", headers: { ...headers, "x-csrf-token": "" }, body }))
+        .status,
+    ).toBe(403);
+    const saved = await h.request("/api/settings/soul", { method: "PUT", headers, body });
+    expect(saved.status).toBe(200);
+    const value = (await saved.json()) as { revision: string; content: string };
+    expect(((await (await h.request("/api/settings/soul", { headers: { cookie } })).json()) as any).content).toBe(
+      value.content,
+    );
+    expect((await h.request("/api/settings/soul", { method: "PUT", headers, body })).status).toBe(409);
+    expect(
+      (
+        await h.request("/api/settings/soul", {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ revision: value.revision, content: "x".repeat(65537) }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await h.request("/api/settings/soul", {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ revision: value.revision, content: doc.content }),
+        })
+      ).status,
+    ).toBe(200);
+  });
 });

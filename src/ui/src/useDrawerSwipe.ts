@@ -5,15 +5,27 @@ const EDGE = 20;
 /** Movement before a touch picks a direction; a vertical one is left to the page. */
 export const SLOP = 8;
 /** Share of the drawer past which a release settles on the other side, and a flick's speed (px/ms) that decides alone. */
-export const PAST = 0.4, FLING = 0.3;
+export const PAST = 0.4,
+  FLING = 0.3;
 /** The drawer's own entrance curve, so a release ends the way the ☰ button's opening does. */
-export const SETTLE_MS = 280, EASE = "cubic-bezier(.16, 1, .3, 1)";
+export const SETTLE_MS = 280,
+  EASE = "cubic-bezier(.16, 1, .3, 1)";
 /** Sheets and previews over the page: the edge belongs to them. */
-const OVERLAYS = "[aria-modal='true'], .task-console-overlay, .file-preview-overlay, .modal-backdrop, .map-sheet-backdrop, .full-message-backdrop, .onboarding";
+const OVERLAYS =
+  "[aria-modal='true'], .task-console-overlay, .file-preview-overlay, .modal-backdrop, .map-sheet-backdrop, .full-message-backdrop, .onboarding";
 /** Surfaces with gestures of their own (the sandbox desktop, a remote screen, a picture being zoomed). */
 const OWN_GESTURES = ".workspace, .remote-touch, .phone-canvas, .zoomable-image";
 
-type Gesture = { id: number; x: number; y: number; from: 0 | 1; locked: boolean; width: number; progress: number; moves: { x: number; t: number }[] };
+type Gesture = {
+  id: number;
+  x: number;
+  y: number;
+  from: 0 | 1;
+  locked: boolean;
+  width: number;
+  progress: number;
+  moves: { x: number; t: number }[];
+};
 
 /** The edge zone's width, the safe area included (a phone on its side has its notch there). */
 export function edgeWidth(): number {
@@ -46,26 +58,50 @@ export function ownsTouch(target: Element | null): boolean {
 
 /** A drag is not a tap: whatever was under the finger at the start must not be clicked by it. */
 export function swallowClick() {
-  const stop = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
+  const stop = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
   window.addEventListener("click", stop, { capture: true, once: true });
   window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 400);
 }
 
 function paint(drawer: HTMLElement | null, scrim: HTMLElement | null, progress: number, animate: boolean) {
   const timing = `${SETTLE_MS}ms ${EASE}`;
-  if (drawer) { drawer.style.transition = animate ? `transform ${timing}` : "none"; drawer.style.transform = `translateX(${(progress - 1) * 102}%)`; }
-  if (scrim) { scrim.style.transition = animate ? `opacity ${timing}` : "none"; scrim.style.opacity = String(progress); }
+  if (drawer) {
+    drawer.style.transition = animate ? `transform ${timing}` : "none";
+    drawer.style.transform = `translateX(${(progress - 1) * 102}%)`;
+  }
+  if (scrim) {
+    scrim.style.transition = animate ? `opacity ${timing}` : "none";
+    scrim.style.opacity = String(progress);
+  }
 }
 
 function unpaint(...nodes: (HTMLElement | null)[]) {
-  for (const node of nodes) node?.style.removeProperty("transition"), node?.style.removeProperty("transform"), node?.style.removeProperty("opacity");
+  for (const node of nodes)
+    (node?.style.removeProperty("transition"),
+      node?.style.removeProperty("transform"),
+      node?.style.removeProperty("opacity"));
 }
 
 /** The phone layout's drawer follows a finger: pulled out from the left edge, or pushed back from the drawer or its scrim.
  * Past 40% or flicked, it settles on the other side; otherwise it springs back. While a finger (or its settling) owns the
  * drawer, `swiping` turns off its keyframe motion; `pulling` keeps a still-closed drawer on screen under the finger.
  * `exited` is for the drawer's PopupPresence and says whether focus goes back to the ☰ button (not after a pull let go). */
-export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enabled: boolean; open: boolean; setOpen: (open: boolean) => void; drawer: RefObject<HTMLElement | null>; scrim: RefObject<HTMLElement | null> }) {
+export function useDrawerSwipe({
+  enabled,
+  open,
+  setOpen,
+  drawer,
+  scrim,
+}: {
+  enabled: boolean;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  drawer: RefObject<HTMLElement | null>;
+  scrim: RefObject<HTMLElement | null>;
+}) {
   const [pulling, setPulling] = useState(false);
   const [swiping, setSwiping] = useState(false);
   const gesture = useRef<Gesture | null>(null);
@@ -76,8 +112,12 @@ export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enab
 
   useEffect(() => {
     if (!enabled) return;
-    let edge = edgeWidth(), frame = 0, unpaintTimer = 0;
-    const measure = () => { edge = edgeWidth(); };
+    let edge = edgeWidth(),
+      frame = 0,
+      unpaintTimer = 0;
+    const measure = () => {
+      edge = edgeWidth();
+    };
     const settle = (g: Gesture, opened: boolean) => {
       cancelAnimationFrame(frame);
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -86,7 +126,12 @@ export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enab
       if (opened) {
         latest.current.setOpen(true);
         // Settled open, the stylesheet holds it there again.
-        unpaintTimer = window.setTimeout(() => { if (!gesture.current?.locked) unpaint(drawer.current, scrim.current); }, still ? 0 : SETTLE_MS + 20);
+        unpaintTimer = window.setTimeout(
+          () => {
+            if (!gesture.current?.locked) unpaint(drawer.current, scrim.current);
+          },
+          still ? 0 : SETTLE_MS + 20,
+        );
       } else {
         leaving.current = g.from ? "close" : "pull";
         if (g.from) latest.current.setOpen(false);
@@ -103,17 +148,35 @@ export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enab
       }
       const target = event.target instanceof Element ? event.target : null;
       const { open } = latest.current;
-      if (open ? !(target && (drawer.current?.contains(target) || scrim.current?.contains(target))) : event.clientX > edge || claimed(target)) return;
-      gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: open ? 1 : 0, locked: false, width: 0, progress: open ? 1 : 0, moves: [] };
+      if (
+        open
+          ? !(target && (drawer.current?.contains(target) || scrim.current?.contains(target)))
+          : event.clientX > edge || claimed(target)
+      )
+        return;
+      gesture.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        from: open ? 1 : 0,
+        locked: false,
+        width: 0,
+        progress: open ? 1 : 0,
+        moves: [],
+      };
     };
     const move = (event: PointerEvent) => {
       const g = gesture.current;
       if (!g || event.pointerId !== g.id) return;
-      const dx = event.clientX - g.x, dy = event.clientY - g.y;
+      const dx = event.clientX - g.x,
+        dy = event.clientY - g.y;
       if (!g.locked) {
         if (Math.hypot(dx, dy) < SLOP) return;
         // Only sideways and toward the way the drawer can go; anything else stays the page's.
-        if (Math.abs(dx) <= Math.abs(dy) || (g.from ? dx > 0 : dx < 0)) { gesture.current = null; return; }
+        if (Math.abs(dx) <= Math.abs(dy) || (g.from ? dx > 0 : dx < 0)) {
+          gesture.current = null;
+          return;
+        }
         g.locked = true;
         g.width = drawer.current?.offsetWidth || Math.min(300, innerWidth * 0.85);
         clearTimeout(unpaintTimer);
@@ -123,7 +186,11 @@ export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enab
       g.progress = Math.min(1, Math.max(0, g.from + dx / g.width));
       g.moves.push({ x: event.clientX, t: event.timeStamp });
       while (g.moves.length > 2 && event.timeStamp - g.moves[0].t > 100) g.moves.shift();
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(drawer.current, scrim.current, g.progress, false); });
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          paint(drawer.current, scrim.current, g.progress, false);
+        });
     };
     const up = (event: PointerEvent) => {
       const g = gesture.current;
@@ -132,15 +199,20 @@ export function useDrawerSwipe({ enabled, open, setOpen, drawer, scrim }: { enab
       if (!g.locked) return;
       swallowClick();
       // The browser took the touch over: back to where it started.
-      if (event.type === "pointercancel") { settle(g, g.from === 1); return; }
+      if (event.type === "pointercancel") {
+        settle(g, g.from === 1);
+        return;
+      }
       g.moves.push({ x: event.clientX, t: event.timeStamp });
-      const first = g.moves.find(m => event.timeStamp - m.t <= 100) ?? g.moves[0];
+      const first = g.moves.find((m) => event.timeStamp - m.t <= 100) ?? g.moves[0];
       const speed = event.timeStamp > first.t ? (event.clientX - first.x) / (event.timeStamp - first.t) : 0;
       const past = g.from ? g.progress > 1 - PAST : g.progress >= PAST;
       settle(g, speed > FLING || (speed >= -FLING && past));
     };
     // Pointer events alone lose a sideways drag to the browser's own panning; holding the moves keeps it ours.
-    const hold = (event: TouchEvent) => { if (gesture.current?.locked && event.cancelable) event.preventDefault(); };
+    const hold = (event: TouchEvent) => {
+      if (gesture.current?.locked && event.cancelable) event.preventDefault();
+    };
     const options = { passive: true, capture: true };
     window.addEventListener("pointerdown", down, options);
     window.addEventListener("pointermove", move, options);

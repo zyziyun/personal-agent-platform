@@ -23,10 +23,7 @@ class FakeContainer {
   constructor(handler: Handler) {
     this.handler = handler;
   }
-  async execInSandbox(
-    argv: string[],
-    opts: { user?: string; stdin?: string } = {},
-  ): Promise<DockerRunResult> {
+  async execInSandbox(argv: string[], opts: { user?: string; stdin?: string } = {}): Promise<DockerRunResult> {
     this.calls.push(argv);
     this.users.push(opts.user);
     this.stdins.push(opts.stdin);
@@ -136,7 +133,11 @@ function baseHandler(opts: {
       return { code: 0, stdout: `${opts.realPath ?? `${ROOT}/a.docx`}\n`, stderr: "" };
     }
     if (argv[0] === "stat") {
-      return { code: 0, stdout: `regular file\t${opts.size ?? "100"}\t${opts.mtime ?? "2026-09-24 03:00:00.123456789 -0700"}\n`, stderr: "" };
+      return {
+        code: 0,
+        stdout: `regular file\t${opts.size ?? "100"}\t${opts.mtime ?? "2026-09-24 03:00:00.123456789 -0700"}\n`,
+        stderr: "",
+      };
     }
     if (argv[0] === "bash" && String(argv[1]).endsWith("render.sh")) {
       return opts.render?.(argv);
@@ -147,35 +148,54 @@ function baseHandler(opts: {
 
 describe("DocumentService path and revision handling", () => {
   it("streams video ranges and HEAD from the resolved path without buffering the file", async () => {
-    const {svc}=service(baseHandler({realPath:`${ROOT}/real.mp4`}));
-    const header=Buffer.alloc(32);header.write('ftypisom',4);
-    const calls: Array<{url:string;init?:RequestInit}>=[];
-    const fetcher=vi.spyOn(globalThis,'fetch').mockImplementation(async(url,init)=>{
-      calls.push({url:String(url),init});
-      return init?.headers && new Headers(init.headers).get('range')==='bytes=0-31'
-        ? new Response(header,{status:206,headers:{'content-length':'32'}})
-        : new Response(init?.method==='HEAD'?null:'data',{status:206,headers:{'content-range':'bytes 50-53/100'}});
+    const { svc } = service(baseHandler({ realPath: `${ROOT}/real.mp4` }));
+    const header = Buffer.alloc(32);
+    header.write("ftypisom", 4);
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      calls.push({ url: String(url), init });
+      return init?.headers && new Headers(init.headers).get("range") === "bytes=0-31"
+        ? new Response(header, { status: 206, headers: { "content-length": "32" } })
+        : new Response(init?.method === "HEAD" ? null : "data", {
+            status: 206,
+            headers: { "content-range": "bytes 50-53/100" },
+          });
     });
     try {
-      const result=await svc.media(`${ROOT}/alias.MP4`,'bytes=50-53',false,new AbortController().signal);
-      expect(await result.text()).toBe('data');expect(result.status).toBe(206);
-      expect(calls[1]!.url).toContain(encodeURIComponent(`${ROOT}/real.mp4`));expect(new Headers(calls[1]!.init?.headers).get('range')).toBe('bytes=50-53');
-      const head=await svc.media(`${ROOT}/alias.mp4`,undefined,true,new AbortController().signal);
-      expect(head.body).toBeNull();expect(calls.at(-1)!.init?.method).not.toBe('HEAD');
-    } finally {fetcher.mockRestore();}
+      const result = await svc.media(`${ROOT}/alias.MP4`, "bytes=50-53", false, new AbortController().signal);
+      expect(await result.text()).toBe("data");
+      expect(result.status).toBe(206);
+      expect(calls[1]!.url).toContain(encodeURIComponent(`${ROOT}/real.mp4`));
+      expect(new Headers(calls[1]!.init?.headers).get("range")).toBe("bytes=50-53");
+      const head = await svc.media(`${ROOT}/alias.mp4`, undefined, true, new AbortController().signal);
+      expect(head.body).toBeNull();
+      expect(calls.at(-1)!.init?.method).not.toBe("HEAD");
+    } finally {
+      fetcher.mockRestore();
+    }
   });
-  it("rejects fake MP4, missing files, escaped symlinks and unsupported extensions",async()=>{
-    const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response('<html>not a movie</html>',{status:206}));
+  it("rejects fake MP4, missing files, escaped symlinks and unsupported extensions", async () => {
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("<html>not a movie</html>", { status: 206 }));
     try {
-      const {svc}=service(baseHandler({realPath:`${ROOT}/fake.mp4`}));
-      await expect(svc.media(`${ROOT}/fake.mp4`,undefined,false,new AbortController().signal)).rejects.toMatchObject({status:415});
-      await expect(svc.media(`${ROOT}/x.html`,undefined,false,new AbortController().signal)).rejects.toMatchObject({status:415});
-      const escaped=service(baseHandler({realPath:'/etc/private.mp4'})).svc;
-      await expect(escaped.media(`${ROOT}/link.mp4`,undefined,false,new AbortController().signal)).rejects.toMatchObject({status:404});
+      const { svc } = service(baseHandler({ realPath: `${ROOT}/fake.mp4` }));
+      await expect(svc.media(`${ROOT}/fake.mp4`, undefined, false, new AbortController().signal)).rejects.toMatchObject(
+        { status: 415 },
+      );
+      await expect(svc.media(`${ROOT}/x.html`, undefined, false, new AbortController().signal)).rejects.toMatchObject({
+        status: 415,
+      });
+      const escaped = service(baseHandler({ realPath: "/etc/private.mp4" })).svc;
+      await expect(
+        escaped.media(`${ROOT}/link.mp4`, undefined, false, new AbortController().signal),
+      ).rejects.toMatchObject({ status: 404 });
       expect(fetcher).toHaveBeenCalledTimes(1);
-    } finally {fetcher.mockRestore();}
+    } finally {
+      fetcher.mockRestore();
+    }
   });
-  it("streams audio and other video formats whose first bytes match their extension, and refuses one that does not",async()=>{
+  it("streams audio and other video formats whose first bytes match their extension, and refuses one that does not", async () => {
     const heads: Record<string, Buffer> = {
       "song.mp3": Buffer.concat([Buffer.from("ID3"), Buffer.alloc(29)]),
       "raw.mp3": Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(28)]),
@@ -189,29 +209,58 @@ describe("DocumentService path and revision handling", () => {
       "radio.aac": Buffer.concat([Buffer.from([0xff, 0xf1, 0x50, 0x80]), Buffer.alloc(28)]),
     };
     for (const [name, header] of Object.entries(heads)) {
-      const {svc}=service(baseHandler({realPath:`${ROOT}/${name}`}));
-      const fetcher=vi.spyOn(globalThis,'fetch').mockImplementation(async(_url,init)=>new Headers(init?.headers).get('range')==='bytes=0-31'
-        ? new Response(new Uint8Array(header),{status:206,headers:{'content-length':'32'}})
-        : new Response('data',{status:200}));
-      try { expect((await svc.media(`${ROOT}/${name}`,undefined,false,new AbortController().signal)).status, name).toBe(200); }
-      finally {fetcher.mockRestore();}
+      const { svc } = service(baseHandler({ realPath: `${ROOT}/${name}` }));
+      const fetcher = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_url, init) =>
+          new Headers(init?.headers).get("range") === "bytes=0-31"
+            ? new Response(new Uint8Array(header), { status: 206, headers: { "content-length": "32" } })
+            : new Response("data", { status: 200 }),
+        );
+      try {
+        expect((await svc.media(`${ROOT}/${name}`, undefined, false, new AbortController().signal)).status, name).toBe(
+          200,
+        );
+      } finally {
+        fetcher.mockRestore();
+      }
     }
     // A video renamed to .mp3, or a page renamed to .wav, is not audio.
-    for (const [name, header] of [["fake.mp3", heads["voice.m4a"]!], ["fake.wav", Buffer.from("<html>".padEnd(32))]] as const) {
-      const {svc}=service(baseHandler({realPath:`${ROOT}/${name}`}));
-      const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(new Uint8Array(header),{status:206,headers:{'content-length':'32'}}));
-      try { await expect(svc.media(`${ROOT}/${name}`,undefined,false,new AbortController().signal)).rejects.toMatchObject({status:415}); }
-      finally {fetcher.mockRestore();}
+    for (const [name, header] of [
+      ["fake.mp3", heads["voice.m4a"]!],
+      ["fake.wav", Buffer.from("<html>".padEnd(32))],
+    ] as const) {
+      const { svc } = service(baseHandler({ realPath: `${ROOT}/${name}` }));
+      const fetcher = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(new Uint8Array(header), { status: 206, headers: { "content-length": "32" } }));
+      try {
+        await expect(
+          svc.media(`${ROOT}/${name}`, undefined, false, new AbortController().signal),
+        ).rejects.toMatchObject({ status: 415 });
+      } finally {
+        fetcher.mockRestore();
+      }
     }
   });
-  it("rejects multipart ranges and cancels a backend that ignores the probe range",async()=>{
-    const {svc}=service(baseHandler({realPath:`${ROOT}/a.mp4`}));const cancel=vi.fn();
-    const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(new ReadableStream({cancel}),{status:200}));
+  it("rejects multipart ranges and cancels a backend that ignores the probe range", async () => {
+    const { svc } = service(baseHandler({ realPath: `${ROOT}/a.mp4` }));
+    const cancel = vi.fn();
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new ReadableStream({ cancel }), { status: 200 }));
     try {
-      const res=await svc.media(`${ROOT}/a.mp4`,'bytes=0-2,5-7',false,new AbortController().signal);
-      expect(res.status).toBe(416);expect(res.headers.get('content-range')).toBe('bytes */100');expect(fetcher).not.toHaveBeenCalled();
-      await expect(svc.media(`${ROOT}/a.mp4`,undefined,false,new AbortController().signal)).rejects.toMatchObject({status:502});expect(cancel).toHaveBeenCalled();
-    } finally {fetcher.mockRestore();}
+      const res = await svc.media(`${ROOT}/a.mp4`, "bytes=0-2,5-7", false, new AbortController().signal);
+      expect(res.status).toBe(416);
+      expect(res.headers.get("content-range")).toBe("bytes */100");
+      expect(fetcher).not.toHaveBeenCalled();
+      await expect(svc.media(`${ROOT}/a.mp4`, undefined, false, new AbortController().signal)).rejects.toMatchObject({
+        status: 502,
+      });
+      expect(cancel).toHaveBeenCalled();
+    } finally {
+      fetcher.mockRestore();
+    }
   });
   it("streams a whole HTML page from its resolved path, up to the preview cap", async () => {
     const big = "<h1>Menu</h1>" + "x".repeat(600 * 1024);
@@ -221,10 +270,20 @@ describe("DocumentService path and revision handling", () => {
       const page = await svc.html(`${ROOT}/menu.html`);
       expect(page.size).toBe(big.length);
       expect(await new Response(page.body).text()).toBe(big);
-      expect(String(fetcher.mock.calls[0]![0])).toBe(`http://sandbox.test/v1/file/download?path=${encodeURIComponent(`${ROOT}/real/menu.html`)}`);
-    } finally { fetcher.mockRestore(); }
-    await expect(service(baseHandler({ realPath: "/etc/passwd" })).svc.html(`${ROOT}/link.html`)).rejects.toMatchObject({ code: "not_found" });
-    await expect(service(baseHandler({ realPath: `${ROOT}/huge.html`, size: String(21 * 1024 * 1024) })).svc.html(`${ROOT}/huge.html`)).rejects.toMatchObject({ code: "too_large", status: 413 });
+      expect(String(fetcher.mock.calls[0]![0])).toBe(
+        `http://sandbox.test/v1/file/download?path=${encodeURIComponent(`${ROOT}/real/menu.html`)}`,
+      );
+    } finally {
+      fetcher.mockRestore();
+    }
+    await expect(service(baseHandler({ realPath: "/etc/passwd" })).svc.html(`${ROOT}/link.html`)).rejects.toMatchObject(
+      { code: "not_found" },
+    );
+    await expect(
+      service(baseHandler({ realPath: `${ROOT}/huge.html`, size: String(21 * 1024 * 1024) })).svc.html(
+        `${ROOT}/huge.html`,
+      ),
+    ).rejects.toMatchObject({ code: "too_large", status: 413 });
   });
 
   it("refuses a path whose realpath escapes the workspace", async () => {
@@ -260,7 +319,9 @@ describe("DocumentService path and revision handling", () => {
         },
       }),
     );
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       const first = await svc.render(`${ROOT}/a.docx`);
       const second = await svc.render(`${ROOT}/a.docx`);
@@ -276,7 +337,8 @@ describe("DocumentService path and revision handling", () => {
     let renderCount = 0;
     let mtime = "2026-09-24 03:00:00.000000001 -0700";
     const { svc } = service((argv) => {
-      if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")) return { code: 0, stdout: `${READY}\n`, stderr: "" };
+      if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh"))
+        return { code: 0, stdout: `${READY}\n`, stderr: "" };
       if (argv[0] === "realpath") return { code: 0, stdout: `${ROOT}/a.docx\n`, stderr: "" };
       if (argv[0] === "stat") return { code: 0, stdout: `regular file\t100\t${mtime}\n`, stderr: "" };
       if (argv[0] === "bash" && String(argv[1]).endsWith("render.sh")) {
@@ -290,7 +352,9 @@ describe("DocumentService path and revision handling", () => {
       }
       return undefined;
     });
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       await svc.render(`${ROOT}/a.docx`);
       // Same size, one nanosecond later: a stale preview must not be served.
@@ -316,7 +380,9 @@ describe("DocumentService path and revision handling", () => {
         },
       }),
     );
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       const result = await svc.render(`${ROOT}/a.docx`);
       expect(result.pageCount).toBe(3);
@@ -333,7 +399,21 @@ describe("DocumentService path and revision handling", () => {
 describe("DocumentService renders kept in the sandbox", () => {
   const renderOk = (argv: string[]) => {
     const cacheDir = argv[3] ?? "";
-    return { code: 0, stdout: `${JSON.stringify({ ok: true, pages: [{ index: 1, path: `${cacheDir}/page-1.png` }, { index: 2, path: `${cacheDir}/page-2.png` }], pageCount: 2, totalPages: 2, truncated: false, size: 100 })}\n`, stderr: "" };
+    return {
+      code: 0,
+      stdout: `${JSON.stringify({
+        ok: true,
+        pages: [
+          { index: 1, path: `${cacheDir}/page-1.png` },
+          { index: 2, path: `${cacheDir}/page-2.png` },
+        ],
+        pageCount: 2,
+        totalPages: 2,
+        truncated: false,
+        size: 100,
+      })}\n`,
+      stderr: "",
+    };
   };
 
   it("keeps a finished render and serves it after a restart without converting again", async () => {
@@ -352,7 +432,9 @@ describe("DocumentService renders kept in the sandbox", () => {
       }
       return baseHandler({})(argv);
     };
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       const first = service(handler);
       await first.svc.render(`${ROOT}/a.docx`);
@@ -362,7 +444,9 @@ describe("DocumentService renders kept in the sandbox", () => {
       const result = await second.svc.render(`${ROOT}/a.docx`);
       expect(renders).toBe(1);
       expect(result.pageCount).toBe(2);
-      expect(second.container.calls.some((argv) => argv[0] === "bash" && String(argv[1]).endsWith("provision.sh"))).toBe(false);
+      expect(
+        second.container.calls.some((argv) => argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")),
+      ).toBe(false);
     } finally {
       fetchSpy.mockRestore();
     }
@@ -375,16 +459,25 @@ describe("DocumentService renders kept in the sandbox", () => {
         if (argv[0] === "cat" && String(argv[1]).endsWith("/manifest.json")) {
           const dir = String(argv[1]).replace(/\/manifest\.json$/, "");
           const pages = [{ index: 1, path: bad === "path" ? "/etc/passwd" : `${dir}/page-1.png` }];
-          return { code: 0, stdout: `${JSON.stringify({ ok: true, pages, pageCount: 1, totalPages: 1, truncated: false, size: 100 })}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${JSON.stringify({ ok: true, pages, pageCount: 1, totalPages: 1, truncated: false, size: 100 })}\n`,
+            stderr: "",
+          };
         }
-        if (argv[0] === "bash" && String(argv[1]).endsWith("render.sh")) { renders += 1; return renderOk(argv); }
+        if (argv[0] === "bash" && String(argv[1]).endsWith("render.sh")) {
+          renders += 1;
+          return renderOk(argv);
+        }
         return baseHandler({})(argv);
       };
       let calls = 0;
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
         calls += 1;
         // The kept page (the first fetch) is not an image; the fresh render's are.
-        return new Response(new Uint8Array(bad === "bytes" && calls === 1 ? Buffer.from("<html>") : PNG), { status: 200 });
+        return new Response(new Uint8Array(bad === "bytes" && calls === 1 ? Buffer.from("<html>") : PNG), {
+          status: 200,
+        });
       });
       try {
         const { svc } = service(handler);
@@ -430,7 +523,11 @@ describe("DocumentService render confinement", () => {
   it("clears its own cache directory even when the render fails", async () => {
     const { svc, container } = service(
       baseHandler({
-        render: () => ({ code: 0, stdout: `${JSON.stringify({ ok: false, code: "convert_failed", message: "损坏" })}\n`, stderr: "" }),
+        render: () => ({
+          code: 0,
+          stdout: `${JSON.stringify({ ok: false, code: "convert_failed", message: "损坏" })}\n`,
+          stderr: "",
+        }),
       }),
     );
     await expect(svc.render(`${ROOT}/a.docx`)).rejects.toMatchObject({ code: "render_failed" });
@@ -441,12 +538,18 @@ describe("DocumentService render confinement", () => {
 
   it("words a script failure by its code in the reader's language, and keeps the script's text for an unknown code", async () => {
     const failing = (code: string, message: string) =>
-      service(baseHandler({ render: () => ({ code: 0, stdout: `${JSON.stringify({ ok: false, code, message })}\n`, stderr: "" }) })).svc;
+      service(
+        baseHandler({
+          render: () => ({ code: 0, stdout: `${JSON.stringify({ ok: false, code, message })}\n`, stderr: "" }),
+        }),
+      ).svc;
     await expect(failing("no_pages", "x").render(`${ROOT}/a.docx`)).rejects.toMatchObject({
       code: "render_failed",
       message: "No valid preview pages were produced (the file may be empty or damaged)",
     });
-    await expect(runInLocale("zh-CN", () => failing("missing_pdftoppm", "x").render(`${ROOT}/a.docx`))).rejects.toMatchObject({
+    await expect(
+      runInLocale("zh-CN", () => failing("missing_pdftoppm", "x").render(`${ROOT}/a.docx`)),
+    ).rejects.toMatchObject({
       code: "missing_tool",
       status: 503,
       message: "沙箱缺少 poppler-utils（pdftoppm），无法生成预览",
@@ -495,9 +598,9 @@ describe("DocumentService conversion", () => {
 describe("DocumentService image", () => {
   it("serves a real PNG with its sniffed content type", async () => {
     const { svc } = service(baseHandler({ realPath: `${ROOT}/a.png`, size: String(PNG.length) }));
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(new Uint8Array(PNG), { status: 200 }),
-    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       const result = await svc.image(`${ROOT}/a.png`);
       expect(result.contentType).toBe("image/png");
@@ -508,9 +611,14 @@ describe("DocumentService image", () => {
   });
 
   it("serves an animated GIF (from image_generate) as image/gif, bytes untouched so it still moves", async () => {
-    const gif = Buffer.from("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b", "hex");
+    const gif = Buffer.from(
+      "47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b",
+      "hex",
+    );
     const { svc } = service(baseHandler({ realPath: `${ROOT}/tasks/t1/招手.gif`, size: String(gif.length) }));
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Uint8Array(gif), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Uint8Array(gif), { status: 200 }));
     try {
       const result = await svc.image(`${ROOT}/tasks/t1/招手.gif`);
       expect(result.contentType).toBe("image/gif");
@@ -522,8 +630,12 @@ describe("DocumentService image", () => {
 
   it("answers an unchanged picture by its version alone, without reading the bytes", async () => {
     const handler = { mtime: "2026-10-06 09:00:00.000000001 -0700" };
-    const { svc } = service((argv) => baseHandler({ realPath: `${ROOT}/a.png`, size: String(PNG.length), mtime: handler.mtime })(argv));
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
+    const { svc } = service((argv) =>
+      baseHandler({ realPath: `${ROOT}/a.png`, size: String(PNG.length), mtime: handler.mtime })(argv),
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new Uint8Array(PNG), { status: 200 }));
     try {
       const first = await svc.image(`${ROOT}/a.png`, undefined);
       if ("notModified" in first) throw new Error("expected bytes");
@@ -545,7 +657,13 @@ describe("DocumentService image", () => {
     const pillow = spawnSync("python3", ["-I", "-c", "import PIL"]).status === 0;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-image-preview-"));
     const photo = path.join(dir, "修去红柱.png");
-    if (pillow) execFileSync("python3", ["-I", "-c", "from PIL import Image; Image.new('RGB', (4284, 5712), (200, 120, 60)).save(__import__('sys').argv[1])", photo]);
+    if (pillow)
+      execFileSync("python3", [
+        "-I",
+        "-c",
+        "from PIL import Image; Image.new('RGB', (4284, 5712), (200, 120, 60)).save(__import__('sys').argv[1])",
+        photo,
+      ]);
     const JPEG = Buffer.from("ffd8ffe000104a46494600010100000100010000ffd9", "hex");
     const scripts: string[][] = [];
     const run = (argv: string[]) => {
@@ -557,7 +675,9 @@ describe("DocumentService image", () => {
     };
     const handler = baseHandler({ realPath: `${ROOT}/tasks/t1/修去红柱.png`, size: "24772419" });
     const { svc } = service((argv) => run(argv) ?? handler(argv));
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => { throw new Error("the original is never read"); });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      throw new Error("the original is never read");
+    });
     try {
       const shown = await svc.image(`${ROOT}/tasks/t1/修去红柱.png`, undefined);
       if ("notModified" in shown) throw new Error("expected bytes");
@@ -565,11 +685,22 @@ describe("DocumentService image", () => {
       expect(scripts[0]!.at(-1)).toBe(`${ROOT}/tasks/t1/修去红柱.png`);
       expect(fetchSpy).not.toHaveBeenCalled();
       if (pillow) {
-        const size = execFileSync("python3", ["-I", "-c", "import io,sys; from PIL import Image; i=Image.open(io.BytesIO(sys.stdin.buffer.read())); print(i.format, *i.size)"], { input: shown.bytes, encoding: "utf8" }).trim();
+        const size = execFileSync(
+          "python3",
+          [
+            "-I",
+            "-c",
+            "import io,sys; from PIL import Image; i=Image.open(io.BytesIO(sys.stdin.buffer.read())); print(i.format, *i.size)",
+          ],
+          { input: shown.bytes, encoding: "utf8" },
+        ).trim();
         expect(size).toBe("JPEG 1920 2560");
       }
       // An unchanged picture is answered by its version without making the copy again.
-      expect(await svc.image(`${ROOT}/tasks/t1/修去红柱.png`, shown.etag)).toEqual({ notModified: true, etag: shown.etag });
+      expect(await svc.image(`${ROOT}/tasks/t1/修去红柱.png`, shown.etag)).toEqual({
+        notModified: true,
+        etag: shown.etag,
+      });
       expect(scripts).toHaveLength(1);
     } finally {
       fetchSpy.mockRestore();
@@ -578,7 +709,11 @@ describe("DocumentService image", () => {
     // Past what the sandbox may read at all, or when no copy can be made, it is still refused as too large.
     const huge = service(baseHandler({ realPath: `${ROOT}/a.png`, size: String(200 * 1024 * 1024) }));
     await expect(huge.svc.image(`${ROOT}/a.png`)).rejects.toMatchObject({ code: "too_large" });
-    const broken = service((argv) => argv[0] === "python3" && argv[2]?.includes("thumbnail") ? { code: 2, stdout: "", stderr: "UnidentifiedImageError" } : baseHandler({ realPath: `${ROOT}/b.png`, size: String(20 * 1024 * 1024) })(argv));
+    const broken = service((argv) =>
+      argv[0] === "python3" && argv[2]?.includes("thumbnail")
+        ? { code: 2, stdout: "", stderr: "UnidentifiedImageError" }
+        : baseHandler({ realPath: `${ROOT}/b.png`, size: String(20 * 1024 * 1024) })(argv),
+    );
     await expect(broken.svc.image(`${ROOT}/b.png`)).rejects.toMatchObject({ code: "too_large" });
   });
 
@@ -600,10 +735,13 @@ describe("DocumentService image", () => {
 
 describe("DocumentService SVG images", () => {
   it("serves a real SVG as image/svg+xml and refuses other markup behind an .svg name", async () => {
-    const svg = '<?xml version="1.0"?>\n<!-- chart -->\n<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
+    const svg =
+      '<?xml version="1.0"?>\n<!-- chart -->\n<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
     const { svc } = service(baseHandler({ realPath: `${ROOT}/chart.svg`, size: String(svg.length) }));
     let body = svg;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new TextEncoder().encode(body), { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new TextEncoder().encode(body), { status: 200 }));
     try {
       const result = await svc.image(`${ROOT}/chart.svg`);
       expect(result.contentType).toBe("image/svg+xml");
@@ -622,7 +760,11 @@ describe("DocumentService SVG images", () => {
 
 describe("DocumentService readiness", () => {
   it("reports not-ready as data rather than throwing", async () => {
-    const { svc } = service(() => ({ code: 0, stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false, missing: ["libreoffice"] })}\n`, stderr: "" }));
+    const { svc } = service(() => ({
+      code: 0,
+      stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false, missing: ["libreoffice"] })}\n`,
+      stderr: "",
+    }));
     const readiness = await svc.readiness();
     expect(readiness.ready).toBe(false);
     expect(readiness.missing).toContain("libreoffice");
@@ -631,10 +773,15 @@ describe("DocumentService readiness", () => {
   it("refuses a render while the tools are not ready", async () => {
     const { svc } = service((argv) => {
       if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")) {
-        return { code: 0, stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false })}\n`, stderr: "" };
+        return {
+          code: 0,
+          stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false })}\n`,
+          stderr: "",
+        };
       }
       if (argv[0] === "realpath") return { code: 0, stdout: `${ROOT}/a.docx\n`, stderr: "" };
-      if (argv[0] === "stat") return { code: 0, stdout: "regular file\t100\t2026-09-24 03:00:00.000000000 -0700\n", stderr: "" };
+      if (argv[0] === "stat")
+        return { code: 0, stdout: "regular file\t100\t2026-09-24 03:00:00.000000000 -0700\n", stderr: "" };
       return undefined;
     });
     await expect(svc.render(`${ROOT}/a.docx`)).rejects.toMatchObject({ code: "tools_not_ready", status: 503 });
@@ -663,12 +810,20 @@ describe("DocumentService provisioning", () => {
       if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")) {
         const mode = String(argv[2] ?? "");
         if (mode === "install") {
-          return { code: 0, stdout: `${JSON.stringify({ ok: true, code: "installed", message: "文档工具安装完成" })}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${JSON.stringify({ ok: true, code: "installed", message: "文档工具安装完成" })}\n`,
+            stderr: "",
+          };
         }
         return { code: 0, stdout: `${READY}\n`, stderr: "" };
       }
       if (argv.includes("pa-doc-root-install")) {
-        return { code: 0, stdout: '{"ok":true,"code":"root_installed","aptRan":true,"message":"系统依赖已安装"}\n', stderr: "" };
+        return {
+          code: 0,
+          stdout: '{"ok":true,"code":"root_installed","aptRan":true,"message":"系统依赖已安装"}\n',
+          stderr: "",
+        };
       }
       return undefined;
     });
@@ -701,16 +856,32 @@ describe("DocumentService provisioning", () => {
 
   it("installs by itself what a sandbox is missing, and only then", async () => {
     const world = { installed: false, installs: 0 };
-    const NOT_READY = JSON.stringify({ ...JSON.parse(READY), ready: false, authoringReady: false, previewReady: false, missing: ["libreoffice", "python-pptx"] });
+    const NOT_READY = JSON.stringify({
+      ...JSON.parse(READY),
+      ready: false,
+      authoringReady: false,
+      previewReady: false,
+      missing: ["libreoffice", "python-pptx"],
+    });
     const { svc, container } = service((argv) => {
       if (isProbe(argv)) return world.installed ? probe([]) : probe(["soffice"], { writable: false });
       if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")) {
-        if (String(argv[2] ?? "") !== "install") return { code: 0, stdout: `${world.installed ? READY : NOT_READY}\n`, stderr: "" };
+        if (String(argv[2] ?? "") !== "install")
+          return { code: 0, stdout: `${world.installed ? READY : NOT_READY}\n`, stderr: "" };
         world.installs += 1;
         world.installed = true;
-        return { code: 0, stdout: `${JSON.stringify({ ok: true, code: "installed", message: "文档工具安装完成" })}\n`, stderr: "" };
+        return {
+          code: 0,
+          stdout: `${JSON.stringify({ ok: true, code: "installed", message: "文档工具安装完成" })}\n`,
+          stderr: "",
+        };
       }
-      if (argv.includes("pa-doc-root-install")) return { code: 0, stdout: '{"ok":true,"code":"root_installed","aptRan":true,"message":"系统依赖已安装"}\n', stderr: "" };
+      if (argv.includes("pa-doc-root-install"))
+        return {
+          code: 0,
+          stdout: '{"ok":true,"code":"root_installed","aptRan":true,"message":"系统依赖已安装"}\n',
+          stderr: "",
+        };
       return undefined;
     });
     // A new sandbox: three callers at once (a start, a wake, the owner's repair button) share one install.
@@ -760,7 +931,11 @@ describe("DocumentService provisioning", () => {
         return { code: 0, stdout: `${READY}\n`, stderr: "" };
       }
       if (argv.includes("pa-doc-root-install")) {
-        return { code: 0, stdout: '{"ok":true,"code":"root_installed","aptRan":false,"message":"权限已设置"}\n', stderr: "" };
+        return {
+          code: 0,
+          stdout: '{"ok":true,"code":"root_installed","aptRan":false,"message":"权限已设置"}\n',
+          stderr: "",
+        };
       }
       return undefined;
     });
@@ -818,17 +993,27 @@ describe("DocumentService provisioning", () => {
     expect(result.ok).toBe(false);
     // The script's code is worded by the control plane, in the reader's language.
     expect(result.message).toBe("apt-get update failed (usually the sandbox has no outbound network access)");
-    expect((await runInLocale("zh-CN", () => svc.provision())).message).toBe("apt-get update 失败（通常是沙箱没有网络出口）");
+    expect((await runInLocale("zh-CN", () => svc.provision())).message).toBe(
+      "apt-get update 失败（通常是沙箱没有网络出口）",
+    );
   });
 
   it("keeps the root step's own message for a code it does not know", async () => {
     const { svc } = service((argv) => {
       if (isProbe(argv)) return probe(["soffice"], { writable: false });
       if (argv.includes("pa-doc-root-install")) {
-        return { code: 0, stdout: '{"ok":false,"code":"something_new","message":"Something new went wrong"}\n', stderr: "" };
+        return {
+          code: 0,
+          stdout: '{"ok":false,"code":"something_new","message":"Something new went wrong"}\n',
+          stderr: "",
+        };
       }
       if (argv[0] === "bash" && String(argv[1]).endsWith("provision.sh")) {
-        return { code: 0, stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false, needsRoot: true })}\n`, stderr: "" };
+        return {
+          code: 0,
+          stdout: `${JSON.stringify({ ok: true, ready: false, previewReady: false, authoringReady: false, needsRoot: true })}\n`,
+          stderr: "",
+        };
       }
       return undefined;
     });
@@ -847,7 +1032,8 @@ describe("DocumentError", () => {
 
 describe("web pictures in messages", () => {
   const ok = (bytes: Buffer): DockerRunResult => ({ code: 0, stdout: bytes.toString("base64"), stderr: "" });
-  const fetches = (container: FakeContainer) => container.calls.filter((argv) => argv[0] === "python3" && argv[1] === "-c");
+  const fetches = (container: FakeContainer) =>
+    container.calls.filter((argv) => argv[0] === "python3" && argv[1] === "-c");
 
   it("lets the account's sandbox fetch an https picture, once, and returns only image bytes", async () => {
     const { svc, container } = service((argv) => (argv[0] === "python3" ? ok(PNG) : undefined));
@@ -868,13 +1054,23 @@ describe("web pictures in messages", () => {
       if (argv[3]!.endsWith("huge.jpg")) return { code: 3, stdout: "", stderr: "" };
       return { code: 2, stdout: "", stderr: "URLError" };
     });
-    for (const bad of ["http://example.com/a.png", "javascript:alert(1)", "https://user:pw@example.com/a.png", "not a url", `https://example.com/${"a".repeat(2100)}.png`]) {
+    for (const bad of [
+      "http://example.com/a.png",
+      "javascript:alert(1)",
+      "https://user:pw@example.com/a.png",
+      "not a url",
+      `https://example.com/${"a".repeat(2100)}.png`,
+    ]) {
       await expect(svc.webImage(bad), bad).rejects.toMatchObject({ status: 400 });
     }
     await expect(svc.webImage("https://example.com/page.html")).rejects.toMatchObject({ status: 415 });
     await expect(svc.webImage("https://example.com/huge.jpg")).rejects.toMatchObject({ status: 413 });
     await expect(svc.webImage("https://example.com/down.jpg")).rejects.toMatchObject({ status: 502 });
     await expect(svc.webImage("https://example.com/down.jpg")).rejects.toBeInstanceOf(DocumentError);
-    expect(fetches(container).map((argv) => argv[3])).toEqual(["https://example.com/page.html", "https://example.com/huge.jpg", "https://example.com/down.jpg"]);
+    expect(fetches(container).map((argv) => argv[3])).toEqual([
+      "https://example.com/page.html",
+      "https://example.com/huge.jpg",
+      "https://example.com/down.jpg",
+    ]);
   });
 });

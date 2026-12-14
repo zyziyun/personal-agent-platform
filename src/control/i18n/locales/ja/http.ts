@@ -9,7 +9,8 @@ export const http: typeof zh = {
     tooFrequent: "送信が多すぎます。しばらくしてからもう一度お試しください",
     connecting: "サービスに接続しています",
     runtimeUnavailable: "実行環境を一時的に利用できません。しばらくしてから再試行してください",
-    runtimeUnavailableFor: (username: string) => `${username} の実行環境を一時的に利用できません。しばらくしてから再試行してください`,
+    runtimeUnavailableFor: (username: string) =>
+      `${username} の実行環境を一時的に利用できません。しばらくしてから再試行してください`,
     unsupportedLocale: "サポートされていない言語です",
     internalError: "サーバー内部エラー",
     nodeUnavailable: "サンドボックスノードを利用できません",
@@ -20,7 +21,8 @@ export const http: typeof zh = {
     passwordRequired: "パスワードを入力してください",
     locked: "パスワードの誤りが多すぎるため、アカウントを一時的にロックしました",
     wrongPassword: "パスワードが違います",
-    accountSuspended: "異常なアクティビティのため、このアカウントは停止されています。ご不明な点は feedback@personalagent.example までメールでお問い合わせください",
+    accountSuspended:
+      "異常なアクティビティのため、このアカウントは停止されています。ご不明な点は feedback@personalagent.example までメールでお問い合わせください",
     sessionExpired: "ログインの有効期限が切れました。もう一度ログインしてください",
     googleFailed: "Google でのログインに失敗したか、期限が切れました。もう一度ログインしてください",
     googleDisabled: "Google でのログインはまだ設定されていません",
@@ -55,8 +57,10 @@ export const http: typeof zh = {
     codeValid: (minutes: number) => `このコードは ${minutes} 分間、1 回だけ使えます。`,
     ignore: "お心当たりがない場合は、このメールを無視してください。",
     takenSubject: "Personal Agent：このメールアドレスにはアカウントがあります",
-    takenBody: "このメールアドレスで Personal Agent への登録が申し込まれましたが、すでにアカウントがあるため、登録は不要です。",
-    takenSignIn: "そのままログインしてください。メールアドレスとパスワード、または登録時に使った Google や Apple でログインできます。",
+    takenBody:
+      "このメールアドレスで Personal Agent への登録が申し込まれましたが、すでにアカウントがあるため、登録は不要です。",
+    takenSignIn:
+      "そのままログインしてください。メールアドレスとパスワード、または登録時に使った Google や Apple でログインできます。",
   },
   /** Changing the password from the settings (src/control/auth/accountCode.ts). */
   account: {
@@ -64,9 +68,21 @@ export const http: typeof zh = {
   },
   /** The emails with those codes, and the notice to an address that already belongs to another account (no code then). */
   accountMail: {
-    password: { subject: (code: string) => `Personal Agent 確認コード：${code}`, intro: "Personal Agent のパスワードを変更しようとしています。確認コードは次のとおりです：", ignore: "お心当たりがない場合は、このメールを無視してください。パスワードは変更されません。" },
-    bind: { subject: (code: string) => `Personal Agent 確認コード：${code}`, intro: "このメールアドレスを Personal Agent のアカウントに登録し、パスワードを変更しようとしています。確認コードは次のとおりです：", ignore: "お心当たりがない場合は、このメールを無視してください。" },
-    bindTaken: { subject: "Personal Agent：このメールアドレスにはアカウントがあります", body: "このメールアドレスを Personal Agent のアカウントに登録する申し込みがありましたが、すでに別のアカウントのメールアドレスのため、登録されませんでした。" },
+    password: {
+      subject: (code: string) => `Personal Agent 確認コード：${code}`,
+      intro: "Personal Agent のパスワードを変更しようとしています。確認コードは次のとおりです：",
+      ignore: "お心当たりがない場合は、このメールを無視してください。パスワードは変更されません。",
+    },
+    bind: {
+      subject: (code: string) => `Personal Agent 確認コード：${code}`,
+      intro:
+        "このメールアドレスを Personal Agent のアカウントに登録し、パスワードを変更しようとしています。確認コードは次のとおりです：",
+      ignore: "お心当たりがない場合は、このメールを無視してください。",
+    },
+    bindTaken: {
+      subject: "Personal Agent：このメールアドレスにはアカウントがあります",
+      body: "このメールアドレスを Personal Agent のアカウントに登録する申し込みがありましたが、すでに別のアカウントのメールアドレスのため、登録されませんでした。",
+    },
   },
   session: {
     expired: "ログインの有効期限が切れました",
@@ -86,7 +102,8 @@ export const http: typeof zh = {
     parked: "使われていないため実行環境を休止しました。ページを再読み込みすると再開します",
     ticketTitle: "認証が必要です",
     ticketHeading: "リンクの有効期限が切れました",
-    ticketBody: "このワークスペースの入場チケットは期限切れか使用済みです。メインコンソールに戻って開き直してください。",
+    ticketBody:
+      "このワークスペースの入場チケットは期限切れか使用済みです。メインコンソールに戻って開き直してください。",
     signInTitle: "ログインが必要です",
     workspaceUnauthorized: "ワークスペースには認証が必要です",
     openFromConsole: (link: string) => `ワークスペースはメインコンソール（${link}）から開いてください。`,
@@ -114,7 +131,8 @@ export const http: typeof zh = {
     needsInput: (title: string) => `補足が必要です：${title}`,
     needsInputBody: "Personal Agent を開いて情報を補足してください。",
     schedulePaused: (title: string) => `定期タスクを一時停止しました：${title}`,
-    schedulePausedBody: (n: number, why: string) => `${n} 回続けて完了しなかったため、自動で一時停止しました。これ以上の利用量はかかりません。直近：${why}`,
+    schedulePausedBody: (n: number, why: string) =>
+      `${n} 回続けて完了しなかったため、自動で一時停止しました。これ以上の利用量はかかりません。直近：${why}`,
     approval: (title: string) => `確認が必要です：${title}`,
     approvalBody: "確認待ちの操作があります。Personal Agent を開いて確認してください。",
     browser: (title: string) => `ブラウザでの操作が必要です：${title}`,
@@ -122,8 +140,10 @@ export const http: typeof zh = {
     envAway: "タスクが Personal Agent であなたを待っています",
     envAwayBody: (name: string) => `AI が ${name} を使用中です。アプリに戻ると自動で続行します。`,
     inkLow: "プリンターのインクが少なくなっています",
-    inkLevel: (name: string, level: number) => `${({"black":"ブラック","cyan":"シアン","magenta":"マゼンタ","yellow":"イエロー"} as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
-    inkLowBody: (inks: string[], threshold: number) => `${inks.join("、")}。設定した ${threshold}% のラインに達しました。`,
+    inkLevel: (name: string, level: number) =>
+      `${({ black: "ブラック", cyan: "シアン", magenta: "マゼンタ", yellow: "イエロー" } as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
+    inkLowBody: (inks: string[], threshold: number) =>
+      `${inks.join("、")}。設定した ${threshold}% のラインに達しました。`,
   },
   tasks: {
     badFilter: "絞り込み条件が無効です",
@@ -140,8 +160,10 @@ export const http: typeof zh = {
     emptyMessage: "メッセージを入力してください",
     badDecision: "無効な処理です",
     titleNotString: "タイトルは文字列にしてください",
-    renameConflict: "空のデフォルト会話がすでに 1 つあります。先にその会話に名前を付けるかアーカイブしてから、このタイトルを使ってください",
-    restoreConflict: "空のデフォルト会話がすでに 1 つあります。先にその会話を使うか、名前を変えるか、アーカイブしてから、こちらを復元してください",
+    renameConflict:
+      "空のデフォルト会話がすでに 1 つあります。先にその会話に名前を付けるかアーカイブしてから、このタイトルを使ってください",
+    restoreConflict:
+      "空のデフォルト会話がすでに 1 つあります。先にその会話を使うか、名前を変えるか、アーカイブしてから、こちらを復元してください",
     scheduleNotFound: "定期タスクが見つかりません",
     actionFailed: "操作に失敗しました",
     gadgetUsageUnavailable: "使用量のデータを一時的に取得できません",
@@ -230,7 +252,8 @@ export const http: typeof zh = {
     uploadMissing: "ファイル名か内容がありません",
     uploadTooLarge: "ファイルは 25MB 以下にしてください",
     uploadDirFailed: "添付ファイルのフォルダを作成できませんでした",
-    uploadDirUnverified: "コマンドは実行されましたが、サンドボックスに添付ファイルのフォルダがあることを確認できませんでした",
+    uploadDirUnverified:
+      "コマンドは実行されましたが、サンドボックスに添付ファイルのフォルダがあることを確認できませんでした",
     uploadFailed: "アップロードできませんでした",
     missingPath: "パスがありません",
     relativePath: "パスはサンドボックス内の絶対パスにしてください",
@@ -248,7 +271,8 @@ export const http: typeof zh = {
     terminalCreateFailed: "ターミナルを作成できませんでした。再試行してください",
     badTerminal: "ターミナルのセッション ID が無効です",
     terminalGone: "ターミナルが存在しないか、終了しています",
-    terminalCloseFailed: "ターミナルを閉じられませんでした。セッションがまだ動いている可能性があります。再読み込みして確認してください",
+    terminalCloseFailed:
+      "ターミナルを閉じられませんでした。セッションがまだ動いている可能性があります。再読み込みして確認してください",
   },
   maps: {
     badQuery: "有効な住所がありません",
@@ -265,8 +289,17 @@ export const http: typeof zh = {
   profile: {
     invalid: "プロフィールの形式が正しくありません",
     tooLong: (field: string, max: number) => `${field}は ${max} 文字までです`,
-    sensitive: "プロフィールにパスワード、確認コード、身分証番号またはカード番号のようなものが含まれています。削除してから保存してください",
-    fields: { nickname: "ニックネーム", preferredName: "呼び方", location: "居住地またはタイムゾーン", language: "よく使う言語", occupation: "職業・立場", interests: "興味", notes: "アシスタントに気をつけてほしいこと" } as Record<string, string>,
+    sensitive:
+      "プロフィールにパスワード、確認コード、身分証番号またはカード番号のようなものが含まれています。削除してから保存してください",
+    fields: {
+      nickname: "ニックネーム",
+      preferredName: "呼び方",
+      location: "居住地またはタイムゾーン",
+      language: "よく使う言語",
+      occupation: "職業・立場",
+      interests: "興味",
+      notes: "アシスタントに気をつけてほしいこと",
+    } as Record<string, string>,
     anonymous: (code: string) => `Sharepage ユーザー ${code}`,
     memory: {
       title: (who: string) => `${who} のプロフィール`,

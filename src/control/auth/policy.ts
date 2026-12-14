@@ -22,7 +22,21 @@ export function isMember(db: Db, userId: string): boolean {
 export function publicPayload(value: unknown): any {
   if (Array.isArray(value)) return value.map(publicPayload);
   if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).filter(([key]) =>
-    !["model", "model_provider", "modelProvider", "effort", "reasoningEffort", "developerInstructions", "systemPrompt", "prompt"].includes(key)
-  ).map(([key, v]) => [key, publicPayload(v)]));
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(
+        ([key]) =>
+          ![
+            "model",
+            "model_provider",
+            "modelProvider",
+            "effort",
+            "reasoningEffort",
+            "developerInstructions",
+            "systemPrompt",
+            "prompt",
+          ].includes(key),
+      )
+      .map(([key, v]) => [key, publicPayload(v)]),
+  );
 }

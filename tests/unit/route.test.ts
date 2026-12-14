@@ -19,7 +19,18 @@ describe("console addresses", () => {
   });
 
   it("writes the address of every page, and reads it back the same", () => {
-    const routes = [{ view: "main" }, { view: "tasks" }, { view: "detail", task: "task 1/x" }, { view: "schedules" }, { view: "vault" }, { view: "analytics" }, { view: "gadget" }, { view: "settings" }, { view: "settings", section: "run" }, { view: "main", workspace: true }] as const;
+    const routes = [
+      { view: "main" },
+      { view: "tasks" },
+      { view: "detail", task: "task 1/x" },
+      { view: "schedules" },
+      { view: "vault" },
+      { view: "analytics" },
+      { view: "gadget" },
+      { view: "settings" },
+      { view: "settings", section: "run" },
+      { view: "main", workspace: true },
+    ] as const;
     for (const route of routes) expect(parseRoute(routePath("alice", route))).toEqual(route);
     expect(routePath("alice", { view: "main" })).toBe("/u/alice");
     expect(routePath("alice", { view: "files" })).toBe("/u/alice/files");

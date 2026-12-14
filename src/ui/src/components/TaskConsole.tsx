@@ -35,7 +35,16 @@ export const personConsoleTarget: ConsoleTarget = {
  * the same desktop view-only while the agent keeps working: nothing a tap does
  * reaches the page until the person takes over (the primary action).
  */
-export function TaskConsole({ target, tab, label, primary, watching = false, closeLabel = t.browser.console.close, onClose, onReveal }: {
+export function TaskConsole({
+  target,
+  tab,
+  label,
+  primary,
+  watching = false,
+  closeLabel = t.browser.console.close,
+  onClose,
+  onReveal,
+}: {
   target: ConsoleTarget;
   watching?: boolean;
   tab: { id: string; title: string; url: string };
@@ -81,14 +90,21 @@ export function TaskConsole({ target, tab, label, primary, watching = false, clo
           try {
             return { kind: "ok", generation: (await browserApi.heartbeat(id, generation)).generation };
           } catch (err) {
-            return err instanceof ApiError && err.code === "stale_viewer" ? { kind: "stale" } : { kind: "error", message: err instanceof Error ? err.message : String(err) };
+            return err instanceof ApiError && err.code === "stale_viewer"
+              ? { kind: "stale" }
+              : { kind: "error", message: err instanceof Error ? err.message : String(err) };
           }
         },
-        release: async (id, generation) => { await browserApi.releaseViewer(id, generation).catch(() => undefined); },
+        release: async (id, generation) => {
+          await browserApi.releaseViewer(id, generation).catch(() => undefined);
+        },
       },
     });
     const join = async () => {
-      await viewer.claim().then(() => browserApi.wake()).catch(() => undefined);
+      await viewer
+        .claim()
+        .then(() => browserApi.wake())
+        .catch(() => undefined);
       if (!cancelled) await focus();
     };
     if (attention().attended) void join();
@@ -110,10 +126,16 @@ export function TaskConsole({ target, tab, label, primary, watching = false, clo
     // The desktop's socket holds the browser while it is open: no one here, no socket.
     if (away) return;
     api.ticket(watching ? `${DESKTOP_PATH}&view_only=1` : DESKTOP_PATH).then(
-      (ticket) => { if (!cancelled) setSrc(ticket.url); },
-      (err) => { if (!cancelled) setNotice(err instanceof Error ? err.message : String(err)); },
+      (ticket) => {
+        if (!cancelled) setSrc(ticket.url);
+      },
+      (err) => {
+        if (!cancelled) setNotice(err instanceof Error ? err.message : String(err));
+      },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [watching, away]);
 
   // A phone keyboard shrinks only the visual viewport: keep the panel inside it.
@@ -121,37 +143,74 @@ export function TaskConsole({ target, tab, label, primary, watching = false, clo
     const vv = window.visualViewport;
     const el = overlay.current;
     if (!vv || !el) return;
-    const fit = () => { el.style.top = `${vv.offsetTop}px`; el.style.height = `${vv.height}px`; };
+    const fit = () => {
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+    };
     fit();
     vv.addEventListener("resize", fit);
     vv.addEventListener("scroll", fit);
-    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); };
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
   }, []);
 
   const close = useCallback(() => onClose([tab.id]), [onClose, tab.id]);
   useEffect(() => {
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [close]);
 
   return createPortal(
-    <PopupSurface ref={overlay} className="task-console-overlay" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <PopupSurface
+      ref={overlay}
+      className="task-console-overlay"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
       <div className={`task-console ${watching ? "watching" : ""}`} role="dialog" aria-modal="true" aria-label={label}>
         <header className="task-console-head">
-          <span className="task-console-title" title={tab.url}>{tab.title || tab.url}</span>
-          {primary && <button type="button" className="primary" disabled={primary.busy} onClick={primary.onClick}>{primary.label}</button>}
-          <button type="button" className="ghost" onClick={close} aria-label={t.browser.console.closePanel}>{closeLabel}</button>
+          <span className="task-console-title" title={tab.url}>
+            {tab.title || tab.url}
+          </span>
+          {primary && (
+            <button type="button" className="primary" disabled={primary.busy} onClick={primary.onClick}>
+              {primary.label}
+            </button>
+          )}
+          <button type="button" className="ghost" onClick={close} aria-label={t.browser.console.closePanel}>
+            {closeLabel}
+          </button>
         </header>
         <div className="task-console-screen">
-          {src ? <DesktopFrame src={src} title={t.browser.console.desktopTitle} interactive={!watching} /> : <p className="muted tiny">{t.browser.console.opening}</p>}
+          {src ? (
+            <DesktopFrame src={src} title={t.browser.console.desktopTitle} interactive={!watching} />
+          ) : (
+            <p className="muted tiny">{t.browser.console.opening}</p>
+          )}
         </div>
-        {notice && <p className="task-console-notice" role="alert">{notice}</p>}
+        {notice && (
+          <p className="task-console-notice" role="alert">
+            {notice}
+          </p>
+        )}
         <div className="task-console-tools" role="group" aria-label={t.browser.console.tools}>
-          <span className="muted tiny task-console-hint">{watching ? t.browser.console.watchingHint : phone ? t.browser.console.phoneHint : t.browser.console.hint}</span>
+          <span className="muted tiny task-console-hint">
+            {watching ? t.browser.console.watchingHint : phone ? t.browser.console.phoneHint : t.browser.console.hint}
+          </span>
           <span className="spacer" />
-          <button type="button" className="ghost tiny" onClick={() => void focus()}>{t.browser.console.focus}</button>
-          <button type="button" className="ghost tiny" onClick={onReveal}>{t.browser.console.reveal}</button>
+          <button type="button" className="ghost tiny" onClick={() => void focus()}>
+            {t.browser.console.focus}
+          </button>
+          <button type="button" className="ghost tiny" onClick={onReveal}>
+            {t.browser.console.reveal}
+          </button>
         </div>
       </div>
     </PopupSurface>,

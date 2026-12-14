@@ -45,7 +45,8 @@ export const tasks: typeof zh = {
     dependencyMessage: (title: string) => `等待「${title}」完成後繼續。`,
     browser: "等待瀏覽器",
     files: "等待檔案操作",
-    busyMessage: (title: string | null, browser: boolean) => `${title === null ? "另一項任務" : `「${title}」`}正在使用${browser ? "共用瀏覽器" : "同一檔案範圍或共用環境"}，結束後自動繼續。`,
+    busyMessage: (title: string | null, browser: boolean) =>
+      `${title === null ? "另一項任務" : `「${title}」`}正在使用${browser ? "共用瀏覽器" : "同一檔案範圍或共用環境"}，結束後自動繼續。`,
     slot: "等待執行空位",
     slotMessage: (n: number) => `已有 ${n} 個任務執行中，空位釋出後自動開始。`,
     appending: "正在追加",
@@ -93,19 +94,24 @@ export const tasks: typeof zh = {
     emptyTitle: "title 不能為空",
     emptyInstruction: "instruction 不能為空：寫每次執行要做的事",
     builtinFeed: (title: string) => `「${title}」是內建的每日推播，請用推播設定修改（feed_update），這裡不能改`,
-    limitReached: (active: number, max: number) => `沒有建立排程任務：已有 ${active} 個進行中的排程任務（上限 ${max} 個）。請先在「排程任務」頁暫停或刪除不需要的。`,
-    limitRestart: (active: number, max: number) => `已有 ${active} 個進行中的排程任務（上限 ${max} 個），這個已結束的不能再開始。請先暫停或刪除不需要的。`,
-    created: (title: string, rule: string, timezone: string, next: string) => `已建立排程任務「${title}」：${rule}（按 ${timezone} 時間），下次執行 ${next}。`,
+    limitReached: (active: number, max: number) =>
+      `沒有建立排程任務：已有 ${active} 個進行中的排程任務（上限 ${max} 個）。請先在「排程任務」頁暫停或刪除不需要的。`,
+    limitRestart: (active: number, max: number) =>
+      `已有 ${active} 個進行中的排程任務（上限 ${max} 個），這個已結束的不能再開始。請先暫停或刪除不需要的。`,
+    created: (title: string, rule: string, timezone: string, next: string) =>
+      `已建立排程任務「${title}」：${rule}（按 ${timezone} 時間），下次執行 ${next}。`,
     eachRun: (instruction: string) => `每次會做：${instruction}`,
     manageHint: "可以在「排程任務」頁暫停、立即執行或刪除，也可以直接告訴我。",
     createdRunningNow: (rule: string, next: string) => `已建立排程任務（${rule}，下次 ${next}），現在先執行一次。`,
-    updated: (title: string, rule: string, timezone: string, when: string) => `已更新排程任務「${title}」：${rule}（按 ${timezone} 時間），${when}`,
+    updated: (title: string, rule: string, timezone: string, when: string) =>
+      `已更新排程任務「${title}」：${rule}（按 ${timezone} 時間），${when}`,
     updatedPaused: "目前已暫停，恢復後按新的時間執行。",
     updatedDone: "已經沒有下一次執行。",
     updatedNext: (next: string) => `下次執行 ${next}。`,
     notUpdated: (error: string) => `沒有修改排程任務：${error}`,
     missing: "沒有找到這個排程任務，可能已經刪除了。",
-    builtinClosed: (title: string) => `「${title}」是內建的排程任務，已為你關閉。想恢復時告訴我，或在「排程任務」頁重新開啟。`,
+    builtinClosed: (title: string) =>
+      `「${title}」是內建的排程任務，已為你關閉。想恢復時告訴我，或在「排程任務」頁重新開啟。`,
     cancelled: (title: string) => `已取消排程任務「${title}」，之後不會再執行。`,
     paused: (title: string) => `已暫停排程任務「${title}」。需要時告訴我，或在「排程任務」頁恢復。`,
     noNextRun: (title: string) => `排程任務「${title}」已經沒有下一次執行（時間或結束日期已過），沒有恢復。`,
@@ -134,7 +140,8 @@ export const tasks: typeof zh = {
     },
     rule: {
       once: (date: string, at: string) => `${date} ${at}（一次）`,
-      dates: (shown: string[], more: boolean, total: number) => `${shown.join("、")}${more ? " 等" : ""}（共 ${total} 次）`,
+      dates: (shown: string[], more: boolean, total: number) =>
+        `${shown.join("、")}${more ? " 等" : ""}（共 ${total} 次）`,
       daily: (times: string[]) => `每天 ${times.join("、")}`,
       weekly: (days: string[], times: string[]) => `每週${days.join("、")} ${times.join("、")}`,
       monthly: (day: number, times: string[]) => `每月 ${day} 日 ${times.join("、")}`,

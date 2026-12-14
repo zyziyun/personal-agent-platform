@@ -20,7 +20,8 @@ export const knowledge: typeof zh = {
     flagged: (n: number) => `${n} ${n === 1 ? "correction" : "corrections"} pending`,
     updated: (day: string) => `Updated ${day}`,
     deleteDomain: (name: string) => `Delete all of “${name}”`,
-    deleteDomainWarning: (name: string, n: number) => `This permanently deletes the ${n} ${n === 1 ? "entry" : "entries"} in “${name}” and their source excerpts. It can't be undone.`,
+    deleteDomainWarning: (name: string, n: number) =>
+      `This permanently deletes the ${n} ${n === 1 ? "entry" : "entries"} in “${name}” and their source excerpts. It can't be undone.`,
     deletedDomain: (name: string, n: number) => `Deleted ${n} ${n === 1 ? "entry" : "entries"} in “${name}”.`,
     confirmDelete: "Delete",
     cancel: "Cancel",
@@ -84,7 +85,8 @@ export const knowledge: typeof zh = {
       contradicts: "Contradicts",
     },
     pendingTitle: "Corrections pending",
-    pendingHint: "The knowledge keeper hasn't handled these corrections yet; until it does, the items above may be inaccurate.",
+    pendingHint:
+      "The knowledge keeper hasn't handled these corrections yet; until it does, the items above may be inaccurate.",
     correction: {
       correct: "Needs correcting",
       outdated: "May be outdated",
@@ -93,14 +95,16 @@ export const knowledge: typeof zh = {
     fromTask: "From task",
     wikiTitle: "Quick reference",
     delete: "Delete this entry",
-    deleteWarning: "This permanently deletes this entry, everything it says and its source excerpts. It can't be undone.",
+    deleteWarning:
+      "This permanently deletes this entry, everything it says and its source excerpts. It can't be undone.",
   },
   shared: {
     switcher: "Choose a knowledge base",
     personal: "Personal",
     newLibrary: "+ New shared library",
     hint: "Kept together with family or teammates: each member's knowledge keeper adds what fits the rules, and members can edit directly. Every change is recorded and can be undone.",
-    sub: (members: number, entries: number) => `${members} ${members === 1 ? "member" : "members"} · ${entries} ${entries === 1 ? "entry" : "entries"}`,
+    sub: (members: number, entries: number) =>
+      `${members} ${members === 1 ? "member" : "members"} · ${entries} ${entries === 1 ? "entry" : "entries"}`,
     tabs: { entries: "Entries", rules: "Rules", members: "Members", history: "History" },
     tabGroup: "Shared library sections",
     pending: (n: number) => `${n} waiting for the knowledge keeper`,
@@ -111,13 +115,16 @@ export const knowledge: typeof zh = {
       preset: "Start from these rules",
       presets: { family: "Family", project: "Project", blank: "Blank" },
       rules: "What it keeps",
-      rulesHint: "The knowledge keeper follows these rules to decide what goes into this library; any member can change them.",
+      rulesHint:
+        "The knowledge keeper follows these rules to decide what goes into this library; any member can change them.",
       submit: "Create",
       failed: "Couldn't create it",
     },
     join: {
-      invited: (inviter: string, name: string, members: number) => `${inviter} invited you to the shared library "${name}" (${members} ${members === 1 ? "member" : "members"} so far).`,
-      explain: "Once you join, your knowledge keeper adds what fits its rules, and you can read and edit what the other members put in.",
+      invited: (inviter: string, name: string, members: number) =>
+        `${inviter} invited you to the shared library "${name}" (${members} ${members === 1 ? "member" : "members"} so far).`,
+      explain:
+        "Once you join, your knowledge keeper adds what fits its rules, and you can read and edit what the other members put in.",
       accept: "Join",
       decline: "Not now",
       already: (name: string) => `You're already a member of "${name}".`,
@@ -170,7 +177,8 @@ export const knowledge: typeof zh = {
       remove: "Remove",
       makeAdmin: "Make administrator",
       invite: "Create an invitation link",
-      inviteHint: "Links work for 7 days: whoever opens one and taps Join becomes a member. You can revoke a link any time.",
+      inviteHint:
+        "Links work for 7 days: whoever opens one and taps Join becomes a member. You can revoke a link any time.",
       newLink: "New invitation link (shown only now, copy it)",
       copy: "Copy",
       copied: "Copied",

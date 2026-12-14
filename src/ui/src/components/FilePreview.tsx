@@ -64,9 +64,15 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
   const [path, setPath] = useState(initialPath);
   const [history, setHistory] = useState<string[]>([]);
   const [sourceView, setSourceView] = useState(false);
-  useEffect(() => { setPath(initialPath); setHistory([]); }, [initialPath]);
+  useEffect(() => {
+    setPath(initialPath);
+    setHistory([]);
+  }, [initialPath]);
   /** A picture opened among others on the page turns to its neighbours (swipe, arrow keys, the side buttons). */
-  const [gallery] = useState(() => { const all = picturesOnPage(); return all.includes(initialPath) ? all : []; });
+  const [gallery] = useState(() => {
+    const all = picturesOnPage();
+    return all.includes(initialPath) ? all : [];
+  });
   const [enter, setEnter] = useState<"next" | "prev" | undefined>(undefined);
   const at = gallery.indexOf(path);
   const steps = { prev: at > 0, next: at >= 0 && at < gallery.length - 1 };
@@ -81,10 +87,19 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
   // The neighbours are fetched ahead, so turning to one shows it at once.
   useEffect(() => {
     if (at < 0) return;
-    const held = [gallery[at - 1], gallery[at + 1]].filter((p): p is string => !!p).map((p) => { const h = holdImage(p); h.promise.catch(() => {}); return h; });
+    const held = [gallery[at - 1], gallery[at + 1]]
+      .filter((p): p is string => !!p)
+      .map((p) => {
+        const h = holdImage(p);
+        h.promise.catch(() => {});
+        return h;
+      });
     return () => held.forEach((h) => h.release());
   }, [gallery, at]);
-  const openFile = (next: string) => { setHistory(old => [...old, path]); setPath(next); };
+  const openFile = (next: string) => {
+    setHistory((old) => [...old, path]);
+    setPath(next);
+  };
   const markdown = isMarkdownPath(path);
   const html = isHtmlPath(path);
   const kind = useMemo<WorkspaceFileKind>(() => workspaceFileKind(path), [path]);
@@ -117,7 +132,8 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
   /** On a phone the preview is a page with its own history entry, so the back gesture closes it. */
   const entry = useRef<string | null>(null);
   const close = useCallback(() => {
-    if (entry.current && (window.history.state as { preview?: string } | null)?.preview === entry.current) window.history.back();
+    if (entry.current && (window.history.state as { preview?: string } | null)?.preview === entry.current)
+      window.history.back();
     else onClose();
   }, [onClose]);
 
@@ -147,7 +163,9 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
     entry.current ??= Math.random().toString(36).slice(2);
     const id = entry.current;
     window.history.pushState({ ...(window.history.state as object | null), preview: id }, "");
-    const back = () => { if ((window.history.state as { preview?: string } | null)?.preview !== id) closeLatest.current(); };
+    const back = () => {
+      if ((window.history.state as { preview?: string } | null)?.preview !== id) closeLatest.current();
+    };
     window.addEventListener("popstate", back);
     return () => {
       window.removeEventListener("popstate", back);
@@ -192,17 +210,25 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
           // opens at once instead of being fetched again. Only an image response
           // (the server sniffs the bytes) is ever used.
           if (attempt > 0) retryImage(path);
-          const held = holdImage(path, (url) => { if (!controller.signal.aborted) setImageUrl(url); });
+          const held = holdImage(path, (url) => {
+            if (!controller.signal.aborted) setImageUrl(url);
+          });
           release = held.release;
           const cached = cachedImage(path);
-          if (cached) { setImageUrl(cached); setPhase("ready"); return; }
+          if (cached) {
+            setImageUrl(cached);
+            setPhase("ready");
+            return;
+          }
           try {
             const url = await held.promise;
             if (controller.signal.aborted) return;
             setImageUrl(url);
             setPhase("ready");
           } catch (err) {
-            throw new Error(err instanceof Error && err.message === "empty" ? t.files.preview.emptyFile : t.files.preview.loadFailed);
+            throw new Error(
+              err instanceof Error && err.message === "empty" ? t.files.preview.emptyFile : t.files.preview.loadFailed,
+            );
           }
           return;
         }
@@ -249,72 +275,141 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const raster = isPreviewableKind(kind) && kind !== "image" && kind !== "video" && kind !== "audio";
-  const refs = useMemo(() => markdown && text ? extractFileRefs(text) : [], [markdown, text]);
+  const refs = useMemo(() => (markdown && text ? extractFileRefs(text) : []), [markdown, text]);
   const openLink = async (url: string) => {
-    if (!isSandboxLink(url)) { openDeviceBrowser(url); return; }
-    if (onOpenLink) { onOpenLink(url); onClose(); return; }
-    try { await api.openBrowserTab(url); }
-    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    if (!isSandboxLink(url)) {
+      openDeviceBrowser(url);
+      return;
+    }
+    if (onOpenLink) {
+      onOpenLink(url);
+      onClose();
+      return;
+    }
+    try {
+      await api.openBrowserTab(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   };
   const openInBrowser = async () => {
-    if (onOpenInBrowser) { onOpenInBrowser(path); onClose(); return; }
+    if (onOpenInBrowser) {
+      onOpenInBrowser(path);
+      onClose();
+      return;
+    }
     setBrowserNote(t.files.preview.openingInBrowser);
     try {
       await api.openBrowserFile(path);
       setBrowserNote(t.files.preview.openedInBrowser);
+    } catch (err) {
+      setBrowserNote(err instanceof Error ? err.message : String(err));
     }
-    catch (err) { setBrowserNote(err instanceof Error ? err.message : String(err)); }
   };
   // An HTML page's source, only when asked for.
   useEffect(() => {
     if (!html || !sourceView || phase !== "ready" || text !== null || sourceError) return;
     const controller = new AbortController();
-    api.documentText(path, controller.signal).then((result) => {
-      setText(result.text);
-      setTextTruncated(result.truncated);
-    }, (err) => {
-      if (!controller.signal.aborted) setSourceError(err instanceof Error ? err.message : String(err));
-    });
+    api.documentText(path, controller.signal).then(
+      (result) => {
+        setText(result.text);
+        setTextTruncated(result.truncated);
+      },
+      (err) => {
+        if (!controller.signal.aborted) setSourceError(err instanceof Error ? err.message : String(err));
+      },
+    );
     return () => controller.abort();
   }, [html, sourceView, phase, text, sourceError, path]);
 
   return createPortal(
     <PopupSurface
       className={`file-preview-overlay file-preview-page${photo ? " file-preview-photo-overlay" : ""}`}
-      style={photo ? { "--pull": pull } as React.CSSProperties : undefined}
+      style={photo ? ({ "--pull": pull } as React.CSSProperties) : undefined}
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) close();
       }}
     >
-      <div className={`file-preview ${markdown || html ? "file-preview-document" : ""}${photo ? " file-preview-photo" : ""}`} role="dialog" aria-modal="true" aria-label={t.files.preview.dialog(name)}
-        ref={dialogRef} tabIndex={photo ? -1 : undefined}
-        data-bars={photo && (!bars || pull > 0) ? "hidden" : undefined}>
+      <div
+        className={`file-preview ${markdown || html ? "file-preview-document" : ""}${photo ? " file-preview-photo" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.files.preview.dialog(name)}
+        ref={dialogRef}
+        tabIndex={photo ? -1 : undefined}
+        data-bars={photo && (!bars || pull > 0) ? "hidden" : undefined}
+      >
         <header className="file-preview-head">
-          {history.length > 0 && <button className="ghost" aria-label={t.files.preview.back} onClick={() => { setPath(history.at(-1)!); setHistory(old => old.slice(0,-1)); }}>←</button>}
+          {history.length > 0 && (
+            <button
+              className="ghost"
+              aria-label={t.files.preview.back}
+              onClick={() => {
+                setPath(history.at(-1)!);
+                setHistory((old) => old.slice(0, -1));
+              }}
+            >
+              ←
+            </button>
+          )}
           <span className="file-preview-name" title={path}>
             {name}
           </span>
-          {gallery.length > 1 && at >= 0 && <span className="file-preview-count" data-testid="file-preview-count">{at + 1} / {gallery.length}</span>}
-          <span className="muted tiny">{html ? t.files.preview.htmlPage : markdown ? t.files.preview.markdown : kindLabel(kind)}</span>
+          {gallery.length > 1 && at >= 0 && (
+            <span className="file-preview-count" data-testid="file-preview-count">
+              {at + 1} / {gallery.length}
+            </span>
+          )}
+          <span className="muted tiny">
+            {html ? t.files.preview.htmlPage : markdown ? t.files.preview.markdown : kindLabel(kind)}
+          </span>
           <span className="spacer" />
-          <button type="button" className="ghost file-preview-close" onClick={close} ref={closeRef} aria-label={t.files.preview.closeLabel}>
+          <button
+            type="button"
+            className="ghost file-preview-close"
+            onClick={close}
+            ref={closeRef}
+            aria-label={t.files.preview.closeLabel}
+          >
             <NavIcon name="back" />
             <span>{t.files.preview.close}</span>
           </button>
         </header>
 
-        {phase === "ready" && (markdown || html) && <div className="file-preview-toolbar" role="group" aria-label={t.files.preview.viewMode}>
-          <button className="ghost" aria-pressed={!sourceView} onClick={() => { if (html && sourceView) retry(); else setSourceView(false); }}>{html ? t.files.preview.page : t.files.preview.read}</button>
-          <button className="ghost" aria-pressed={sourceView} onClick={() => setSourceView(true)}>{html ? t.files.preview.source : t.files.preview.raw}</button>
-        </div>}
-        <div className={`file-preview-body ${html && !sourceView ? "file-preview-html-body" : ""}`}
-          onPointerDown={(event) => { pointer.current = event.pointerType; }}
-          onClick={photo ? (event) => {
-            // Around the photo: a mouse click closes it, a tap shows or hides the bars.
-            if (event.target !== event.currentTarget) return;
-            if (pointer.current === "mouse") close(); else setBars((shown) => !shown);
-          } : undefined}>
+        {phase === "ready" && (markdown || html) && (
+          <div className="file-preview-toolbar" role="group" aria-label={t.files.preview.viewMode}>
+            <button
+              className="ghost"
+              aria-pressed={!sourceView}
+              onClick={() => {
+                if (html && sourceView) retry();
+                else setSourceView(false);
+              }}
+            >
+              {html ? t.files.preview.page : t.files.preview.read}
+            </button>
+            <button className="ghost" aria-pressed={sourceView} onClick={() => setSourceView(true)}>
+              {html ? t.files.preview.source : t.files.preview.raw}
+            </button>
+          </div>
+        )}
+        <div
+          className={`file-preview-body ${html && !sourceView ? "file-preview-html-body" : ""}`}
+          onPointerDown={(event) => {
+            pointer.current = event.pointerType;
+          }}
+          onClick={
+            photo
+              ? (event) => {
+                  // Around the photo: a mouse click closes it, a tap shows or hides the bars.
+                  if (event.target !== event.currentTarget) return;
+                  if (pointer.current === "mouse") close();
+                  else setBars((shown) => !shown);
+                }
+              : undefined
+          }
+        >
           {phase === "loading" && (
             <p>
               <InlineLoading label={raster ? t.files.preview.converting : t.files.preview.loading} />
@@ -339,39 +434,102 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
 
           {phase === "ready" && html && !sourceView && htmlUrl && (
             <div className="file-preview-text file-preview-html">
-              <iframe title={t.files.preview.htmlFrame(name)} data-testid="file-preview-html" sandbox="allow-scripts" referrerPolicy="no-referrer" src={htmlUrl} />
+              <iframe
+                title={t.files.preview.htmlFrame(name)}
+                data-testid="file-preview-html"
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                src={htmlUrl}
+              />
             </div>
           )}
 
-          {phase === "ready" && html && sourceView && text === null && (
-            sourceError
-              ? <div className="banner error" role="alert"><span>{sourceError}</span></div>
-              : <p><InlineLoading label={t.files.preview.loading} /></p>
-          )}
+          {phase === "ready" &&
+            html &&
+            sourceView &&
+            text === null &&
+            (sourceError ? (
+              <div className="banner error" role="alert">
+                <span>{sourceError}</span>
+              </div>
+            ) : (
+              <p>
+                <InlineLoading label={t.files.preview.loading} />
+              </p>
+            ))}
 
           {phase === "ready" && kind === "image" && imageUrl && (
-            <ZoomableImage key={path} src={imageUrl} alt={name} testId="file-preview-image" enter={enter}
-              onStep={gallery.length > 1 ? step : undefined} steps={steps}
-              onTap={() => setBars((shown) => !shown)} onPull={setPull} onDismiss={close} onError={() => {
-              setError(t.files.preview.imageDecodeFailed);
-              setPhase("error");
-            }} />
+            <ZoomableImage
+              key={path}
+              src={imageUrl}
+              alt={name}
+              testId="file-preview-image"
+              enter={enter}
+              onStep={gallery.length > 1 ? step : undefined}
+              steps={steps}
+              onTap={() => setBars((shown) => !shown)}
+              onPull={setPull}
+              onDismiss={close}
+              onError={() => {
+                setError(t.files.preview.imageDecodeFailed);
+                setPhase("error");
+              }}
+            />
           )}
 
-          {photo && steps.prev && <button type="button" className="file-preview-step prev" aria-label={t.files.preview.prevImage} onClick={() => step(-1)}>‹</button>}
-          {photo && steps.next && <button type="button" className="file-preview-step next" aria-label={t.files.preview.nextImage} onClick={() => step(1)}>›</button>}
+          {photo && steps.prev && (
+            <button
+              type="button"
+              className="file-preview-step prev"
+              aria-label={t.files.preview.prevImage}
+              onClick={() => step(-1)}
+            >
+              ‹
+            </button>
+          )}
+          {photo && steps.next && (
+            <button
+              type="button"
+              className="file-preview-step next"
+              aria-label={t.files.preview.nextImage}
+              onClick={() => step(1)}
+            >
+              ›
+            </button>
+          )}
 
           {phase === "ready" && kind === "video" && (
-            <video key={`${path}#${attempt}`} className="file-preview-video" data-testid="file-preview-video"
-              aria-label={t.files.preview.play(name)} src={api.documentMediaUrl(path)} controls playsInline preload="metadata"
-              onError={() => { setError(t.files.preview.videoFailed); setPhase("error"); }} />
+            <video
+              key={`${path}#${attempt}`}
+              className="file-preview-video"
+              data-testid="file-preview-video"
+              aria-label={t.files.preview.play(name)}
+              src={api.documentMediaUrl(path)}
+              controls
+              playsInline
+              preload="metadata"
+              onError={() => {
+                setError(t.files.preview.videoFailed);
+                setPhase("error");
+              }}
+            />
           )}
 
           {phase === "ready" && kind === "audio" && (
             <div className="file-preview-audio">
               <span className="file-preview-audio-name">{name}</span>
-              <audio key={`${path}#${attempt}`} data-testid="file-preview-audio" aria-label={t.files.preview.play(name)} src={api.documentMediaUrl(path)} controls preload="metadata"
-                onError={() => { setError(t.files.preview.audioFailed); setPhase("error"); }} />
+              <audio
+                key={`${path}#${attempt}`}
+                data-testid="file-preview-audio"
+                aria-label={t.files.preview.play(name)}
+                src={api.documentMediaUrl(path)}
+                controls
+                preload="metadata"
+                onError={() => {
+                  setError(t.files.preview.audioFailed);
+                  setPhase("error");
+                }}
+              />
             </div>
           )}
 
@@ -382,10 +540,20 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
                   {t.files.preview.textTruncated}
                 </p>
               )}
-              {markdown && !sourceView ? <article className="document-reading" data-testid="file-preview-markdown">
-                <Markdown source={text} document onOpenLink={url => void openLink(url)} onOpenFile={openFile}/>
-                {refs.length > 0 && <div className="file-cards">{refs.map(ref => <FileCard key={ref.path} {...ref} onOpen={openFile}/>)}</div>}
-              </article> : <pre data-testid="file-preview-text">{text}</pre>}
+              {markdown && !sourceView ? (
+                <article className="document-reading" data-testid="file-preview-markdown">
+                  <Markdown source={text} document onOpenLink={(url) => void openLink(url)} onOpenFile={openFile} />
+                  {refs.length > 0 && (
+                    <div className="file-cards">
+                      {refs.map((ref) => (
+                        <FileCard key={ref.path} {...ref} onOpen={openFile} />
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ) : (
+                <pre data-testid="file-preview-text">{text}</pre>
+              )}
             </div>
           )}
 
@@ -414,7 +582,12 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
         <footer className="file-preview-foot">
           {raster && pageCount > 0 && (
             <div className="file-preview-pager" role="group" aria-label={t.files.preview.pager}>
-              <button type="button" className="ghost" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+              >
                 {t.files.preview.prevPage}
               </button>
               <span className="muted tiny" data-testid="file-preview-pageno">
@@ -432,7 +605,11 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
             </div>
           )}
           {truncated && pageCount > 0 && <span className="muted tiny">{t.files.preview.truncated}</span>}
-          {browserNote && <span className="muted tiny" role="status">{browserNote}</span>}
+          {browserNote && (
+            <span className="muted tiny" role="status">
+              {browserNote}
+            </span>
+          )}
           <span className="spacer" />
           {onConvert && (kind === "word" || kind === "excel" || kind === "ppt") && (
             <button type="button" className="ghost" onClick={() => onConvert(path, "pdf")}>
@@ -441,11 +618,22 @@ export function FilePreview({ path: initialPath, onClose, onOpenLink, onOpenInBr
           )}
           {actions}
           {html && phase === "ready" && (
-            <button type="button" className="ghost" onClick={() => void openInBrowser()} data-testid="file-preview-open-browser">
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => void openInBrowser()}
+              data-testid="file-preview-open-browser"
+            >
               {t.files.preview.openInBrowser}
             </button>
           )}
-          <a className="primary" href={api.downloadUrl(path)} download={name} onClick={onDownloadClick} data-testid="file-preview-download">
+          <a
+            className="primary"
+            href={api.downloadUrl(path)}
+            download={name}
+            onClick={onDownloadClick}
+            data-testid="file-preview-download"
+          >
             {t.files.preview.download}
           </a>
         </footer>

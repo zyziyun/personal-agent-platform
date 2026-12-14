@@ -2,7 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** Frames currently loaded, as a single string (works across origins). */
 function frameUrls(page: Page): string {
-  return page.frames().map((f) => f.url()).join(" ");
+  return page
+    .frames()
+    .map((f) => f.url())
+    .join(" ");
 }
 
 /** Wait for the authenticated shell. Works on desktop and mobile. */
@@ -70,7 +73,12 @@ test.describe("workspace navigation", () => {
 
   test("composer has no model control and the config page owns the model", async ({ page }) => {
     await ensureApp(page);
-    if (await page.locator(".bottom-nav button", { hasText: "新建" }).isVisible().catch(() => false)) {
+    if (
+      await page
+        .locator(".bottom-nav button", { hasText: "新建" })
+        .isVisible()
+        .catch(() => false)
+    ) {
       await page.locator(".bottom-nav button", { hasText: "新建" }).click();
     } else {
       await page.getByRole("button", { name: "＋ 新建会话" }).click();
@@ -93,7 +101,9 @@ test.describe("workspace navigation", () => {
 test.describe("layout sanity", () => {
   test("no horizontal overflow on the chat view", async ({ page }) => {
     await ensureApp(page);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
@@ -103,7 +113,9 @@ test.describe("layout sanity", () => {
     await expect(tabs).toBeVisible();
     const metrics = await tabs.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(metrics.client).toBeGreaterThan(0);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     expect(overflow).toBeLessThanOrEqual(1);
   });
 });

@@ -52,9 +52,14 @@ function initialLocale(): { locale: Locale; chosen: boolean } {
   try {
     const value = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (isLocale(value)) return { locale: value, chosen: true };
-  } catch { /* private mode: no stored choice */ }
+  } catch {
+    /* private mode: no stored choice */
+  }
   const nav = globalThis.navigator;
-  return { locale: systemLocale(nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []), chosen: false };
+  return {
+    locale: systemLocale(nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []),
+    chosen: false,
+  };
 }
 
 const initial = initialLocale();
@@ -68,16 +73,28 @@ export const t: Messages = LOCALES[locale];
 const SYNCED_KEY = "pa.locale.synced";
 /** Whether this console has already told the account its language (it does so once). */
 export function localeSynced(): boolean {
-  try { return globalThis.localStorage?.getItem(SYNCED_KEY) === "1"; } catch { return false; }
+  try {
+    return globalThis.localStorage?.getItem(SYNCED_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 export function markLocaleSynced(): void {
-  try { localStorage.setItem(SYNCED_KEY, "1"); } catch { /* private mode: the control plane still takes it only once */ }
+  try {
+    localStorage.setItem(SYNCED_KEY, "1");
+  } catch {
+    /* private mode: the control plane still takes it only once */
+  }
 }
 
 /** Store a language and reload into it. */
 export function setLocale(next: Locale): void {
   if (next === locale) return;
-  try { localStorage.setItem(STORAGE_KEY, next); } catch { /* private mode: nothing to remember */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    /* private mode: nothing to remember */
+  }
   location.reload();
 }
 

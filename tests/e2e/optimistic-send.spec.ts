@@ -1,7 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockConsole } from "./mock-api";
 
-const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000020000000108020000007b40e8dd0000000f49444154789c63f8cfc0c0b0200000079101f0e7755c1d0000000049454e44ae426082", "hex");
+const PNG = Buffer.from(
+  "89504e470d0a1a0a0000000d49484452000000020000000108020000007b40e8dd0000000f49444154789c63f8cfc0c0b0200000079101f0e7755c1d0000000049454e44ae426082",
+  "hex",
+);
 type Row = Record<string, unknown>;
 
 /** A console whose task submissions and uploads answer only when the test lets them. */
@@ -11,7 +14,9 @@ async function setup(page: Page, opts: { pollFirst?: boolean } = {}) {
   const bodies: Row[] = [];
   const gates: Array<() => void> = [];
   const uploadGates: Array<() => void> = [];
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", version: `v${rows.length}`, tasks: rows, nextBefore: null } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", version: `v${rows.length}`, tasks: rows, nextBefore: null } }),
+  );
   await page.route("**/api/documents/image*", (r) => r.fulfill({ contentType: "image/png", body: PNG }));
   await page.route("**/api/sandbox/upload*", async (r) => {
     const name = JSON.parse(r.request().postData() ?? "{}").name as string;
@@ -21,7 +26,23 @@ async function setup(page: Page, opts: { pollFirst?: boolean } = {}) {
   await page.route("**/api/tasks", async (r) => {
     const body = r.request().postDataJSON() as Row;
     bodies.push(body);
-    const task = { id: `task-${bodies.length}`, revision: 1, title: String(body.text) || "附件", text: body.text, conversationId: `c-${bodies.length}`, status: "planning", result: null, error: null, attachments: body.attachments, relatedTaskId: body.relatedTaskId, dependencies: [], approvals: 0, createdAt: Date.now(), completedAt: null, clientMessageId: body.clientMessageId };
+    const task = {
+      id: `task-${bodies.length}`,
+      revision: 1,
+      title: String(body.text) || "附件",
+      text: body.text,
+      conversationId: `c-${bodies.length}`,
+      status: "planning",
+      result: null,
+      error: null,
+      attachments: body.attachments,
+      relatedTaskId: body.relatedTaskId,
+      dependencies: [],
+      approvals: 0,
+      createdAt: Date.now(),
+      completedAt: null,
+      clientMessageId: body.clientMessageId,
+    };
     // The poll may know the task before the answer arrives.
     if (opts.pollFirst) rows.push(task);
     await new Promise<void>((go) => gates.push(go));
@@ -30,13 +51,18 @@ async function setup(page: Page, opts: { pollFirst?: boolean } = {}) {
   });
   await page.goto("/");
   await expect(page.locator(".boot-cover")).toHaveCount(0, { timeout: 60_000 });
-  const release = async (list: Array<() => void>) => { await expect.poll(() => list.length).toBeGreaterThan(0); list.shift()!(); };
+  const release = async (list: Array<() => void>) => {
+    await expect.poll(() => list.length).toBeGreaterThan(0);
+    list.shift()!();
+  };
   return { rows, bodies, answer: () => release(gates), finishUpload: () => release(uploadGates) };
 }
 
 const box = (page: Page) => page.getByRole("textbox", { name: "消息", exact: true });
 
-test("a sent message is on screen at once, the composer free, and its task takes its place without a second copy", async ({ page }, info) => {
+test("a sent message is on screen at once, the composer free, and its task takes its place without a second copy", async ({
+  page,
+}, info) => {
   const { bodies, answer } = await setup(page);
   await box(page).fill("帮我查明天的天气");
   await page.getByRole("button", { name: "发送", exact: true }).click();
@@ -54,7 +80,9 @@ test("a sent message is on screen at once, the composer free, and its task takes
   expect(bodies).toHaveLength(1);
 });
 
-test("a picture still uploading goes with the message, and messages reach the server in the order they were sent", async ({ page }, info) => {
+test("a picture still uploading goes with the message, and messages reach the server in the order they were sent", async ({
+  page,
+}, info) => {
   const { bodies, answer, finishUpload } = await setup(page);
   await page.getByTestId("attachment-input").setInputFiles({ name: "截图.png", mimeType: "image/png", buffer: PNG });
   await box(page).fill("看看这张");
@@ -72,7 +100,10 @@ test("a picture still uploading goes with the message, and messages reach the se
   expect(bodies).toEqual([]);
   await finishUpload();
   await expect.poll(() => bodies.length).toBe(1);
-  expect(bodies[0]).toMatchObject({ text: "看看这张", attachments: [{ path: "/home/gem/workspace/uploads/截图.png", kind: "image" }] });
+  expect(bodies[0]).toMatchObject({
+    text: "看看这张",
+    attachments: [{ path: "/home/gem/workspace/uploads/截图.png", kind: "image" }],
+  });
   await answer();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toMatchObject({ text: "顺便提醒我下午开会" });

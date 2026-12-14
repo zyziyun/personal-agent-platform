@@ -1,4 +1,4 @@
-import type { cards as zh } from '../zh/cards';
+import type { cards as zh } from "../zh/cards";
 
 export const cards: typeof zh = {
   map: {
@@ -32,7 +32,8 @@ export const cards: typeof zh = {
     copyFailed: "コピーできませんでした",
     ask: "あなたへの質問",
     imageFailed: (name: string) => `画像を表示できません：${name}`,
-    mediaFailed: "現在再生できません（ファイルが移動したか、このブラウザが形式に対応していない可能性があります）。上のタイトルをタップしてプレビューまたはダウンロードしてください。",
+    mediaFailed:
+      "現在再生できません（ファイルが移動したか、このブラウザが形式に対応していない可能性があります）。上のタイトルをタップしてプレビューまたはダウンロードしてください。",
   },
   compare: {
     label: "補正前後の比較",

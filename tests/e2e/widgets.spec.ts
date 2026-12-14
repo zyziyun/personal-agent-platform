@@ -34,38 +34,71 @@ const WIDGET_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>bod
 const block = (spec: unknown) => `\`\`\`widget\n${JSON.stringify(spec)}\n\`\`\``;
 
 function task(result: string) {
-  return { id: "task-1", revision: 1, title: "查航班", text: "看看航班", conversationId: "child-1", status: "completed", result, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
+  return {
+    id: "task-1",
+    revision: 1,
+    title: "查航班",
+    text: "看看航班",
+    conversationId: "child-1",
+    status: "completed",
+    result,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
 }
 
 async function setup(page: Page, result: string, opts: { ticketFails?: boolean } = {}) {
   await mockConsole(page, { conversations: [] });
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task(result)], nextBefore: null } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task(result)], nextBefore: null } }),
+  );
   const tickets: string[] = [];
-  await page.route((url) => url.pathname === "/api/workspace/ticket", async (r) => {
-    const { next } = JSON.parse(r.request().postData() ?? "{}") as { next: string };
-    tickets.push(next);
-    if (opts.ticketFails) return r.fulfill({ status: 503, json: { error: "unavailable", message: "down" } });
-    return r.fulfill({ json: { ticket: "t", origin: WORKSPACE, url: `${WORKSPACE}${next}?ticket=t`, expiresAt: Date.now() + 60_000 } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/workspace/ticket",
+    async (r) => {
+      const { next } = JSON.parse(r.request().postData() ?? "{}") as { next: string };
+      tickets.push(next);
+      if (opts.ticketFails) return r.fulfill({ status: 503, json: { error: "unavailable", message: "down" } });
+      return r.fulfill({
+        json: { ticket: "t", origin: WORKSPACE, url: `${WORKSPACE}${next}?ticket=t`, expiresAt: Date.now() + 60_000 },
+      });
+    },
+  );
   await page.route(`${WORKSPACE}/**`, (r) => r.fulfill({ contentType: "text/html", body: WIDGET_HTML }));
   const aiCalls: unknown[] = [];
-  await page.route((url) => url.pathname === "/api/widgets/ai", (r) => {
-    aiCalls.push(JSON.parse(r.request().postData() ?? "{}"));
-    return r.fulfill({ json: { text: "准点", model: "test-model" } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/widgets/ai",
+    (r) => {
+      aiCalls.push(JSON.parse(r.request().postData() ?? "{}"));
+      return r.fulfill({ json: { text: "准点", model: "test-model" } });
+    },
+  );
   const sent: string[] = [];
-  await page.route((url) => url.pathname === "/api/tasks", (r) => {
-    if (r.request().method() === "POST") sent.push(r.request().postData() ?? "");
-    return r.fallback();
-  });
+  await page.route(
+    (url) => url.pathname === "/api/tasks",
+    (r) => {
+      if (r.request().method() === "POST") sent.push(r.request().postData() ?? "");
+      return r.fallback();
+    },
+  );
   await page.goto("/");
   await page.locator(".bubble").first().waitFor({ timeout: 60_000 });
   await expect(page.locator(".boot-cover")).toHaveCount(0, { timeout: 60_000 });
   return { tickets, aiCalls, sent };
 }
 
-test("a ```widget block runs the published component: sized by it, themed, its AI call answered, its text put in the composer unsent", async ({ page }, info) => {
-  const { tickets, aiCalls, sent } = await setup(page, `今天的航班：\n\n${block({ component: "flight-board", data: { flights: [{ no: "UA 857" }, { no: "CA 986" }] }, title: "航班看板" })}\n\n祝顺利。`);
+test("a ```widget block runs the published component: sized by it, themed, its AI call answered, its text put in the composer unsent", async ({
+  page,
+}, info) => {
+  const { tickets, aiCalls, sent } = await setup(
+    page,
+    `今天的航班：\n\n${block({ component: "flight-board", data: { flights: [{ no: "UA 857" }, { no: "CA 986" }] }, title: "航班看板" })}\n\n祝顺利。`,
+  );
   const card = page.locator(".widget-card");
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute("aria-label", "组件：航班看板");
@@ -80,7 +113,10 @@ test("a ```widget block runs the published component: sized by it, themed, its A
   await expect(frame.locator("#who")).toHaveText("user:owner locale:zh-CN");
   expect(tickets).toEqual(["/widgets/flight-board/"]);
   const iframe = card.locator("iframe");
-  await expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms");
+  await expect(iframe).toHaveAttribute(
+    "sandbox",
+    "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms",
+  );
   await expect(card.locator(".widget-status")).toHaveCount(0);
   // The frame said how tall it is.
   await expect.poll(async () => Math.round((await iframe.boundingBox())!.height)).toBe(240);
@@ -88,7 +124,9 @@ test("a ```widget block runs the published component: sized by it, themed, its A
   // The theme reaches the frame as concrete values, and follows a switch.
   await expect(frame.locator("#accent")).toHaveText(/^accent:#[0-9a-f]{6}$/i);
   const next = (await frame.locator("#mode").textContent()) === "mode:light" ? "dark" : "light";
-  await page.evaluate((mode) => { document.documentElement.dataset.theme = mode; }, next);
+  await page.evaluate((mode) => {
+    document.documentElement.dataset.theme = mode;
+  }, next);
   await expect(frame.locator("#mode")).toHaveText(`mode:${next}`);
 
   // An AI call goes to the console's API under the component's name, and its answer comes back.
@@ -104,7 +142,9 @@ test("a ```widget block runs the published component: sized by it, themed, its A
   await expect(composer).toBeFocused();
   expect(sent).toEqual([]);
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await card.scrollIntoViewIfNeeded();
   await card.screenshot({ path: info.outputPath("widget.png") });
 
@@ -114,7 +154,11 @@ test("a ```widget block runs the published component: sized by it, themed, its A
 });
 
 test("a widget that cannot load says so and still shows its data; a bad block stays code", async ({ page }) => {
-  await setup(page, `${block({ component: "flight-board", data: { flights: [{ no: "UA 857" }] } })}\n\n\`\`\`widget\n{"component": "Bad Name"}\n\`\`\``, { ticketFails: true });
+  await setup(
+    page,
+    `${block({ component: "flight-board", data: { flights: [{ no: "UA 857" }] } })}\n\n\`\`\`widget\n{"component": "Bad Name"}\n\`\`\``,
+    { ticketFails: true },
+  );
   const card = page.locator(".widget-card");
   await expect(card).toHaveCount(1);
   await expect(card.getByRole("status")).toHaveText("这个组件暂时无法显示");
@@ -123,7 +167,9 @@ test("a widget that cannot load says so and still shows its data; a bad block st
   await expect(card.locator("pre")).toContainText('"UA 857"');
   // The invalid block is an ordinary code block in the same message.
   await expect(page.locator(".bubble pre").filter({ hasText: "Bad Name" })).toHaveCount(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 /** A widget written against the real runtime the server injects (window.pa), served with the server's CSP. */
@@ -139,19 +185,57 @@ const RUNTIME_WIDGET = `<!doctype html><html><head><meta charset="utf-8"><title>
   document.getElementById("more").onclick = () => { const p = document.createElement("div"); p.style.height = "300px"; p.id = "tall"; document.body.appendChild(p); };
 </script></body></html>`;
 
-test("the server's injected runtime drives the card: data, theme variables, AI, decisions, fetch, send and its own height", async ({ page }) => {
+test("the server's injected runtime drives the card: data, theme variables, AI, decisions, fetch, send and its own height", async ({
+  page,
+}) => {
   const { injectRuntime } = await import("../../src/control/widgets.js");
   await mockConsole(page, { conversations: [] });
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task(`看板：\n\n${block({ component: "board", data: { items: ["甲", "乙"] } })}`)], nextBefore: null } }));
-  await page.route((url) => url.pathname === "/api/workspace/ticket", (r) => r.fulfill({ json: { ticket: "t", origin: WORKSPACE, url: `${WORKSPACE}/widgets/board/`, expiresAt: Date.now() + 60_000 } }));
-  await page.route(`${WORKSPACE}/**`, (r) => r.fulfill({
-    contentType: "text/html; charset=utf-8",
-    headers: { "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" },
-    body: injectRuntime(RUNTIME_WIDGET, { items: ["example"] }),
-  }));
-  await page.route((url) => url.pathname === "/api/widgets/ai", (r) => r.fulfill({ json: { text: '{"ok":"yes"}', json: { ok: "yes" }, model: "m" } }));
-  await page.route((url) => url.pathname === "/api/widgets/decide", (r) => r.fulfill({ json: { choice: r.request().postDataJSON().options.b ? "b" : "?", confident: true, confidence: 0.9, probabilities: { a: 0.1, b: 0.9 } } }));
-  await page.route((url) => url.pathname === "/api/widgets/fetch", (r) => r.fulfill({ status: 403, json: { error: "BLOCKED", message: "Only public web addresses can be fetched" } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({
+      json: {
+        mode: "tasks",
+        tasks: [task(`看板：\n\n${block({ component: "board", data: { items: ["甲", "乙"] } })}`)],
+        nextBefore: null,
+      },
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/workspace/ticket",
+    (r) =>
+      r.fulfill({
+        json: { ticket: "t", origin: WORKSPACE, url: `${WORKSPACE}/widgets/board/`, expiresAt: Date.now() + 60_000 },
+      }),
+  );
+  await page.route(`${WORKSPACE}/**`, (r) =>
+    r.fulfill({
+      contentType: "text/html; charset=utf-8",
+      headers: {
+        "content-security-policy":
+          "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
+      },
+      body: injectRuntime(RUNTIME_WIDGET, { items: ["example"] }),
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/widgets/ai",
+    (r) => r.fulfill({ json: { text: '{"ok":"yes"}', json: { ok: "yes" }, model: "m" } }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/widgets/decide",
+    (r) =>
+      r.fulfill({
+        json: {
+          choice: r.request().postDataJSON().options.b ? "b" : "?",
+          confident: true,
+          confidence: 0.9,
+          probabilities: { a: 0.1, b: 0.9 },
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/widgets/fetch",
+    (r) => r.fulfill({ status: 403, json: { error: "BLOCKED", message: "Only public web addresses can be fetched" } }),
+  );
   await page.goto("/");
   // The app's boot cover sits over everything until it lifts; clicks inside the frame would land on it.
   await page.locator(".bubble").first().waitFor({ timeout: 60_000 });
@@ -164,14 +248,19 @@ test("the server's injected runtime drives the card: data, theme variables, AI, 
   const settled = async () => {
     let last = "";
     let height = 0;
-    await expect.poll(async () => {
-      const box = (await iframe.boundingBox())!;
-      const now = `${Math.round(box.y)}:${Math.round(box.height)}`;
-      const same = now === last;
-      last = now;
-      height = box.height;
-      return same;
-    }, { intervals: [400] }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const box = (await iframe.boundingBox())!;
+          const now = `${Math.round(box.y)}:${Math.round(box.height)}`;
+          const same = now === last;
+          last = now;
+          height = box.height;
+          return same;
+        },
+        { intervals: [400] },
+      )
+      .toBe(true);
     return height;
   };
   const before = await settled();

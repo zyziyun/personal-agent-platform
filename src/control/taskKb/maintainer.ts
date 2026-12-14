@@ -6,7 +6,17 @@ import type { CodexSessionLike } from "../codex/manager.js";
 import type { SandboxContainer } from "../sandbox/container.js";
 import type { SandboxIdleState } from "../sandbox/idle.js";
 import { randomId } from "../auth/passwords.js";
-import { applyKbAnswer, ensureDomains, KB_CERTAINTIES, KB_KINDS, KB_LIMITS, KB_RELS, wikiIneligible, type KbAnswer, type KbShare } from "./kernel.js";
+import {
+  applyKbAnswer,
+  ensureDomains,
+  KB_CERTAINTIES,
+  KB_KINDS,
+  KB_LIMITS,
+  KB_RELS,
+  wikiIneligible,
+  type KbAnswer,
+  type KbShare,
+} from "./kernel.js";
 import type { SharedKbs } from "./shared.js";
 import { getKbNode, kbEnabled, searchKb } from "./read.js";
 import { sandboxKbFiles } from "./gateway.js";
@@ -50,10 +60,38 @@ const BACKFILL_KEY = "task_kb.backfill_v1";
 const PROJECTION_DIRTY = "task_kb.projection_dirty";
 const PRIORITY: Record<string, number> = { wrong: 0, correct: 1, outdated: 2, add: 3 };
 
-interface TaskRow { id: string; title: string; input_text: string; result: string | null; status: string; schedule_id: string | null; merged_into: string | null; plan_json: string | null; turn_id: string | null; created_at: number; completed_at: number | null }
-interface PacketRow { id: string; kind: "extract" | "propose"; type: string | null; task_id: string | null; target: string | null; payload_json: string; attempts: number; created_at: number }
+interface TaskRow {
+  id: string;
+  title: string;
+  input_text: string;
+  result: string | null;
+  status: string;
+  schedule_id: string | null;
+  merged_into: string | null;
+  plan_json: string | null;
+  turn_id: string | null;
+  created_at: number;
+  completed_at: number | null;
+}
+interface PacketRow {
+  id: string;
+  kind: "extract" | "propose";
+  type: string | null;
+  task_id: string | null;
+  target: string | null;
+  payload_json: string;
+  attempts: number;
+  created_at: number;
+}
 
-const clip = (s: unknown, n: number) => { const c = [...String(s ?? "").replace(/\s+/g, " ").trim()]; return c.length > n ? c.slice(0, n - 1).join("") + "…" : c.join(""); };
+const clip = (s: unknown, n: number) => {
+  const c = [
+    ...String(s ?? "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ];
+  return c.length > n ? c.slice(0, n - 1).join("") + "…" : c.join("");
+};
 const day = (ts: number | null) => (ts ? new Date(ts).toISOString().slice(0, 16).replace("T", " ") : "?");
 
 export const MAINTAINER_INSTRUCTIONS = `You are the knowledge maintainer of one person's personal knowledge base inside Personal Agent. You are the only one who decides what it holds. You read finished tasks and proposals from agents, and you answer with one JSON change list; the control plane checks every item and writes it. You cannot write any other way and must not try to.
@@ -97,10 +135,17 @@ export class TaskKbMaintainer {
     this.#log = deps.log.child("kb-maintainer");
   }
 
-  get #owner(): string { return this.#d.cfg.runtimeUserId ?? "owner_1"; }
+  get #owner(): string {
+    return this.#d.cfg.runtimeUserId ?? "owner_1";
+  }
   /** The account's name, as the knowledge it keeps calls this person. */
   #username(): string {
-    return (this.#d.db.prepare("SELECT username FROM owners WHERE id=?").get(this.#owner) as { username: string } | undefined)?.username ?? this.#owner;
+    return (
+      (
+        this.#d.db.prepare("SELECT username FROM owners WHERE id=?").get(this.#owner) as
+          { username: string } | undefined
+      )?.username ?? this.#owner
+    );
   }
 
   /** Begin: the owner's one-off look back, then whatever is already waiting. */
@@ -109,8 +154,13 @@ export class TaskKbMaintainer {
     ensureDomains(db, this.#owner);
     if (!cfg.memberRuntime && getMeta(db, BACKFILL_KEY) === null) {
       const since = Date.now() - BACKFILL_DAYS * 86_400_000;
-      const rows = (db.prepare("SELECT t.* FROM tasks t JOIN conversations c ON c.id=t.conversation_id WHERE c.owner_id=? AND t.status='completed' AND COALESCE(t.completed_at,t.created_at)>=? ORDER BY COALESCE(t.completed_at,t.created_at)")
-        .all(this.#owner, since) as unknown as TaskRow[]).filter((t) => this.#worthReading(t));
+      const rows = (
+        db
+          .prepare(
+            "SELECT t.* FROM tasks t JOIN conversations c ON c.id=t.conversation_id WHERE c.owner_id=? AND t.status='completed' AND COALESCE(t.completed_at,t.created_at)>=? ORDER BY COALESCE(t.completed_at,t.created_at)",
+          )
+          .all(this.#owner, since) as unknown as TaskRow[]
+      ).filter((t) => this.#worthReading(t));
       for (const t of rows) this.#enqueueExtract(t.id, t.completed_at ?? t.created_at);
       setMeta(db, BACKFILL_KEY, String(Date.now()));
       this.#log.info("knowledge backfill queued", { tasks: rows.length, days: BACKFILL_DAYS });
@@ -129,11 +179,18 @@ export class TaskKbMaintainer {
     try {
       const row = this.#d.db.prepare("SELECT * FROM tasks WHERE id=?").get(taskId) as TaskRow | undefined;
       if (!row || !kbEnabled(this.#d.db) || !this.#worthReading(row)) return;
-      if (this.#d.db.prepare("SELECT 1 FROM kb_packets WHERE owner_id=? AND kind='extract' AND task_id=? AND status='pending'").get(this.#owner, taskId)) return;
+      if (
+        this.#d.db
+          .prepare("SELECT 1 FROM kb_packets WHERE owner_id=? AND kind='extract' AND task_id=? AND status='pending'")
+          .get(this.#owner, taskId)
+      )
+        return;
       this.#enqueueExtract(taskId, Date.now());
       this.nudge(false);
     } catch (err) {
-      this.#log.warn("task not queued for the knowledge base", { error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("task not queued for the knowledge base", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -144,15 +201,36 @@ export class TaskKbMaintainer {
   }
 
   #enqueueExtract(taskId: string, at: number): void {
-    this.#d.db.prepare("INSERT INTO kb_packets (id, owner_id, kind, task_id, payload_json, created_at) VALUES (?,?,?,?,?,?)").run(randomId("kbp"), this.#owner, "extract", taskId, "{}", at);
+    this.#d.db
+      .prepare("INSERT INTO kb_packets (id, owner_id, kind, task_id, payload_json, created_at) VALUES (?,?,?,?,?,?)")
+      .run(randomId("kbp"), this.#owner, "extract", taskId, "{}", at);
   }
 
   /** Chat, scheduled runs and the daily feed teach nothing; neither does a task that used no tools. */
   #worthReading(t: TaskRow): boolean {
     if (t.status !== "completed" || t.schedule_id || t.merged_into) return false;
-    if (t.plan_json) { try { if ((JSON.parse(t.plan_json) as { answeredBy?: unknown }).answeredBy) return false; } catch { /* a plan that does not parse says nothing either way */ } }
-    const turns = [t.turn_id, ...(this.#d.db.prepare("SELECT turn_id FROM tasks WHERE merged_into=?").all(t.id) as Array<{ turn_id: string | null }>).map((r) => r.turn_id)].filter(Boolean);
-    return turns.some((turn) => this.#d.db.prepare("SELECT 1 FROM events WHERE turn_id=? AND type='item/completed' AND (payload LIKE '%\"type\":\"mcpToolCall\"%' OR payload LIKE '%\"type\":\"commandExecution\"%' OR payload LIKE '%\"type\":\"webSearch\"%' OR payload LIKE '%\"type\":\"fileChange\"%') LIMIT 1").get(turn));
+    if (t.plan_json) {
+      try {
+        if ((JSON.parse(t.plan_json) as { answeredBy?: unknown }).answeredBy) return false;
+      } catch {
+        /* a plan that does not parse says nothing either way */
+      }
+    }
+    const turns = [
+      t.turn_id,
+      ...(
+        this.#d.db.prepare("SELECT turn_id FROM tasks WHERE merged_into=?").all(t.id) as Array<{
+          turn_id: string | null;
+        }>
+      ).map((r) => r.turn_id),
+    ].filter(Boolean);
+    return turns.some((turn) =>
+      this.#d.db
+        .prepare(
+          'SELECT 1 FROM events WHERE turn_id=? AND type=\'item/completed\' AND (payload LIKE \'%"type":"mcpToolCall"%\' OR payload LIKE \'%"type":"commandExecution"%\' OR payload LIKE \'%"type":"webSearch"%\' OR payload LIKE \'%"type":"fileChange"%\') LIMIT 1',
+        )
+        .get(turn),
+    );
   }
 
   /**
@@ -161,9 +239,15 @@ export class TaskKbMaintainer {
    * which fills the gaps in between.
    */
   #pending(): PacketRow[] {
-    const rows = this.#d.db.prepare("SELECT * FROM kb_packets WHERE owner_id=? AND status='pending' ORDER BY created_at").all(this.#owner) as unknown as PacketRow[];
-    return rows.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "propose" ? -1 : 1) || (PRIORITY[a.type ?? ""] ?? 9) - (PRIORITY[b.type ?? ""] ?? 9)
-      || (a.kind === "extract" ? b.created_at - a.created_at : a.created_at - b.created_at));
+    const rows = this.#d.db
+      .prepare("SELECT * FROM kb_packets WHERE owner_id=? AND status='pending' ORDER BY created_at")
+      .all(this.#owner) as unknown as PacketRow[];
+    return rows.sort(
+      (a, b) =>
+        (a.kind === b.kind ? 0 : a.kind === "propose" ? -1 : 1) ||
+        (PRIORITY[a.type ?? ""] ?? 9) - (PRIORITY[b.type ?? ""] ?? 9) ||
+        (a.kind === "extract" ? b.created_at - a.created_at : a.created_at - b.created_at),
+    );
   }
 
   #schedule(ms: number): void {
@@ -172,7 +256,10 @@ export class TaskKbMaintainer {
     if (this.#timer && this.#due <= due) return;
     if (this.#timer) clearTimeout(this.#timer);
     this.#due = due;
-    this.#timer = setTimeout(() => { this.#timer = null; void this.run(); }, ms);
+    this.#timer = setTimeout(() => {
+      this.#timer = null;
+      void this.run();
+    }, ms);
     this.#timer.unref?.();
   }
 
@@ -190,8 +277,14 @@ export class TaskKbMaintainer {
   async run(): Promise<number> {
     if (this.#running || this.#stopped || !this.#d.codex.maintainKb || !kbEnabled(this.#d.db)) return 0;
     const pending = this.#pending();
-    if (!pending.length) { await this.#project(); return 0; }
-    if (!(await this.#canRun())) { this.#schedule(RETRY_MS); return 0; }
+    if (!pending.length) {
+      await this.#project();
+      return 0;
+    }
+    if (!(await this.#canRun())) {
+      this.#schedule(RETRY_MS);
+      return 0;
+    }
     this.#running = true;
     let settled = 0;
     try {
@@ -224,13 +317,20 @@ export class TaskKbMaintainer {
   }
 
   #proposalMaterial(p: PacketRow): string {
-    const payload = JSON.parse(p.payload_json) as { text?: string; reason?: string; evidence?: Array<{ path?: string | null; url?: string | null; excerpt?: string }> };
+    const payload = JSON.parse(p.payload_json) as {
+      text?: string;
+      reason?: string;
+      evidence?: Array<{ path?: string | null; url?: string | null; excerpt?: string }>;
+    };
     const node = p.target ? getKbNode(this.#d.db, this.#owner, p.target) : null;
     return [
       `### Packet ${p.id}: a ${p.type} proposal from task ${p.task_id} (${day(p.created_at)})`,
       `Proposal: ${payload.text ?? ""}${payload.reason ? `\nReason: ${payload.reason}` : ""}`,
       `Evidence (already checked to exist; cite it with task ${p.task_id} and the same quote and path or url):`,
-      ...(payload.evidence ?? []).map((e) => `- quote: ${JSON.stringify(e.excerpt)}${e.path ? ` · path: ${e.path}` : ""}${e.url ? ` · url: ${e.url}` : ""}`),
+      ...(payload.evidence ?? []).map(
+        (e) =>
+          `- quote: ${JSON.stringify(e.excerpt)}${e.path ? ` · path: ${e.path}` : ""}${e.url ? ` · url: ${e.url}` : ""}`,
+      ),
       ...(node ? [`The node it is about, as it is now:`, JSON.stringify(node)] : []),
     ].join("\n");
   }
@@ -239,37 +339,88 @@ export class TaskKbMaintainer {
     const { db } = this.#d;
     const t = db.prepare("SELECT * FROM tasks WHERE id=?").get(p.task_id) as TaskRow | undefined;
     if (!t) return `### Packet ${p.id}: task ${p.task_id} no longer exists; reject it.`;
-    const merged = db.prepare("SELECT input_text, turn_id, created_at FROM tasks WHERE merged_into=? ORDER BY created_at").all(t.id) as Array<{ input_text: string; turn_id: string | null; created_at: number }>;
-    const earlier = db.prepare("SELECT processed_at FROM kb_packets WHERE owner_id=? AND kind='extract' AND task_id=? AND status<>'pending' ORDER BY processed_at DESC LIMIT 1").get(this.#owner, t.id) as { processed_at: number } | undefined;
-    const known = db.prepare(`SELECT DISTINCT n.id, n.title FROM kb_sources s JOIN kb_cites x ON x.source_id=s.id JOIN kb_claims c ON c.id=x.item_id JOIN kb_nodes n ON n.id=c.node_id
-      WHERE s.owner_id=? AND s.task_id=? AND n.status='active' LIMIT 20`).all(this.#owner, t.id) as Array<{ id: string; title: string }>;
+    const merged = db
+      .prepare("SELECT input_text, turn_id, created_at FROM tasks WHERE merged_into=? ORDER BY created_at")
+      .all(t.id) as Array<{ input_text: string; turn_id: string | null; created_at: number }>;
+    const earlier = db
+      .prepare(
+        "SELECT processed_at FROM kb_packets WHERE owner_id=? AND kind='extract' AND task_id=? AND status<>'pending' ORDER BY processed_at DESC LIMIT 1",
+      )
+      .get(this.#owner, t.id) as { processed_at: number } | undefined;
+    const known = db
+      .prepare(
+        `SELECT DISTINCT n.id, n.title FROM kb_sources s JOIN kb_cites x ON x.source_id=s.id JOIN kb_claims c ON c.id=x.item_id JOIN kb_nodes n ON n.id=c.node_id
+      WHERE s.owner_id=? AND s.task_id=? AND n.status='active' LIMIT 20`,
+      )
+      .all(this.#owner, t.id) as Array<{ id: string; title: string }>;
     const steps: string[] = [];
     for (const turn of [t.turn_id, ...merged.map((m) => m.turn_id)].filter((x): x is string => !!x)) {
-      for (const { payload } of db.prepare("SELECT payload FROM events WHERE turn_id=? AND type='item/completed' ORDER BY id").all(turn) as Array<{ payload: string }>) {
+      for (const { payload } of db
+        .prepare("SELECT payload FROM events WHERE turn_id=? AND type='item/completed' ORDER BY id")
+        .all(turn) as Array<{ payload: string }>) {
         let item: Record<string, unknown>;
-        try { item = (JSON.parse(payload) as { item?: Record<string, unknown> }).item ?? {}; } catch { continue; }
+        try {
+          item = (JSON.parse(payload) as { item?: Record<string, unknown> }).item ?? {};
+        } catch {
+          continue;
+        }
         const type = String(item.type ?? "");
-        const output = (v: unknown) => { const texts: string[] = []; const walk = (x: unknown) => { if (typeof x === "string") texts.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object") Object.values(x).forEach(walk); }; walk(v); return clip(texts.join(" "), 900); };
-        if (type === "mcpToolCall") steps.push(`tool ${item.server}.${item.tool}(${clip(JSON.stringify(item.arguments ?? {}), 240)}) → ${output(item.result ?? item.error)}`);
-        else if (type === "commandExecution") steps.push(`command ${clip(String(item.command ?? "").replace(/^\/bin\/(ba)?sh -lc /, ""), 240)} → ${clip(item.aggregatedOutput, 700)}`);
-        else if (type === "webSearch") steps.push(`search ${clip(item.query ?? (item.action as { query?: string } | null)?.query, 160)}`);
-        else if (type === "fileChange") steps.push(`edit files ${clip(Array.isArray(item.changes) ? (item.changes as Array<{ path?: string }>).map((c) => c.path).join(", ") : "", 200)}`);
+        const output = (v: unknown) => {
+          const texts: string[] = [];
+          const walk = (x: unknown) => {
+            if (typeof x === "string") texts.push(x);
+            else if (Array.isArray(x)) x.forEach(walk);
+            else if (x && typeof x === "object") Object.values(x).forEach(walk);
+          };
+          walk(v);
+          return clip(texts.join(" "), 900);
+        };
+        if (type === "mcpToolCall")
+          steps.push(
+            `tool ${item.server}.${item.tool}(${clip(JSON.stringify(item.arguments ?? {}), 240)}) → ${output(item.result ?? item.error)}`,
+          );
+        else if (type === "commandExecution")
+          steps.push(
+            `command ${clip(String(item.command ?? "").replace(/^\/bin\/(ba)?sh -lc /, ""), 240)} → ${clip(item.aggregatedOutput, 700)}`,
+          );
+        else if (type === "webSearch")
+          steps.push(`search ${clip(item.query ?? (item.action as { query?: string } | null)?.query, 160)}`);
+        else if (type === "fileChange")
+          steps.push(
+            `edit files ${clip(Array.isArray(item.changes) ? (item.changes as Array<{ path?: string }>).map((c) => c.path).join(", ") : "", 200)}`,
+          );
         else if (type === "agentMessage") steps.push(`said ${clip(item.text, 600)}`);
       }
     }
     // Long tasks keep their opening and, mostly, their end: where things were settled.
     let process = steps.join("\n");
-    if (process.length > TASK_CHARS) process = `${process.slice(0, TASK_CHARS * 0.3)}\n… (middle steps left out) …\n${process.slice(-TASK_CHARS * 0.7)}`;
+    if (process.length > TASK_CHARS)
+      process = `${process.slice(0, TASK_CHARS * 0.3)}\n… (middle steps left out) …\n${process.slice(-TASK_CHARS * 0.7)}`;
     let files = "";
     try {
       const dir = `${this.#d.cfg.sandbox.containerWorkspaceDir}/tasks/${t.id}`;
-      const res = await this.#d.container.execInSandbox(["bash", "-c", `[ -d "$1" ] && cd "$1" && find . -maxdepth 3 -type f -size -5M -printf '%P (%s bytes)\\n' | head -40`, "kb-ls", dir], { timeoutMs: 20_000 });
+      const res = await this.#d.container.execInSandbox(
+        [
+          "bash",
+          "-c",
+          `[ -d "$1" ] && cd "$1" && find . -maxdepth 3 -type f -size -5M -printf '%P (%s bytes)\\n' | head -40`,
+          "kb-ls",
+          dir,
+        ],
+        { timeoutMs: 20_000 },
+      );
       files = res.code === 0 ? res.stdout.trim() : "";
-    } catch { /* no listing: the task's files can still be read by path */ }
+    } catch {
+      /* no listing: the task's files can still be read by path */
+    }
     return [
       `### Packet ${p.id}: finished task ${t.id} "${t.title}" (created ${day(t.created_at)}, finished ${day(t.completed_at)})`,
-      ...(earlier ? [`This task was read before (${day(earlier.processed_at)}) and has been continued since: record what is new.`] : []),
-      ...(known.length ? [`Nodes already citing this task: ${known.map((k) => `${k.title} (${k.id})`).join("; ")}`] : []),
+      ...(earlier
+        ? [`This task was read before (${day(earlier.processed_at)}) and has been continued since: record what is new.`]
+        : []),
+      ...(known.length
+        ? [`Nodes already citing this task: ${known.map((k) => `${k.title} (${k.id})`).join("; ")}`]
+        : []),
       `Request: ${clip(t.input_text, 3000)}`,
       ...merged.map((m) => `Follow-up (${day(m.created_at)}): ${clip(m.input_text, 1200)}`),
       `Result: ${clip(t.result, 6000)}`,
@@ -285,7 +436,15 @@ export class TaskKbMaintainer {
     const out: string[] = [];
     const line = (id: string) => {
       const node = getKbNode(db, this.#owner, id)!;
-      return JSON.stringify({ id: node.id, kind: node.kind, domain: node.domain, title: node.title, summary: node.summary, claims: node.claims.map((c) => ({ id: c.id, text: c.text, certainty: c.certainty })), links: node.links.map((l) => `${l.direction === "out" ? "" : "← "}${l.rel} ${l.title} (${l.node})`) });
+      return JSON.stringify({
+        id: node.id,
+        kind: node.kind,
+        domain: node.domain,
+        title: node.title,
+        summary: node.summary,
+        claims: node.claims.map((c) => ({ id: c.id, text: c.text, certainty: c.certainty })),
+        links: node.links.map((l) => `${l.direction === "out" ? "" : "← "}${l.rel} ${l.title} (${l.node})`),
+      });
     };
     // What is kept about the person themselves is always in view, so each batch adds to it instead of starting over.
     for (const hit of searchKb(db, this.#owner, { domain: "profile", limit: 8 })) {
@@ -295,7 +454,8 @@ export class TaskKbMaintainer {
     for (const p of packets) {
       let query = "";
       if (p.kind === "extract") {
-        const t = db.prepare("SELECT title, input_text, result FROM tasks WHERE id=?").get(p.task_id) as { title: string; input_text: string; result: string | null } | undefined;
+        const t = db.prepare("SELECT title, input_text, result FROM tasks WHERE id=?").get(p.task_id) as
+          { title: string; input_text: string; result: string | null } | undefined;
         query = t ? `${t.title}\n${t.input_text.slice(0, 600)}\n${(t.result ?? "").slice(0, 600)}` : "";
       } else {
         query = (JSON.parse(p.payload_json) as { text?: string }).text ?? "";
@@ -306,13 +466,21 @@ export class TaskKbMaintainer {
         out.push(line(hit.id));
       }
     }
-    return out.length ? `Existing nodes related to this batch:\n${out.join("\n")}` : "Existing nodes related to this batch: none yet.";
+    return out.length
+      ? `Existing nodes related to this batch:\n${out.join("\n")}`
+      : "Existing nodes related to this batch: none yet.";
   }
 
   #wikiCandidates(): string {
-    const rows = this.#d.db.prepare("SELECT id, title, reads FROM kb_nodes WHERE owner_id=? AND status='active' AND wiki_md IS NULL AND wiki_draft IS NULL AND reads>=? ORDER BY reads DESC LIMIT 20").all(this.#owner, KB_LIMITS.wikiReads) as Array<{ id: string; title: string; reads: number }>;
+    const rows = this.#d.db
+      .prepare(
+        "SELECT id, title, reads FROM kb_nodes WHERE owner_id=? AND status='active' AND wiki_md IS NULL AND wiki_draft IS NULL AND reads>=? ORDER BY reads DESC LIMIT 20",
+      )
+      .all(this.#owner, KB_LIMITS.wikiReads) as Array<{ id: string; title: string; reads: number }>;
     const ok = rows.filter((r) => !wikiIneligible(this.#d.db, this.#owner, r.id)).slice(0, 3);
-    return ok.length ? `Wiki candidates (often read; write a wiki page for any that would help as a quick reference): ${ok.map((r) => `${r.title} (${r.id}, read ${r.reads} times)`).join("; ")}` : "No wiki candidates this time.";
+    return ok.length
+      ? `Wiki candidates (often read; write a wiki page for any that would help as a quick reference): ${ok.map((r) => `${r.title} (${r.id}, read ${r.reads} times)`).join("; ")}`
+      : "No wiki candidates this time.";
   }
 
   /**
@@ -333,12 +501,34 @@ export class TaskKbMaintainer {
   async #process(packets: PacketRow[], material: string): Promise<number> {
     const { db } = this.#d;
     const ids = packets.map((p) => p.id);
-    const domains = (db.prepare("SELECT name, description FROM kb_domains WHERE owner_id=? ORDER BY name").all(this.#owner) as Array<{ name: string; description: string }>).map((d) => `${d.name}: ${d.description}`).join("\n");
+    const domains = (
+      db.prepare("SELECT name, description FROM kb_domains WHERE owner_id=? ORDER BY name").all(this.#owner) as Array<{
+        name: string;
+        description: string;
+      }>
+    )
+      .map((d) => `${d.name}: ${d.description}`)
+      .join("\n");
     const shared = this.#d.shared?.();
     const libraries = shared ? shared.librariesOf(this.#owner) : [];
-    const prompt = [`Account: ${this.#username()}`, `Domains:\n${domains}`, this.#related(packets), this.#wikiCandidates(), ...(libraries.length ? [this.#sharing(shared!, libraries)] : []),
-      `Packets to handle (${ids.join(", ")}):`, material, `Now answer with the JSON change list, with a decision for each of ${ids.join(", ")}.`].join("\n\n");
-    const kernel = { db, ownerId: this.#owner, workspaceDir: this.#d.cfg.sandbox.containerWorkspaceDir, readFile: sandboxKbFiles(this.#d.container), packets: ids, libraries };
+    const prompt = [
+      `Account: ${this.#username()}`,
+      `Domains:\n${domains}`,
+      this.#related(packets),
+      this.#wikiCandidates(),
+      ...(libraries.length ? [this.#sharing(shared!, libraries)] : []),
+      `Packets to handle (${ids.join(", ")}):`,
+      material,
+      `Now answer with the JSON change list, with a decision for each of ${ids.join(", ")}.`,
+    ].join("\n\n");
+    const kernel = {
+      db,
+      ownerId: this.#owner,
+      workspaceDir: this.#d.cfg.sandbox.containerWorkspaceDir,
+      readFile: sandboxKbFiles(this.#d.container),
+      packets: ids,
+      libraries,
+    };
     let answer: KbAnswer | null = null;
     let errors: string[] = [];
     let text: string | null = null;
@@ -346,19 +536,44 @@ export class TaskKbMaintainer {
       text = await this.#ask(prompt);
       answer = parseAnswer(text);
       if (!answer) errors = ["the answer was not a JSON object"];
-      else { const r = await applyKbAnswer(kernel, answer); if (r.ok) { this.#share(r.shares); return this.#settle(ids, r.changed); } errors = r.errors; }
+      else {
+        const r = await applyKbAnswer(kernel, answer);
+        if (r.ok) {
+          this.#share(r.shares);
+          return this.#settle(ids, r.changed);
+        }
+        errors = r.errors;
+      }
       // One more try with the reasons, as dispatch does.
-      const again = await this.#ask(`${prompt}\n\nYour previous answer:\n${clip(text, 20_000)}\n\nIt was not accepted:\n${errors.slice(0, 30).map((e) => `- ${e}`).join("\n")}\nFix these (drop an item whose evidence you cannot quote exactly) and answer with the complete corrected JSON.`);
+      const again = await this.#ask(
+        `${prompt}\n\nYour previous answer:\n${clip(text, 20_000)}\n\nIt was not accepted:\n${errors
+          .slice(0, 30)
+          .map((e) => `- ${e}`)
+          .join(
+            "\n",
+          )}\nFix these (drop an item whose evidence you cannot quote exactly) and answer with the complete corrected JSON.`,
+      );
       answer = parseAnswer(again);
-      if (answer) { const r = await applyKbAnswer(kernel, answer); if (r.ok) { this.#share(r.shares); return this.#settle(ids, r.changed); } errors = r.errors; }
-      else errors = ["the corrected answer was not a JSON object"];
+      if (answer) {
+        const r = await applyKbAnswer(kernel, answer);
+        if (r.ok) {
+          this.#share(r.shares);
+          return this.#settle(ids, r.changed);
+        }
+        errors = r.errors;
+      } else errors = ["the corrected answer was not a JSON object"];
     } catch (err) {
       errors = [err instanceof Error ? err.message : String(err)];
     }
     this.#log.warn("knowledge batch not applied", { packets: ids, errors: errors.slice(0, 5) });
     const now = Date.now();
     for (const p of packets) {
-      if (p.attempts + 1 >= ATTEMPTS) db.prepare("UPDATE kb_packets SET status='failed', attempts=attempts+1, note=?, processed_at=? WHERE id=?").run(clip(errors.join("; "), 300), now, p.id);
+      if (p.attempts + 1 >= ATTEMPTS)
+        db.prepare("UPDATE kb_packets SET status='failed', attempts=attempts+1, note=?, processed_at=? WHERE id=?").run(
+          clip(errors.join("; "), 300),
+          now,
+          p.id,
+        );
       else db.prepare("UPDATE kb_packets SET attempts=attempts+1 WHERE id=?").run(p.id);
     }
     return 0;
@@ -370,7 +585,15 @@ export class TaskKbMaintainer {
       "Shared knowledge bases this person keeps with other people. After deciding what goes into this personal knowledge base, pass on to a shared library what clearly fits its rules and would help its other members, with a share op:",
       '{"op":"share","library":"<library id>","title":"<subject, at most 80 chars>","text":"<one statement, at most 400 chars>","sources":[the same kind of sources as a claim]}',
       "When in doubt, do not share. Never share what concerns only this person, anything they would not want the other members to see, or anything the user asked to keep private. Sharing does not replace recording it here.",
-      ...libraries.map((l) => `- ${l.id} "${l.name}" (members: ${shared.members(l.id).map((m) => m.username).join(", ")}). Rules:\n${shared.rules(l.id).text || "(none written: share only what every member would clearly find useful)"}`),
+      ...libraries.map(
+        (l) =>
+          `- ${l.id} "${l.name}" (members: ${shared
+            .members(l.id)
+            .map((m) => m.username)
+            .join(
+              ", ",
+            )}). Rules:\n${shared.rules(l.id).text || "(none written: share only what every member would clearly find useful)"}`,
+      ),
     ].join("\n");
   }
 
@@ -380,9 +603,20 @@ export class TaskKbMaintainer {
     if (!shared) return;
     for (const s of shares) {
       try {
-        shared.enqueue(s.library, { from: this.#owner, type: "add", task: s.sources[0]?.task ?? null, target: null, title: s.title, text: s.text, evidence: s.sources.map((e) => ({ ...e, contributor: this.#owner })) });
+        shared.enqueue(s.library, {
+          from: this.#owner,
+          type: "add",
+          task: s.sources[0]?.task ?? null,
+          target: null,
+          title: s.title,
+          text: s.text,
+          evidence: s.sources.map((e) => ({ ...e, contributor: this.#owner })),
+        });
       } catch (err) {
-        this.#log.warn("knowledge not passed on to a shared library", { library: s.library, error: err instanceof Error ? err.message : String(err) });
+        this.#log.warn("knowledge not passed on to a shared library", {
+          library: s.library,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
     if (shares.length) this.#log.info("knowledge passed on to shared libraries", { items: shares.length });
@@ -391,7 +625,12 @@ export class TaskKbMaintainer {
   /** Packets the answer gave no decision count as accepted when it changed something, else as merged. */
   #settle(ids: string[], changed: number): number {
     const now = Date.now();
-    for (const id of ids) this.#d.db.prepare("UPDATE kb_packets SET status=?, note=COALESCE(note,'no decision given'), processed_at=? WHERE id=? AND status='pending'").run(changed ? "accepted" : "merged", now, id);
+    for (const id of ids)
+      this.#d.db
+        .prepare(
+          "UPDATE kb_packets SET status=?, note=COALESCE(note,'no decision given'), processed_at=? WHERE id=? AND status='pending'",
+        )
+        .run(changed ? "accepted" : "merged", now, id);
     setMeta(this.#d.db, PROJECTION_DIRTY, "1");
     this.#log.info("knowledge batch applied", { packets: ids.length, changes: changed });
     return ids.length;
@@ -400,7 +639,9 @@ export class TaskKbMaintainer {
   /** A wiki page is published only after another session checks it against its sources. */
   async #reviewWiki(): Promise<void> {
     const { db } = this.#d;
-    const drafts = db.prepare("SELECT id, wiki_draft FROM kb_nodes WHERE owner_id=? AND wiki_draft IS NOT NULL LIMIT 3").all(this.#owner) as Array<{ id: string; wiki_draft: string }>;
+    const drafts = db
+      .prepare("SELECT id, wiki_draft FROM kb_nodes WHERE owner_id=? AND wiki_draft IS NOT NULL LIMIT 3")
+      .all(this.#owner) as Array<{ id: string; wiki_draft: string }>;
     for (const d of drafts) {
       const node = getKbNode(db, this.#owner, d.id);
       let verdict: { pass?: unknown; problems?: unknown } | null = null;
@@ -417,11 +658,22 @@ export class TaskKbMaintainer {
       const now = Date.now();
       if (verdict?.pass === true) {
         db.prepare("UPDATE kb_nodes SET wiki_md=wiki_draft, wiki_draft=NULL, wiki_at=? WHERE id=?").run(now, d.id);
-        db.prepare("INSERT INTO kb_revisions (owner_id, packets, object_id, op, detail_json, at) VALUES (?,?,?,?,?,?)").run(this.#owner, "", d.id, "wiki_published", "{}", now);
+        db.prepare(
+          "INSERT INTO kb_revisions (owner_id, packets, object_id, op, detail_json, at) VALUES (?,?,?,?,?,?)",
+        ).run(this.#owner, "", d.id, "wiki_published", "{}", now);
         setMeta(db, PROJECTION_DIRTY, "1");
       } else {
         db.prepare("UPDATE kb_nodes SET wiki_draft=NULL WHERE id=?").run(d.id);
-        db.prepare("INSERT INTO kb_revisions (owner_id, packets, object_id, op, detail_json, at) VALUES (?,?,?,?,?,?)").run(this.#owner, "", d.id, "wiki_rejected", JSON.stringify({ problems: verdict?.problems ?? "no verdict" }), now);
+        db.prepare(
+          "INSERT INTO kb_revisions (owner_id, packets, object_id, op, detail_json, at) VALUES (?,?,?,?,?,?)",
+        ).run(
+          this.#owner,
+          "",
+          d.id,
+          "wiki_rejected",
+          JSON.stringify({ problems: verdict?.problems ?? "no verdict" }),
+          now,
+        );
       }
     }
   }
@@ -431,7 +683,12 @@ export class TaskKbMaintainer {
     if (getMeta(this.#d.db, PROJECTION_DIRTY) !== "1") return;
     if (!awake(this.#d.idleState())) return;
     try {
-      await renderKbProjection({ db: this.#d.db, ownerId: this.#owner, workspaceDir: this.#d.cfg.sandbox.containerWorkspaceDir, container: this.#d.container });
+      await renderKbProjection({
+        db: this.#d.db,
+        ownerId: this.#owner,
+        workspaceDir: this.#d.cfg.sandbox.containerWorkspaceDir,
+        container: this.#d.container,
+      });
       setMeta(this.#d.db, PROJECTION_DIRTY, "0");
     } catch (err) {
       this.#log.warn("knowledge files not written", { error: err instanceof Error ? err.message : String(err) });

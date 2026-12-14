@@ -6,11 +6,7 @@ const ROOT = "/home/gem/workspace";
 describe("message file references", () => {
   it("finds an image and a link, in order, deduplicated", () => {
     const refs = extractFileRefs(
-      [
-        `![缩略图](${ROOT}/a.png)`,
-        `[报告](${ROOT}/report.docx)`,
-        `[再看一次](${ROOT}/a.png)`,
-      ].join("\n\n"),
+      [`![缩略图](${ROOT}/a.png)`, `[报告](${ROOT}/report.docx)`, `[再看一次](${ROOT}/a.png)`].join("\n\n"),
     );
     expect(refs.map((r) => r.path)).toEqual([`${ROOT}/a.png`, `${ROOT}/report.docx`]);
     expect(refs[0]).toMatchObject({ image: true, kind: "image", name: "a.png" });
@@ -98,12 +94,11 @@ describe("attachment cards", () => {
   });
 });
 
-it("uses descriptive document link titles without replacing the real download name",()=>{
-  const [ref]=extractFileRefs('[完整行程](/home/gem/workspace/trip.md)');
-  expect(ref).toMatchObject({title:'完整行程',name:'trip.md',path:'/home/gem/workspace/trip.md'});
-  expect(extractFileRefs('[下载文件](/home/gem/workspace/trip.md)')[0]?.title).toBeUndefined();
+it("uses descriptive document link titles without replacing the real download name", () => {
+  const [ref] = extractFileRefs("[完整行程](/home/gem/workspace/trip.md)");
+  expect(ref).toMatchObject({ title: "完整行程", name: "trip.md", path: "/home/gem/workspace/trip.md" });
+  expect(extractFileRefs("[下载文件](/home/gem/workspace/trip.md)")[0]?.title).toBeUndefined();
 });
-
 
 describe("audio and video links on a line of their own", () => {
   const W = "/home/gem/workspace/tasks/t1";
@@ -126,7 +121,9 @@ describe("audio and video links on a line of their own", () => {
     expect(out[3]).toBe(`1. ![语音](<${W}/voice note.m4a>)`);
     for (const i of [0, 4, 5, 6, 7, 8, 9]) expect(out[i]).toBe(text.split("\n")[i]);
     // Embedded ones get no card; the one in a sentence keeps its card.
-    const cards = extractFileRefs(embedMediaLinks(text)).filter((r) => !r.image).map((r) => r.name);
+    const cards = extractFileRefs(embedMediaLinks(text))
+      .filter((r) => !r.image)
+      .map((r) => r.name);
     expect(cards).toEqual(["cry-54.mp3", "report.docx"]);
     expect(embedMediaLinks("no media here")).toBe("no media here");
   });

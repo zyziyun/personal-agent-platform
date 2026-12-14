@@ -18,7 +18,8 @@ describe("friendly message metadata", () => {
     const task = { status: "running", startedAt: now - 65_000, completedAt: null };
     expect(taskDuration(task, now)).toBe("已处理 1 分 5 秒");
     expect(taskDuration({ ...task, status: "completed", completedAt: now }, now + 100_000)).toBe("处理用时 1 分 5 秒");
-    for (const status of ["queued", "waiting", "needs_input", "unknown", "merged"]) expect(taskDuration({ ...task, status }, now)).toBeNull();
+    for (const status of ["queued", "waiting", "needs_input", "unknown", "merged"])
+      expect(taskDuration({ ...task, status }, now)).toBeNull();
     expect(taskDuration({ ...task, startedAt: null }, now)).toBeNull();
     expect(taskDuration({ ...task, status: "interrupted", completedAt: now }, now)).toBe("处理用时 1 分 5 秒");
     expect(formatDuration(3661000)).toBe("1 小时 1 分");

@@ -25,9 +25,21 @@ const TOOL = {
     type: "object",
     properties: {
       question: { type: "string", description: "The question to judge (the goal)" },
-      options: { type: "object", additionalProperties: { type: "string" }, description: "Candidates: id -> what this option means (2-20 of them; ids use letters, digits, underscores, and hyphens)" },
-      context: { type: "string", description: "Facts and background relevant to the judgment (optional, at most 8000 characters)" },
-      rules: { type: "array", items: { type: "string" }, description: "Rules or preferences the judgment must follow (optional)" },
+      options: {
+        type: "object",
+        additionalProperties: { type: "string" },
+        description:
+          "Candidates: id -> what this option means (2-20 of them; ids use letters, digits, underscores, and hyphens)",
+      },
+      context: {
+        type: "string",
+        description: "Facts and background relevant to the judgment (optional, at most 8000 characters)",
+      },
+      rules: {
+        type: "array",
+        items: { type: "string" },
+        description: "Rules or preferences the judgment must follow (optional)",
+      },
     },
     required: ["question", "options"],
   },
@@ -35,7 +47,9 @@ const TOOL = {
 
 /** Thread-level MCP wiring for a Codex executor. */
 export function decisionThreadServers(cfg: Config): Record<string, unknown> {
-  return cfg.decision ? { pa_decision: { url: cfg.decision.url, tool_timeout_sec: Math.ceil(cfg.jev.timeoutMs / 1000) + 10 } } : {};
+  return cfg.decision
+    ? { pa_decision: { url: cfg.decision.url, tool_timeout_sec: Math.ceil(cfg.jev.timeoutMs / 1000) + 10 } }
+    : {};
 }
 
 /** The same for a Claude Code turn (`--mcp-config`). */
@@ -46,12 +60,26 @@ export function decisionMcpServers(cfg: Config): Record<string, unknown> {
 export const DECISION_POLICY =
   "When you need to choose among several clearly defined candidates and the basis for the judgment is already complete, you can call the decide tool from pa_decision to get an independent judgment (with probabilities); it only gives advice, does not replace your own fact-checking, and is not user authorization.";
 
-export interface DecisionInput { question: string; criteria: Record<string, string>; rules: string[]; context: string }
-export interface DecisionResult { choice: string; confident: boolean; confidence: number; probabilities: Record<string, number> }
+export interface DecisionInput {
+  question: string;
+  criteria: Record<string, string>;
+  rules: string[];
+  context: string;
+}
+export interface DecisionResult {
+  choice: string;
+  confident: boolean;
+  confidence: number;
+  probabilities: Record<string, number>;
+}
 
 export class DecisionError extends Error {
   /** `detail`: the underlying failure, for the executor and the log (never the Jev key). */
-  constructor(readonly code: "INVALID_INPUT" | "DECIDE_FAILED" | "DECIDE_TIMEOUT", message: string, readonly detail = message) {
+  constructor(
+    readonly code: "INVALID_INPUT" | "DECIDE_FAILED" | "DECIDE_TIMEOUT",
+    message: string,
+    readonly detail = message,
+  ) {
     super(message);
   }
 }
@@ -59,13 +87,24 @@ export class DecisionError extends Error {
 /** A decision's arguments, checked and trimmed to their limits (the tool's and a sharepage's alike); throws INVALID_INPUT. */
 export function decisionInput(args: Record<string, unknown>): DecisionInput {
   const question = typeof args.question === "string" ? args.question.trim().slice(0, 2000) : "";
-  const options = args.options && typeof args.options === "object" && !Array.isArray(args.options) ? Object.entries(args.options as Record<string, unknown>) : [];
+  const options =
+    args.options && typeof args.options === "object" && !Array.isArray(args.options)
+      ? Object.entries(args.options as Record<string, unknown>)
+      : [];
   const invalid = (message: string) => new DecisionError("INVALID_INPUT", message);
   if (!question) throw invalid("question must not be empty");
   if (options.length < 2 || options.length > MAX_OPTIONS) throw invalid(`options needs 2-${MAX_OPTIONS} candidates`);
-  if (options.some(([id, note]) => !OPTION_ID.test(id) || typeof note !== "string" || !note.trim())) throw invalid("option ids can only use letters, digits, underscores, dots, colons, and hyphens (at most 40 characters), and descriptions must not be empty");
+  if (options.some(([id, note]) => !OPTION_ID.test(id) || typeof note !== "string" || !note.trim()))
+    throw invalid(
+      "option ids can only use letters, digits, underscores, dots, colons, and hyphens (at most 40 characters), and descriptions must not be empty",
+    );
   const criteria = Object.fromEntries(options.map(([id, note]) => [id, String(note).slice(0, 1000)]));
-  const rules = Array.isArray(args.rules) ? args.rules.filter((r): r is string => typeof r === "string").map((r) => r.slice(0, 500)).slice(0, 20) : [];
+  const rules = Array.isArray(args.rules)
+    ? args.rules
+        .filter((r): r is string => typeof r === "string")
+        .map((r) => r.slice(0, 500))
+        .slice(0, 20)
+    : [];
   const context = typeof args.context === "string" ? args.context.slice(0, 8000) : "";
   return { question, criteria, rules, context };
 }
@@ -125,7 +164,8 @@ export class DecisionGateway {
       return send(400, { error: "bad request" });
     }
     const headers: Record<string, string> = {};
-    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize") headers["mcp-session-id"] = randomUUID();
+    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize")
+      headers["mcp-session-id"] = randomUUID();
     if (Array.isArray(body)) {
       const out = (await Promise.all(body.map((m) => this.#rpc(userId, m)))).filter(Boolean);
       return out.length ? send(200, out, headers) : send(202, undefined, headers);
@@ -135,7 +175,11 @@ export class DecisionGateway {
   }
 
   async #rpc(userId: string, message: unknown): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: Record<string, unknown> };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: Record<string, unknown>;
+    };
     if (id === undefined || id === null) return null; // a notification
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
@@ -151,7 +195,8 @@ export class DecisionGateway {
       case "tools/list":
         return reply({ tools: [TOOL] });
       case "tools/call":
-        if (params?.name !== TOOL.name) return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${String(params?.name)}` } };
+        if (params?.name !== TOOL.name)
+          return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${String(params?.name)}` } };
         return reply(await this.#decide(userId, (params?.arguments ?? {}) as Record<string, unknown>));
       default:
         return { jsonrpc: "2.0", id, error: { code: -32601, message: `unknown method ${String(method)}` } };
@@ -160,12 +205,18 @@ export class DecisionGateway {
 
   /** The MCP tool's answer: the decision as text, or its error marked as one. */
   async #decide(userId: string, args: Record<string, unknown>): Promise<unknown> {
-    const text = (value: unknown, isError = false) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }], ...(isError ? { isError: true } : {}) });
+    const text = (value: unknown, isError = false) => ({
+      content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }],
+      ...(isError ? { isError: true } : {}),
+    });
     try {
       return text(await this.decide(userId, decisionInput(args)));
     } catch (err) {
       if (err instanceof DecisionError && err.code === "INVALID_INPUT") return text(err.message, true);
-      return text(`The judgment service is temporarily unavailable: ${err instanceof DecisionError ? err.detail : String(err)}`, true);
+      return text(
+        `The judgment service is temporarily unavailable: ${err instanceof DecisionError ? err.detail : String(err)}`,
+        true,
+      );
     }
   }
 
@@ -183,21 +234,49 @@ export class DecisionGateway {
     const started = Date.now();
     const record = (row: { ok: boolean; choice?: string; confidence?: number; error?: string; usage?: unknown }) => {
       try {
-        this.#db.prepare("INSERT INTO decision_events (created_at,owner_id,ok,latency_ms,question,options,choice,confidence,error,usage_json) VALUES (?,?,?,?,?,?,?,?,?,?)")
-          .run(started, userId, row.ok ? 1 : 0, Date.now() - started, question.slice(0, 500), Object.keys(criteria).length, row.choice ?? null, row.confidence ?? null, row.error ?? null, row.usage === undefined ? null : JSON.stringify(row.usage));
-      } catch { /* monitoring never fails the call */ }
+        this.#db
+          .prepare(
+            "INSERT INTO decision_events (created_at,owner_id,ok,latency_ms,question,options,choice,confidence,error,usage_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
+          )
+          .run(
+            started,
+            userId,
+            row.ok ? 1 : 0,
+            Date.now() - started,
+            question.slice(0, 500),
+            Object.keys(criteria).length,
+            row.choice ?? null,
+            row.confidence ?? null,
+            row.error ?? null,
+            row.usage === undefined ? null : JSON.stringify(row.usage),
+          );
+      } catch {
+        /* monitoring never fails the call */
+      }
     };
     try {
-      const result = await this.#jev.decide({ context, now: new Date().toISOString() }, { decision: { criteria, instructions: { goal: question, ...(rules.length ? { rules } : {}) } } });
+      const result = await this.#jev.decide(
+        { context, now: new Date().toISOString() },
+        { decision: { criteria, instructions: { goal: question, ...(rules.length ? { rules } : {}) } } },
+      );
       const answer = result.answers.decision!;
       record({ ok: true, choice: answer.choice, confidence: answer.confidence, usage: result.usage });
-      return { choice: answer.choice, confident: confident(answer), confidence: answer.confidence, probabilities: answer.probabilities };
+      return {
+        choice: answer.choice,
+        confident: confident(answer),
+        confidence: answer.confidence,
+        probabilities: answer.probabilities,
+      };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       record({ ok: false, error });
       this.#log.warn("decision failed", { error });
       const timedOut = err instanceof Error && err.name === "TimeoutError";
-      throw new DecisionError(timedOut ? "DECIDE_TIMEOUT" : "DECIDE_FAILED", timedOut ? "The judgment took too long" : "The judgment service is temporarily unavailable", error);
+      throw new DecisionError(
+        timedOut ? "DECIDE_TIMEOUT" : "DECIDE_FAILED",
+        timedOut ? "The judgment took too long" : "The judgment service is temporarily unavailable",
+        error,
+      );
     }
   }
 }

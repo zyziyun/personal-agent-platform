@@ -50,10 +50,17 @@ export function parsePlace(raw: string): MapPlace | null {
   let lat = num(data.lat ?? data.latitude);
   let lng = num(data.lng ?? data.lon ?? data.longitude);
   if (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) lat = lng = null;
-  if (lat !== null && lng !== null && String(data.coord ?? "").toLowerCase() === "gcj02") [lat, lng] = gcj02ToWgs84(lat, lng);
+  if (lat !== null && lng !== null && String(data.coord ?? "").toLowerCase() === "gcj02")
+    [lat, lng] = gcj02ToWgs84(lat, lng);
   if (lat === null && !address && !name) return null;
   const zoom = num(data.zoom);
-  return { name: name ?? address ?? t.cards.map.defaultName, address, lat, lng, zoom: zoom === null ? 15 : Math.min(18, Math.max(3, Math.round(zoom))) };
+  return {
+    name: name ?? address ?? t.cards.map.defaultName,
+    address,
+    lat,
+    lng,
+    zoom: zoom === null ? 15 : Math.min(18, Math.max(3, Math.round(zoom))),
+  };
 }
 
 /** Split a message into text and map cards, in order. */
@@ -77,8 +84,10 @@ export function splitMapBlocks(source: string): MessagePart[] {
 const outOfChina = (lat: number, lng: number) => lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
 
 function gcjOffset(lat: number, lng: number): [number, number] {
-  const a = 6378245.0, ee = 0.00669342162296594323;
-  const x = lng - 105, y = lat - 35;
+  const a = 6378245.0,
+    ee = 0.00669342162296594323;
+  const x = lng - 105,
+    y = lat - 35;
   let dLat = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
   dLat += ((20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2) / 3;
   dLat += ((20 * Math.sin(y * Math.PI) + 40 * Math.sin((y / 3) * Math.PI)) * 2) / 3;
@@ -90,7 +99,10 @@ function gcjOffset(lat: number, lng: number): [number, number] {
   const radLat = (lat / 180) * Math.PI;
   const magic = 1 - ee * Math.sin(radLat) ** 2;
   const sqrtMagic = Math.sqrt(magic);
-  return [(dLat * 180) / (((a * (1 - ee)) / (magic * sqrtMagic)) * Math.PI), (dLng * 180) / ((a / sqrtMagic) * Math.cos(radLat) * Math.PI)];
+  return [
+    (dLat * 180) / (((a * (1 - ee)) / (magic * sqrtMagic)) * Math.PI),
+    (dLng * 180) / ((a / sqrtMagic) * Math.cos(radLat) * Math.PI),
+  ];
 }
 
 /** WGS-84 to GCJ-02 (the offset Chinese maps use); unchanged outside China. */
@@ -103,7 +115,8 @@ export function wgs84ToGcj02(lat: number, lng: number): [number, number] {
 /** GCJ-02 back to WGS-84, iterated to well under a metre. */
 export function gcj02ToWgs84(lat: number, lng: number): [number, number] {
   if (outOfChina(lat, lng)) return [lat, lng];
-  let wLat = lat, wLng = lng;
+  let wLat = lat,
+    wLng = lng;
   for (let i = 0; i < 5; i += 1) {
     const [gLat, gLng] = wgs84ToGcj02(wLat, wLng);
     wLat += lat - gLat;
@@ -126,14 +139,22 @@ export function worldPixel(lat: number, lng: number, zoom: number): { x: number;
 /** The tiles covering a `width`×`height` view centred on a point, with their offsets in the view. */
 export function tilesFor(lat: number, lng: number, zoom: number, width: number, height: number) {
   const center = worldPixel(lat, lng, zoom);
-  const left = center.x - width / 2, top = center.y - height / 2;
+  const left = center.x - width / 2,
+    top = center.y - height / 2;
   const count = 2 ** zoom;
   const tiles: Array<{ key: string; z: number; x: number; y: number; left: number; top: number }> = [];
   for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty += 1) {
     if (ty < 0 || ty >= count) continue;
     for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width) / TILE); tx += 1) {
       const wrapped = ((tx % count) + count) % count;
-      tiles.push({ key: `${zoom}/${tx}/${ty}`, z: zoom, x: wrapped, y: ty, left: tx * TILE - left, top: ty * TILE - top });
+      tiles.push({
+        key: `${zoom}/${tx}/${ty}`,
+        z: zoom,
+        x: wrapped,
+        y: ty,
+        left: tx * TILE - left,
+        top: ty * TILE - top,
+      });
     }
   }
   return tiles;
@@ -170,25 +191,58 @@ export function mapLinks(place: MapPlace, platform: Platform): MapLink[] {
   if (place.lat !== null && place.lng !== null) {
     const { lat, lng } = place;
     const [gLat, gLng] = wgs84ToGcj02(lat, lng);
-    if (platform === "android") links.push({ id: "system", label: t.cards.map.apps.system, href: `geo:${lat},${lng}?q=${lat},${lng}(${e(name)})` });
-    if (platform !== "android") links.push({ id: "apple", label: t.cards.map.apps.apple, href: `https://maps.apple.com/?ll=${lat},${lng}&q=${e(name)}` });
-    links.push({ id: "amap", label: t.cards.map.apps.amap, href: `https://uri.amap.com/marker?position=${gLng},${gLat}&name=${e(name)}&coordinate=gaode&callnative=1&src=yizhan` });
+    if (platform === "android")
+      links.push({
+        id: "system",
+        label: t.cards.map.apps.system,
+        href: `geo:${lat},${lng}?q=${lat},${lng}(${e(name)})`,
+      });
+    if (platform !== "android")
+      links.push({
+        id: "apple",
+        label: t.cards.map.apps.apple,
+        href: `https://maps.apple.com/?ll=${lat},${lng}&q=${e(name)}`,
+      });
+    links.push({
+      id: "amap",
+      label: t.cards.map.apps.amap,
+      href: `https://uri.amap.com/marker?position=${gLng},${gLat}&name=${e(name)}&coordinate=gaode&callnative=1&src=yizhan`,
+    });
     links.push({
       id: "baidu",
       label: t.cards.map.apps.baidu,
-      href: platform === "other"
-        ? `https://api.map.baidu.com/marker?location=${gLat},${gLng}&title=${e(name)}&content=${e(query)}&coord_type=gcj02&output=html&src=yizhan`
-        : `baidumap://map/marker?location=${gLat},${gLng}&title=${e(name)}&content=${e(query)}&coord_type=gcj02&src=yizhan`,
+      href:
+        platform === "other"
+          ? `https://api.map.baidu.com/marker?location=${gLat},${gLng}&title=${e(name)}&content=${e(query)}&coord_type=gcj02&output=html&src=yizhan`
+          : `baidumap://map/marker?location=${gLat},${gLng}&title=${e(name)}&content=${e(query)}&coord_type=gcj02&src=yizhan`,
     });
-    links.push({ id: "google", label: t.cards.map.apps.google, href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` });
+    links.push({
+      id: "google",
+      label: t.cards.map.apps.google,
+      href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+    });
     links.push({ id: "waze", label: "Waze", href: `https://waze.com/ul?ll=${lat},${lng}` });
   } else {
     // Not located: every app can still search the address itself.
-    if (platform === "android") links.push({ id: "system", label: t.cards.map.apps.system, href: `geo:0,0?q=${e(query)}` });
-    if (platform !== "android") links.push({ id: "apple", label: t.cards.map.apps.apple, href: `https://maps.apple.com/?q=${e(query)}` });
-    links.push({ id: "amap", label: t.cards.map.apps.amap, href: `https://uri.amap.com/search?keyword=${e(query)}&callnative=1&src=yizhan` });
-    links.push({ id: "baidu", label: t.cards.map.apps.baidu, href: `https://api.map.baidu.com/geocoder?address=${e(query)}&output=html&src=yizhan` });
-    links.push({ id: "google", label: t.cards.map.apps.google, href: `https://www.google.com/maps/search/?api=1&query=${e(query)}` });
+    if (platform === "android")
+      links.push({ id: "system", label: t.cards.map.apps.system, href: `geo:0,0?q=${e(query)}` });
+    if (platform !== "android")
+      links.push({ id: "apple", label: t.cards.map.apps.apple, href: `https://maps.apple.com/?q=${e(query)}` });
+    links.push({
+      id: "amap",
+      label: t.cards.map.apps.amap,
+      href: `https://uri.amap.com/search?keyword=${e(query)}&callnative=1&src=yizhan`,
+    });
+    links.push({
+      id: "baidu",
+      label: t.cards.map.apps.baidu,
+      href: `https://api.map.baidu.com/geocoder?address=${e(query)}&output=html&src=yizhan`,
+    });
+    links.push({
+      id: "google",
+      label: t.cards.map.apps.google,
+      href: `https://www.google.com/maps/search/?api=1&query=${e(query)}`,
+    });
     links.push({ id: "waze", label: "Waze", href: `https://waze.com/ul?q=${e(query)}` });
   }
   return links;

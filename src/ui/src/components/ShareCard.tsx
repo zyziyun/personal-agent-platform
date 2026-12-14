@@ -25,7 +25,8 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-const PAGE = /^https?:\/\/[^/]+\/u\/([A-Za-z0-9_-]{2,40})\/share(?:\/([a-z0-9][a-z0-9-]{0,62})\/?|\?([a-z0-9][a-z0-9-]{0,62}))$/;
+const PAGE =
+  /^https?:\/\/[^/]+\/u\/([A-Za-z0-9_-]{2,40})\/share(?:\/([a-z0-9][a-z0-9-]{0,62})\/?|\?([a-z0-9][a-z0-9-]{0,62}))$/;
 
 /** The sharepage a link names, when it is one of this account's own (only those have a cover here). */
 function ownPage(url: string): string | null {
@@ -40,7 +41,13 @@ function ownPage(url: string): string | null {
  * own browser (it is a public page meant for other people, not something to drive
  * in the sandbox).
  */
-export const ShareCard = memo(function ShareCard({ link, onOpenLink }: { link: ShareLink; onOpenLink?: (url: string) => void }) {
+export const ShareCard = memo(function ShareCard({
+  link,
+  onOpenLink,
+}: {
+  link: ShareLink;
+  onOpenLink?: (url: string) => void;
+}) {
   const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
   const cover = useSharepageCover(ownPage(link.url));
   useEffect(() => {
@@ -50,24 +57,58 @@ export const ShareCard = memo(function ShareCard({ link, onOpenLink }: { link: S
   }, [copied]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const open = (event: React.MouseEvent) => {
-    if (isSandboxLink(link.url)) { event.preventDefault(); onOpenLink?.(link.url); }
-    else if (openNativeBrowser(link.url)) event.preventDefault();
+    if (isSandboxLink(link.url)) {
+      event.preventDefault();
+      onOpenLink?.(link.url);
+    } else if (openNativeBrowser(link.url)) event.preventDefault();
   };
   return (
     <div className={`share-card${cover ? " has-cover" : ""}`} data-testid="share-card">
-      {cover && <a className="share-card-cover" href={link.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" onClick={open}>
-        <img src={cover} alt="" decoding="async" draggable={false} data-testid="share-card-cover"/>
-      </a>}
+      {cover && (
+        <a
+          className="share-card-cover"
+          href={link.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={open}
+        >
+          <img src={cover} alt="" decoding="async" draggable={false} data-testid="share-card-cover" />
+        </a>
+      )}
       <div className="share-card-body">
         <span className="share-card-title">{link.title}</span>
-        <code className="share-card-url" data-testid="share-card-url">{link.url}</code>
+        <code className="share-card-url" data-testid="share-card-url">
+          {link.url}
+        </code>
         <div className="share-card-actions">
-          <a className="primary tiny share-card-open" href={link.url} target="_blank" rel="noopener noreferrer" onClick={open}>{t.cards.share.open}</a>
-          <button type="button" className="ghost tiny" onClick={() => void copyText(link.url).then((ok) => setCopied(ok ? "ok" : "failed"))}>
-            {copied === "ok" ? t.cards.share.copied : copied === "failed" ? t.cards.share.copyFailed : t.cards.share.copy}
+          <a
+            className="primary tiny share-card-open"
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={open}
+          >
+            {t.cards.share.open}
+          </a>
+          <button
+            type="button"
+            className="ghost tiny"
+            onClick={() => void copyText(link.url).then((ok) => setCopied(ok ? "ok" : "failed"))}
+          >
+            {copied === "ok"
+              ? t.cards.share.copied
+              : copied === "failed"
+                ? t.cards.share.copyFailed
+                : t.cards.share.copy}
           </button>
           {canShare && (
-            <button type="button" className="ghost tiny" onClick={() => void navigator.share({ title: link.title, url: link.url }).catch(() => undefined)}>
+            <button
+              type="button"
+              className="ghost tiny"
+              onClick={() => void navigator.share({ title: link.title, url: link.url }).catch(() => undefined)}
+            >
               {t.cards.share.share}
             </button>
           )}

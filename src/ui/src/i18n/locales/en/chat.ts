@@ -17,17 +17,28 @@ export const chat: typeof zh = {
     title: "Start a new conversation",
     body: "This is an always-on Codex agent running in your own sandbox. It can read and write sandbox files, run commands, drive a real browser, and see the desktop.",
     hints: {
-      browser: { label: "Try the browser", prompt: "Open https://example.com, tell me the page title, and save a screenshot to the workspace." },
-      code: { label: "Write and run code", prompt: "Create hello.py in the current workspace, run it, and show the output." },
-      files: { label: "Browse workspace files", prompt: "List the files under /home/gem/workspace and summarize them." },
+      browser: {
+        label: "Try the browser",
+        prompt: "Open https://example.com, tell me the page title, and save a screenshot to the workspace.",
+      },
+      code: {
+        label: "Write and run code",
+        prompt: "Create hello.py in the current workspace, run it, and show the output.",
+      },
+      files: {
+        label: "Browse workspace files",
+        prompt: "List the files under /home/gem/workspace and summarize them.",
+      },
     },
   },
   errors: {
     sessionExpired: "Your session has expired. Please log in again.",
     sendFailed: (message: string) => `${message} (your message is kept, so you can retry)`,
     uploadItem: (name: string, message: string) => `${name}: ${message}`,
-    tooManyFiles: (max: number, taken: number) => `A message can carry at most ${max} attachments; the first ${taken} were added`,
-    uploadFailed: (failures: string[], kept: boolean) => `Some attachments failed to upload: ${failures.join("; ")}${kept ? " (the uploaded ones are kept)" : ""}`,
+    tooManyFiles: (max: number, taken: number) =>
+      `A message can carry at most ${max} attachments; the first ${taken} were added`,
+    uploadFailed: (failures: string[], kept: boolean) =>
+      `Some attachments failed to upload: ${failures.join("; ")}${kept ? " (the uploaded ones are kept)" : ""}`,
   },
   composer: {
     message: "Message",
@@ -38,7 +49,8 @@ export const chat: typeof zh = {
     stop: "Stop",
     send: "Send",
     queueSend: "Queue",
-    queueHint: (capacity: number) => `The sandbox is busy with other sessions (up to ${capacity} at once). This message will wait in the queue.`,
+    queueHint: (capacity: number) =>
+      `The sandbox is busy with other sessions (up to ${capacity} at once). This message will wait in the queue.`,
   },
   close: "Close",
   userText: {

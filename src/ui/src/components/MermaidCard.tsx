@@ -21,9 +21,15 @@ function mermaid(): Promise<Mermaid> {
       theme: "base",
       themeVariables: {
         fontSize: "14px",
-        primaryColor: themeColor("--diagram-node"), primaryBorderColor: themeColor("--diagram-node-border"), primaryTextColor: themeColor("--diagram-text"),
-        lineColor: themeColor("--diagram-line"), textColor: themeColor("--diagram-text"), edgeLabelBackground: themeColor("--paper"),
-        clusterBkg: themeColor("--diagram-cluster"), clusterBorder: themeColor("--diagram-cluster-border"), titleColor: themeColor("--diagram-text"),
+        primaryColor: themeColor("--diagram-node"),
+        primaryBorderColor: themeColor("--diagram-node-border"),
+        primaryTextColor: themeColor("--diagram-text"),
+        lineColor: themeColor("--diagram-line"),
+        textColor: themeColor("--diagram-text"),
+        edgeLabelBackground: themeColor("--paper"),
+        clusterBkg: themeColor("--diagram-cluster"),
+        clusterBorder: themeColor("--diagram-cluster-border"),
+        titleColor: themeColor("--diagram-text"),
       },
       themeCSS: [
         ".node rect { rx: 10px; ry: 10px; }",
@@ -35,12 +41,14 @@ function mermaid(): Promise<Mermaid> {
       flowchart: { nodeSpacing: 22, rankSpacing: 30, padding: 10, diagramPadding: 6, curve: "basis" },
       // Plain SVG text, no <foreignObject>: the result is shown as an image and saved as a PNG.
       htmlLabels: false,
-      fontFamily: "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans CJK SC\", \"Microsoft YaHei\", sans-serif",
+      fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
     });
     return m;
   });
   // A load that failed (a file of an older build, the network) is tried again by the next diagram.
-  loading.catch(() => { loading = null; });
+  loading.catch(() => {
+    loading = null;
+  });
   return loading;
 }
 
@@ -52,7 +60,10 @@ export function sizedSvg(svg: string): string {
   return svg.replace(/<svg\b[^>]*>/i, (root) => {
     const box = /\sviewBox\s*=\s*["']\s*-?[\d.]+[\s,]+-?[\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(root);
     if (!box) return root;
-    const rest = root.slice(4).replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/\sstyle\s*=\s*"max-width:[^"]*"/i, "");
+    const rest = root
+      .slice(4)
+      .replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*')/gi, "")
+      .replace(/\sstyle\s*=\s*"max-width:[^"]*"/i, "");
     return `<svg width="${Math.ceil(Number(box[1]))}" height="${Math.ceil(Number(box[2]))}"${rest}`;
   });
 }
@@ -80,14 +91,33 @@ export function MermaidCard({ code }: { code: string }) {
   useEffect(() => {
     let live = true;
     setState(null);
-    draw(code).then((svg) => { if (live) setState({ svg }); }, () => { if (live) setState({ error: true }); });
-    return () => { live = false; };
+    draw(code).then(
+      (svg) => {
+        if (live) setState({ svg });
+      },
+      () => {
+        if (live) setState({ error: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [code]);
   if (state && "svg" in state) return <SvgCard code={state.svg} />;
   return (
     <figure className="svg-card mermaid-card">
-      {state ? <pre className="svg-source"><code>{code}</code></pre> : <div className="mermaid-pending muted tiny">{t.cards.mermaid.drawing}</div>}
-      {state && <figcaption className="svg-actions"><span className="muted tiny">{t.cards.mermaid.failed}</span></figcaption>}
+      {state ? (
+        <pre className="svg-source">
+          <code>{code}</code>
+        </pre>
+      ) : (
+        <div className="mermaid-pending muted tiny">{t.cards.mermaid.drawing}</div>
+      )}
+      {state && (
+        <figcaption className="svg-actions">
+          <span className="muted tiny">{t.cards.mermaid.failed}</span>
+        </figcaption>
+      )}
     </figure>
   );
 }

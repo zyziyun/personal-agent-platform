@@ -10,7 +10,15 @@ export type TaskCounts = Record<TaskFilter, number>;
 export const TASK_FILTERS: readonly TaskFilter[] = ["all", "attention", "working", "done", "stopped"];
 /** Waiting on the person. A task whose browser asks for them counts too. */
 export const ATTENTION_STATUSES: readonly string[] = ["needs_input", "blocked", "unknown", "merge_unknown"];
-export const WORKING_STATUSES: readonly string[] = ["planning", "waiting", "queued", "running", "stopping", "merging", "steering"];
+export const WORKING_STATUSES: readonly string[] = [
+  "planning",
+  "waiting",
+  "queued",
+  "running",
+  "stopping",
+  "merging",
+  "steering",
+];
 export const DONE_STATUSES: readonly string[] = ["completed", "merged"];
 
 export function taskBucket(status: string, browserAsks = false): TaskBucket {

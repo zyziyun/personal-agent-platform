@@ -1,4 +1,4 @@
-import type { phone as zh } from '../zh/phone';
+import type { phone as zh } from "../zh/phone";
 
 export const phone: typeof zh = {
   keys: {
@@ -15,7 +15,8 @@ export const phone: typeof zh = {
   screen: {
     unavailable: "スマートフォンを利用できません",
     pasted: "スマートフォンの入力欄に貼り付けました",
-    noDecoder: "このブラウザはライブ画面をデコードできません（WebCodecs が必要です。Safari 16.4 以降または Chrome をお使いください）。",
+    noDecoder:
+      "このブラウザはライブ画面をデコードできません（WebCodecs が必要です。Safari 16.4 以降または Chrome をお使いください）。",
     fallbackName: "スマートフォン",
     reconnecting: "接続が切れました。再接続中…",
     connecting: "スマートフォンに接続中…",
@@ -48,12 +49,16 @@ export const phone: typeof zh = {
     manage: "Mac のスマートフォン",
     back: "← スマートフォンの画面に戻る",
     title: "Mac のスマートフォンとブラウザ",
-    introApp: "この Mac にケーブルでつないだ Android スマートフォンと、この Mac の Chrome を AI に操作させます。使えるのはあなたのアカウントだけで、いつでも削除できます。",
-    introWeb: "Mac に Personal Agent アプリをインストールしてログインすると、その Mac につないだ Android スマートフォンと、その Mac の Chrome を AI に操作させられます。連携した Mac がここに表示されます。",
+    introApp:
+      "この Mac にケーブルでつないだ Android スマートフォンと、この Mac の Chrome を AI に操作させます。使えるのはあなたのアカウントだけで、いつでも削除できます。",
+    introWeb:
+      "Mac に Personal Agent アプリをインストールしてログインすると、その Mac につないだ Android スマートフォンと、その Mac の Chrome を AI に操作させられます。連携した Mac がここに表示されます。",
     link: "この Mac を連携",
     linking: "連携中…",
-    browserHint: "ブラウザ：AI はこの Mac にある AI 専用の Chrome を使います（Google Chrome のインストールが必要です）。専用のプロファイルでバックグラウンドで動くため、ポップアップもウィンドウも出ず、画面・マウス・キーボードを占有することも、あなた自身の Chrome に触れることもありません。タスクのカードでライブ画面を見たり、いつでも操作を引き継いだりできます。そこで一度ログインしたサイトはログインしたままになります。Mac がオフラインのときや Chrome がないときは、クラウドのサンドボックスのブラウザを自動で使います。",
-    usbHint: "スマートフォンの開発者向けオプションで USB デバッグをオンにし、ケーブルでこの Mac につないで、スマートフォンに表示される確認で「許可」をタップしてください。AI がこのスマートフォンを使えるのは、Personal Agent アプリを開いている間だけです。",
+    browserHint:
+      "ブラウザ：AI はこの Mac にある AI 専用の Chrome を使います（Google Chrome のインストールが必要です）。専用のプロファイルでバックグラウンドで動くため、ポップアップもウィンドウも出ず、画面・マウス・キーボードを占有することも、あなた自身の Chrome に触れることもありません。タスクのカードでライブ画面を見たり、いつでも操作を引き継いだりできます。そこで一度ログインしたサイトはログインしたままになります。Mac がオフラインのときや Chrome がないときは、クラウドのサンドボックスのブラウザを自動で使います。",
+    usbHint:
+      "スマートフォンの開発者向けオプションで USB デバッグをオンにし、ケーブルでこの Mac につないで、スマートフォンに表示される確認で「許可」をタップしてください。AI がこのスマートフォンを使えるのは、Personal Agent アプリを開いている間だけです。",
     thisMac: "（この Mac）",
     unnamed: "名前のない Mac",
     online: "オンライン",

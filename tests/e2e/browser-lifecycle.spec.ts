@@ -144,70 +144,113 @@ test.describe("browser lifecycle panel responsiveness", () => {
   });
 });
 
-
-test("a restore spanning heartbeats completes and the panel can then close", async ({page,isMobile}) => {
+test("a restore spanning heartbeats completes and the panel can then close", async ({ page, isMobile }) => {
   test.skip(isMobile, "desktop drives visibility and timer races");
-  await mockConsole(page, {conversations:[makeConversation(CONV_ID,"恢复竞态")],browser:{startAsleep:true}});
-  let release!:()=>void;
-  await page.route(url=>url.pathname==="/api/browser/wake", async route=>{
-    await new Promise<void>(resolve=>{release=resolve});
-    await route.fallback();
-  });
+  await mockConsole(page, { conversations: [makeConversation(CONV_ID, "恢复竞态")], browser: { startAsleep: true } });
+  let release!: () => void;
+  await page.route(
+    (url) => url.pathname === "/api/browser/wake",
+    async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.fallback();
+    },
+  );
   await page.clock.install();
-  await page.goto('/');
-  const waking=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/browser/wake');
-  await page.getByRole('button',{name:'工作区'}).first().click();
+  await page.goto("/");
+  const waking = page.waitForRequest((req) => new URL(req.url()).pathname === "/api/browser/wake");
+  await page.getByRole("button", { name: "工作区" }).first().click();
   await waking;
   await page.clock.fastForward(25_000);
-  await expect(page.locator('.workspace iframe')).toHaveCount(0);
+  await expect(page.locator(".workspace iframe")).toHaveCount(0);
   release();
-  await expect(page.locator('.workspace iframe')).toBeVisible();
-  await page.getByRole('button',{name:'关闭工作区'}).click();
-  await expect(page.locator('.workspace iframe')).toHaveCount(0);
+  await expect(page.locator(".workspace iframe")).toBeVisible();
+  await page.getByRole("button", { name: "关闭工作区" }).click();
+  await expect(page.locator(".workspace iframe")).toHaveCount(0);
 });
 
-
-test("closing the panel during restore prevents a late frame mount", async ({page,isMobile}) => {
+test("closing the panel during restore prevents a late frame mount", async ({ page, isMobile }) => {
   test.skip(isMobile, "desktop interaction race");
-  await mockConsole(page, {conversations:[makeConversation(CONV_ID,"关闭恢复")],browser:{startAsleep:true}});
-  let release!:()=>void;
-  await page.route(url=>url.pathname==="/api/browser/wake",async route=>{
-    await new Promise<void>(resolve=>{release=resolve});await route.fallback();
-  });
-  await page.goto('/');
-  const waking=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/browser/wake');
-  await page.getByRole('button',{name:'工作区'}).first().click();await waking;
-  await page.getByRole('button',{name:'关闭工作区'}).click();release();
-  await expect(page.locator('.workspace')).toHaveCount(0);
-  await expect(page.locator('.workspace iframe')).toHaveCount(0);
+  await mockConsole(page, { conversations: [makeConversation(CONV_ID, "关闭恢复")], browser: { startAsleep: true } });
+  let release!: () => void;
+  await page.route(
+    (url) => url.pathname === "/api/browser/wake",
+    async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.fallback();
+    },
+  );
+  await page.goto("/");
+  const waking = page.waitForRequest((req) => new URL(req.url()).pathname === "/api/browser/wake");
+  await page.getByRole("button", { name: "工作区" }).first().click();
+  await waking;
+  await page.getByRole("button", { name: "关闭工作区" }).click();
+  release();
+  await expect(page.locator(".workspace")).toHaveCount(0);
+  await expect(page.locator(".workspace iframe")).toHaveCount(0);
 });
 
-test("failed focus recovery keeps an honest retry state and retry reveals the browser", async ({page}) => {
+test("failed focus recovery keeps an honest retry state and retry reveals the browser", async ({ page }) => {
   let state: any;
-  await mockConsole(page, {conversations:[makeConversation(CONV_ID,"恢复失败")],browser:{startAsleep:true,onChange:s=>{state=s;}}});
-  let fail=true;
-  await page.route(url=>url.pathname==='/api/browser/wake',async route=>{
-    if(!fail) return route.fallback();
-    Object.assign(state,{state:'error',browserRunning:true,restorePending:true,lastErrorCode:'wake_failed',lastError:'恢复浏览器失败，快照仍然保留'});
-    await route.fulfill({status:502,json:{error:'browser_wake_failed',message:'恢复浏览器失败，快照仍然保留'}});
+  await mockConsole(page, {
+    conversations: [makeConversation(CONV_ID, "恢复失败")],
+    browser: {
+      startAsleep: true,
+      onChange: (s) => {
+        state = s;
+      },
+    },
   });
-  await page.goto('/');
-  await page.getByRole('button',{name:'工作区'}).first().click();
-  await expect(page.locator('.frame-hint')).toContainText('浏览器恢复尚未完成，现有标签和快照已保留');
-  await expect(page.locator('.workspace iframe')).toHaveCount(0);
-  fail=false;
-  await page.getByRole('button',{name:'重试恢复浏览器',exact:true}).click();
-  await expect(page.locator('.workspace iframe')).toBeVisible();
-  await expect(page.locator('.frame-hint')).toHaveCount(0);
+  let fail = true;
+  await page.route(
+    (url) => url.pathname === "/api/browser/wake",
+    async (route) => {
+      if (!fail) return route.fallback();
+      Object.assign(state, {
+        state: "error",
+        browserRunning: true,
+        restorePending: true,
+        lastErrorCode: "wake_failed",
+        lastError: "恢复浏览器失败，快照仍然保留",
+      });
+      await route.fulfill({
+        status: 502,
+        json: { error: "browser_wake_failed", message: "恢复浏览器失败，快照仍然保留" },
+      });
+    },
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "工作区" }).first().click();
+  await expect(page.locator(".frame-hint")).toContainText("浏览器恢复尚未完成，现有标签和快照已保留");
+  await expect(page.locator(".workspace iframe")).toHaveCount(0);
+  fail = false;
+  await page.getByRole("button", { name: "重试恢复浏览器", exact: true }).click();
+  await expect(page.locator(".workspace iframe")).toBeVisible();
+  await expect(page.locator(".frame-hint")).toHaveCount(0);
 });
 
-test("the workspace browser is the sandbox desktop (noVNC), with no separate desktop tab or input bar", async ({ page }, info) => {
+test("the workspace browser is the sandbox desktop (noVNC), with no separate desktop tab or input bar", async ({
+  page,
+}, info) => {
   await mockConsole(page, { conversations: [makeConversation(CONV_ID, "桌面")] });
   const tickets: string[] = [];
-  await page.route((url) => url.pathname === "/api/workspace/ticket", async (r) => {
-    tickets.push(r.request().postDataJSON().next);
-    await r.fulfill({ json: { ticket: "t", origin: "http://127.0.0.1:4289", url: "http://127.0.0.1:4289/vnc/vnc.html?ticket=t", expiresAt: Date.now() + 60_000 } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/workspace/ticket",
+    async (r) => {
+      tickets.push(r.request().postDataJSON().next);
+      await r.fulfill({
+        json: {
+          ticket: "t",
+          origin: "http://127.0.0.1:4289",
+          url: "http://127.0.0.1:4289/vnc/vnc.html?ticket=t",
+          expiresAt: Date.now() + 60_000,
+        },
+      });
+    },
+  );
   await page.goto("/");
   await page.getByRole("button", { name: "工作区", exact: true }).first().click();
   await expect(page.getByRole("tab", { name: "沙盒浏览器" })).toHaveAttribute("aria-selected", "true");
@@ -215,17 +258,29 @@ test("the workspace browser is the sandbox desktop (noVNC), with no separate des
   expect(tickets[0]).toBe(`/vnc/vnc.html?autoconnect=1&resize=scale&reconnect=1&path=ws&pa=${NOVNC_ASSET_VERSION}`);
   await expect(page.getByRole("tab", { name: "桌面" })).toHaveCount(0);
   await expect(page.getByRole("form", { name: "向网页输入" })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await page.screenshot({ path: info.outputPath("workspace-desktop.png") });
 });
 
 test("coming back from the background reopens the frame on a fresh one-time ticket", async ({ page }) => {
   await mockConsole(page, { conversations: [makeConversation(CONV_ID, "回到前台")], browser: {} });
   let issued = 0;
-  await page.route((url) => url.pathname === "/api/workspace/ticket", (route) => {
-    issued += 1;
-    return route.fulfill({ json: { ticket: `t-${issued}`, origin: "http://127.0.0.1:4289", url: `http://127.0.0.1:4289/browser-ui?ticket=t-${issued}`, expiresAt: Date.now() + 60_000 } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/workspace/ticket",
+    (route) => {
+      issued += 1;
+      return route.fulfill({
+        json: {
+          ticket: `t-${issued}`,
+          origin: "http://127.0.0.1:4289",
+          url: `http://127.0.0.1:4289/browser-ui?ticket=t-${issued}`,
+          expiresAt: Date.now() + 60_000,
+        },
+      });
+    },
+  );
   await page.goto("/");
   await page.getByRole("button", { name: "工作区", exact: true }).first().click();
   const frame = page.locator(".workspace iframe");
@@ -244,15 +299,27 @@ test("coming back from the background reopens the frame on a fresh one-time tick
   expect(issued).toBe(2);
 });
 
-test("one failed heartbeat does not end the watch: the label drops while the lease is gone and the next beat rejoins", async ({ page, isMobile }) => {
+test("one failed heartbeat does not end the watch: the label drops while the lease is gone and the next beat rejoins", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "desktop drives the heartbeat timer");
-  await mockConsole(page, { conversations: [makeConversation(CONV_ID, "心跳失败")], sse: { [CONV_ID]: replayOnly() }, browser: {} });
+  await mockConsole(page, {
+    conversations: [makeConversation(CONV_ID, "心跳失败")],
+    sse: { [CONV_ID]: replayOnly() },
+    browser: {},
+  });
   let fail = false;
   const beats: number[] = [];
-  await page.route((url) => url.pathname === "/api/browser/viewer/heartbeat", (route) => {
-    beats.push(route.request().postDataJSON().generation);
-    return fail ? route.fulfill({ status: 503, json: { error: "unavailable", message: "控制面重启中" } }) : route.fallback();
-  });
+  await page.route(
+    (url) => url.pathname === "/api/browser/viewer/heartbeat",
+    (route) => {
+      beats.push(route.request().postDataJSON().generation);
+      return fail
+        ? route.fulfill({ status: 503, json: { error: "unavailable", message: "控制面重启中" } })
+        : route.fallback();
+    },
+  );
   await page.clock.install();
   await page.goto("/");
   await page.getByRole("button", { name: "工作区" }).first().click();
@@ -270,18 +337,45 @@ test("one failed heartbeat does not end the watch: the label drops while the lea
   expect(beats.at(-1)).toBeGreaterThan(beats[0]!);
 });
 
-test("a console left open but untouched stops its heartbeat and puts the desktop away until someone is back", async ({ page, isMobile }) => {
+test("a console left open but untouched stops its heartbeat and puts the desktop away until someone is back", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "the same attention tracker; on a phone the workspace opens from the drawer");
   await mockConsole(page, { conversations: [makeConversation(CONV_ID, "无人操作")], browser: {} });
   // The console people use (the task view) is the one that sends the heartbeat.
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
-  let presence = 0, released = 0, issued = 0;
-  await page.route((url) => url.pathname === "/api/presence", (r) => { presence += 1; return r.fulfill({ json: { ok: true } }); });
-  await page.route((url) => url.pathname === "/api/browser/viewer/release", (r) => { released += 1; return r.fallback(); });
-  await page.route((url) => url.pathname === "/api/workspace/ticket", (r) => {
-    issued += 1;
-    return r.fulfill({ json: { ticket: `t-${issued}`, origin: "http://127.0.0.1:4289", url: `http://127.0.0.1:4289/vnc/vnc.html?ticket=t-${issued}`, expiresAt: Date.now() + 60_000 } });
-  });
+  let presence = 0,
+    released = 0,
+    issued = 0;
+  await page.route(
+    (url) => url.pathname === "/api/presence",
+    (r) => {
+      presence += 1;
+      return r.fulfill({ json: { ok: true } });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/browser/viewer/release",
+    (r) => {
+      released += 1;
+      return r.fallback();
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/workspace/ticket",
+    (r) => {
+      issued += 1;
+      return r.fulfill({
+        json: {
+          ticket: `t-${issued}`,
+          origin: "http://127.0.0.1:4289",
+          url: `http://127.0.0.1:4289/vnc/vnc.html?ticket=t-${issued}`,
+          expiresAt: Date.now() + 60_000,
+        },
+      });
+    },
+  );
   await page.clock.install();
   await page.goto("/");
   await openWorkspace(page);

@@ -1,7 +1,14 @@
-import { isMember, MEMBER_EFFORT, MEMBER_EFFORTS, MEMBER_GPT_MODEL, MEMBER_MODEL, SCHEDULE_MODEL } from "../auth/policy.js";
+import {
+  isMember,
+  MEMBER_EFFORT,
+  MEMBER_EFFORTS,
+  MEMBER_GPT_MODEL,
+  MEMBER_MODEL,
+  SCHEDULE_MODEL,
+} from "../auth/policy.js";
 import { AUTO_EFFORT_LEVELS, type AutoEffort } from "../tasks/effort.js";
 import { JsonRpcTimeoutError } from "./jsonrpc.js";
-import {readSoul} from '../soul.js';
+import { readSoul } from "../soul.js";
 import { EventEmitter } from "node:events";
 import type { Db } from "../db.js";
 import { getMeta, setMeta } from "../db.js";
@@ -68,7 +75,13 @@ export interface CodexSessionLike {
   }): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string | null }>;
   forkThread(
     threadId: string,
-    opts: { model?: string; modelProvider?: string; cwd?: string; developerInstructions?: string; browserTask?: BrowserTask },
+    opts: {
+      model?: string;
+      modelProvider?: string;
+      cwd?: string;
+      developerInstructions?: string;
+      browserTask?: BrowserTask;
+    },
   ): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string | null }>;
   resumeThread(threadId: string, developerInstructions?: string, browserTask?: BrowserTask): Promise<void>;
   startTurn(params: {
@@ -83,17 +96,31 @@ export interface CodexSessionLike {
     summary?: "none" | "auto" | "concise" | "detailed" | null;
   }): Promise<string>;
   interrupt(threadId: string, turnId: string): Promise<void>;
-  steerTurn?(params: {threadId:string;expectedTurnId:string;text:string;attachments?:TurnAttachment[]}): Promise<void>;
+  steerTurn?(params: {
+    threadId: string;
+    expectedTurnId: string;
+    text: string;
+    attachments?: TurnAttachment[];
+  }): Promise<void>;
   /** Compact a thread's context in place; resolves with the compaction turn's final status. */
   compactThread?(threadId: string): Promise<string>;
   /** Stop the app-server while nothing runs on it, so the next use reads the sandbox's tool policy anew; false while something does. */
   restartIdle?(): boolean;
   /** One throwaway, tool-free run used only for automatic conversation titles. */
-  planTask?(prompt: string, developerInstructions?: string, model?: string, onTiming?: DispatchTimingSink): Promise<string | null>;
+  planTask?(
+    prompt: string,
+    developerInstructions?: string,
+    model?: string,
+    onTiming?: DispatchTimingSink,
+  ): Promise<string | null>;
   /** A short title on a small model (a member's on their assigned one); null when it gave none. Never throws. */
   titleTask?(prompt: string, model?: string): Promise<string | null>;
   /** One knowledge-maintainer run (read-only, its own tools); Codex only. */
-  maintainKb?(prompt: string, developerInstructions: string, opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number }): Promise<{ text: string | null; error: string | null; timedOut?: boolean }>;
+  maintainKb?(
+    prompt: string,
+    developerInstructions: string,
+    opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number },
+  ): Promise<{ text: string | null; error: string | null; timedOut?: boolean }>;
   answer(id: string, result: unknown): boolean;
   close(): void;
 }
@@ -341,7 +368,10 @@ export class AgentManager {
   /** The account's gateway tools changed since its Codex started (a device linked or removed). */
   #toolsChanged = false;
   #capacity: number;
-  #deltaBuffers = new Map<string, { conversationId: string; turnId: string | null; itemId: string; kind: string; text: string }>();
+  #deltaBuffers = new Map<
+    string,
+    { conversationId: string; turnId: string | null; itemId: string; kind: string; text: string }
+  >();
   #deltaTimer: NodeJS.Timeout | null = null;
   #completionWaiters = new Map<string, () => void>();
   /** Codex turn id -> the timer that releases a stopped turn which never completes. */
@@ -438,11 +468,14 @@ export class AgentManager {
       .prepare("SELECT * FROM turns WHERE status IN ('running','queued')")
       .all() as unknown as TurnRow[];
     // A Codex turn under the bridge may still be running in the sandbox: it is picked up, not written off.
-    const carryOn = cold || !this.#codex.reattaches ? [] : all.filter((turn) => {
-      if (turn.status !== "running" || !turn.codex_turn_id) return false;
-      const conversation = this.getConversation(turn.conversation_id);
-      return !!conversation?.codex_thread_id && conversation.model_provider !== CLAUDE_CODE_PROVIDER_ID;
-    });
+    const carryOn =
+      cold || !this.#codex.reattaches
+        ? []
+        : all.filter((turn) => {
+            if (turn.status !== "running" || !turn.codex_turn_id) return false;
+            const conversation = this.getConversation(turn.conversation_id);
+            return !!conversation?.codex_thread_id && conversation.model_provider !== CLAUDE_CODE_PROVIDER_ID;
+          });
     const stale = all.filter((turn) => !carryOn.includes(turn));
     for (const turn of stale) {
       if (turn.status === "running") {
@@ -457,7 +490,10 @@ export class AgentManager {
           status: "unknown",
           message: t().agent.turn.restartedWhileRunningNotice,
         });
-        if (this.#tabs && !cold) void this.#tabs.finish(turn.conversation_id).catch((err) => this.#log.warn("tab finish failed", { error: String(err) }));
+        if (this.#tabs && !cold)
+          void this.#tabs
+            .finish(turn.conversation_id)
+            .catch((err) => this.#log.warn("tab finish failed", { error: String(err) }));
       } else {
         this.#db
           .prepare("UPDATE turns SET status = 'interrupted', error = ?, completed_at = ? WHERE id = ?")
@@ -470,16 +506,24 @@ export class AgentManager {
         });
       }
     }
-    const pending = this.#db.prepare("SELECT id, conversation_id FROM server_requests WHERE status = 'pending'").all() as {
+    const pending = this.#db
+      .prepare("SELECT id, conversation_id FROM server_requests WHERE status = 'pending'")
+      .all() as {
       id: string;
       conversation_id: string;
     }[];
     for (const req of pending) {
-      this.#db.prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?").run(Date.now(), req.id);
+      this.#db
+        .prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?")
+        .run(Date.now(), req.id);
       this.#appendEvent(req.conversation_id, null, "approval.resolved", { requestId: req.id, decision: "expired" });
     }
     const going = carryOn.map((turn) => turn.conversation_id);
-    this.#db.prepare(`UPDATE conversations SET status = 'idle' WHERE status = 'running' AND id NOT IN (${going.map(() => "?").join(",")})`).run(...going);
+    this.#db
+      .prepare(
+        `UPDATE conversations SET status = 'idle' WHERE status = 'running' AND id NOT IN (${going.map(() => "?").join(",")})`,
+      )
+      .run(...going);
     if (stale.length || pending.length) {
       this.#log.warn("reconciled interrupted work after restart", { turns: stale.length, approvals: pending.length });
     }
@@ -496,7 +540,12 @@ export class AgentManager {
     const generation = this.#codexGeneration;
     const runs = turns.map((turn) => {
       const conversation = this.getConversation(turn.conversation_id)!;
-      const ctx: ActiveTurn = { conversationId: turn.conversation_id, turnId: turn.id, codexTurnId: turn.codex_turn_id, threadId: conversation.codex_thread_id };
+      const ctx: ActiveTurn = {
+        conversationId: turn.conversation_id,
+        turnId: turn.id,
+        codexTurnId: turn.codex_turn_id,
+        threadId: conversation.codex_thread_id,
+      };
       this.#activeTurns.set(turn.conversation_id, ctx);
       return { turn, conversation, status: this.#waitForTurn(turn.codex_turn_id!, generation) };
     });
@@ -505,11 +554,16 @@ export class AgentManager {
       await this.#codex.start();
       return this.#codex.reattached === true;
     })().catch((err) => {
-      this.#log.warn("could not join the running sandbox codex", { error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("could not join the running sandbox codex", {
+        error: err instanceof Error ? err.message : String(err),
+      });
       return false;
     });
     void joined.then((ok) => {
-      this.#log.info(ok ? "picked up turns still running in the sandbox" : "turns running before the restart were lost", { turns: turns.length });
+      this.#log.info(
+        ok ? "picked up turns still running in the sandbox" : "turns running before the restart were lost",
+        { turns: turns.length },
+      );
       if (ok) return;
       for (const { turn } of runs) {
         const waiter = this.#completionWaiters.get(turn.codex_turn_id!);
@@ -522,7 +576,11 @@ export class AgentManager {
     });
     for (const { turn, conversation, status } of runs) {
       let releaseBrowser: () => void;
-      try { releaseBrowser = this.#browser ? this.#browser.reserveTurn() : () => {}; } catch { releaseBrowser = () => {}; }
+      try {
+        releaseBrowser = this.#browser ? this.#browser.reserveTurn() : () => {};
+      } catch {
+        releaseBrowser = () => {};
+      }
       this.#track(turn, this.#settleTurn(turn, conversation.id, turn.codex_turn_id!, status), releaseBrowser);
     }
   }
@@ -538,7 +596,9 @@ export class AgentManager {
   #migrateLegacyDefaultModel(): void {
     if (getMeta(this.#db, MODEL_MIGRATION_KEY)) return;
     const target = this.#cfg.agent.defaultModel;
-    const res = this.#db.prepare("UPDATE conversations SET model = ? WHERE model = ?").run(target, LEGACY_DEFAULT_MODEL);
+    const res = this.#db
+      .prepare("UPDATE conversations SET model = ? WHERE model = ?")
+      .run(target, LEGACY_DEFAULT_MODEL);
     setMeta(
       this.#db,
       MODEL_MIGRATION_KEY,
@@ -565,7 +625,9 @@ export class AgentManager {
       .prepare("SELECT id, conversation_id FROM turns WHERE model IS NULL")
       .all() as unknown as Array<{ id: string; conversation_id: string }>;
     if (!rows.length) return;
-    const eventStmt = this.#db.prepare("SELECT payload FROM events WHERE conversation_id = ? AND turn_id = ? AND type = 'turn.queued' ORDER BY id ASC LIMIT 1");
+    const eventStmt = this.#db.prepare(
+      "SELECT payload FROM events WHERE conversation_id = ? AND turn_id = ? AND type = 'turn.queued' ORDER BY id ASC LIMIT 1",
+    );
     const convStmt = this.#db.prepare("SELECT model FROM conversations WHERE id = ?");
     const update = this.#db.prepare("UPDATE turns SET model = ? WHERE id = ? AND model IS NULL");
     let changed = 0;
@@ -609,7 +671,9 @@ export class AgentManager {
     const now = Date.now();
     this.#db.exec("BEGIN IMMEDIATE");
     try {
-      const stmt = this.#db.prepare("UPDATE conversations SET archived = 1, updated_at = ? WHERE id = ? AND archived = 0");
+      const stmt = this.#db.prepare(
+        "UPDATE conversations SET archived = 1, updated_at = ? WHERE id = ? AND archived = 0",
+      );
       for (const id of duplicates) stmt.run(now, id);
       this.#db.exec("COMMIT");
     } catch (err) {
@@ -645,7 +709,9 @@ export class AgentManager {
 
   listEvents(conversationId: string, sinceId = 0, limit = 2000, beforeId = Number.MAX_SAFE_INTEGER): AgentEvent[] {
     const rows = this.#db
-      .prepare("SELECT id, conversation_id, turn_id, type, payload, created_at FROM events WHERE conversation_id = ? AND id > ? AND id < ? ORDER BY id ASC LIMIT ?")
+      .prepare(
+        "SELECT id, conversation_id, turn_id, type, payload, created_at FROM events WHERE conversation_id = ? AND id > ? AND id < ? ORDER BY id ASC LIMIT ?",
+      )
       .all(conversationId, sinceId, beforeId, limit) as Array<{
       id: number;
       conversation_id: string;
@@ -669,17 +735,29 @@ export class AgentManager {
    * widened back to the start of the oldest turn they touch so a page never
    * begins in the middle of a turn. `more` says whether earlier events exist.
    */
-  listEventsTail(conversationId: string, beforeId = Number.MAX_SAFE_INTEGER, limit = 200): { events: AgentEvent[]; more: boolean } {
+  listEventsTail(
+    conversationId: string,
+    beforeId = Number.MAX_SAFE_INTEGER,
+    limit = 200,
+  ): { events: AgentEvent[]; more: boolean } {
     const oldest = this.#db
-      .prepare("SELECT id, turn_id FROM (SELECT id, turn_id FROM events WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC LIMIT 1")
+      .prepare(
+        "SELECT id, turn_id FROM (SELECT id, turn_id FROM events WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC LIMIT 1",
+      )
       .get(conversationId, beforeId, limit) as { id: number; turn_id: string | null } | undefined;
     if (!oldest) return { events: [], more: false };
     const turnStart = oldest.turn_id
-      ? (this.#db.prepare("SELECT MIN(id) AS id FROM events WHERE conversation_id = ? AND turn_id = ?").get(conversationId, oldest.turn_id) as { id: number }).id
+      ? (
+          this.#db
+            .prepare("SELECT MIN(id) AS id FROM events WHERE conversation_id = ? AND turn_id = ?")
+            .get(conversationId, oldest.turn_id) as { id: number }
+        ).id
       : oldest.id;
     const start = Math.min(turnStart, oldest.id);
     const events = this.listEvents(conversationId, start - 1, -1, beforeId);
-    const more = Boolean(this.#db.prepare("SELECT 1 FROM events WHERE conversation_id = ? AND id < ? LIMIT 1").get(conversationId, start));
+    const more = Boolean(
+      this.#db.prepare("SELECT 1 FROM events WHERE conversation_id = ? AND id < ? LIMIT 1").get(conversationId, start),
+    );
     return { events, more };
   }
 
@@ -718,22 +796,38 @@ export class AgentManager {
            c.created_at DESC,
            c.id DESC`,
       )
-      .all(includeArchived ? 1 : 0, DEFAULT_CONVERSATION_TITLE) as unknown as Array<ConversationRow & { turnCount: number }>;
+      .all(includeArchived ? 1 : 0, DEFAULT_CONVERSATION_TITLE) as unknown as Array<
+      ConversationRow & { turnCount: number }
+    >;
     return rows;
   }
 
   getConversation(id: string): ConversationRow | null {
-    return (this.#db.prepare("SELECT * FROM conversations WHERE id = ?").get(id) as ConversationRow | undefined) ?? null;
+    return (
+      (this.#db.prepare("SELECT * FROM conversations WHERE id = ?").get(id) as ConversationRow | undefined) ?? null
+    );
   }
 
-  createConversation(opts: { ownerId?: string; title?: string; model?: string | null; cwd?: string | null } = {}): ConversationRow {
+  createConversation(
+    opts: { ownerId?: string; title?: string; model?: string | null; cwd?: string | null } = {},
+  ): ConversationRow {
     const now = Date.now();
     const id = randomId("conv");
     const requested = (opts.title ?? "").trim();
     const title = requested || DEFAULT_CONVERSATION_TITLE;
     this.#db
-      .prepare("INSERT INTO conversations (id, owner_id, title, model, cwd, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?)")
-      .run(id, opts.ownerId ?? "owner_1", title, opts.model ?? null, opts.cwd ?? this.#cfg.sandbox.containerWorkspaceDir, now, now);
+      .prepare(
+        "INSERT INTO conversations (id, owner_id, title, model, cwd, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?)",
+      )
+      .run(
+        id,
+        opts.ownerId ?? "owner_1",
+        title,
+        opts.model ?? null,
+        opts.cwd ?? this.#cfg.sandbox.containerWorkspaceDir,
+        now,
+        now,
+      );
     this.#appendEvent(id, null, "conversation.created", { title });
     return this.getConversation(id)!;
   }
@@ -753,7 +847,9 @@ export class AgentManager {
     // Only an active blank default competes for the single default slot; an
     // archived blank stays recoverable and is guarded on restore instead.
     if (existing.archived === 0 && nextTitle === DEFAULT_CONVERSATION_TITLE) {
-      const turns = this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE conversation_id = ?").get(id) as { n: number };
+      const turns = this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE conversation_id = ?").get(id) as {
+        n: number;
+      };
       if (turns.n === 0) {
         const other = this.#db
           .prepare(
@@ -766,13 +862,17 @@ export class AgentManager {
         if (other) return { renamed: false, conflict: true };
       }
     }
-    const changed = this.#db.prepare("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?").run(nextTitle, now, id).changes > 0;
+    const changed =
+      this.#db.prepare("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?").run(nextTitle, now, id)
+        .changes > 0;
     if (changed) this.#appendEvent(id, null, TITLE_UPDATED_EVENT, { title: nextTitle });
     return { renamed: changed, conflict: false };
   }
 
   archiveConversation(id: string, archived = true): boolean {
-    const res = this.#db.prepare("UPDATE conversations SET archived = ?, updated_at = ? WHERE id = ?").run(archived ? 1 : 0, Date.now(), id);
+    const res = this.#db
+      .prepare("UPDATE conversations SET archived = ?, updated_at = ? WHERE id = ?")
+      .run(archived ? 1 : 0, Date.now(), id);
     return res.changes > 0;
   }
 
@@ -786,7 +886,9 @@ export class AgentManager {
     const conversation = this.getConversation(id);
     if (!conversation) return { restored: false, conflict: false };
     if (conversation.archived && conversation.title === DEFAULT_CONVERSATION_TITLE) {
-      const turns = this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE conversation_id = ?").get(id) as { n: number };
+      const turns = this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE conversation_id = ?").get(id) as {
+        n: number;
+      };
       if (turns.n === 0) {
         const other = this.#db
           .prepare(
@@ -875,13 +977,22 @@ export class AgentManager {
    * and a GPT member runs only while the control plane has its own ChatGPT login.
    */
   #memberRuns(model: string): boolean {
-    return !!this.#claudeCode?.owns(model) || ((this.#bridge?.providerForModel(model) ?? "openai") !== "openai" && this.#cfg.hostCodex.enabled);
+    return (
+      !!this.#claudeCode?.owns(model) ||
+      ((this.#bridge?.providerForModel(model) ?? "openai") !== "openai" && this.#cfg.hostCodex.enabled)
+    );
   }
 
   /** A member's turn: a scheduled run keeps Terra at the effort chosen for it; anything else runs as assigned. */
-  #memberTurnSettings(frozen: { model?: string | null; effort?: string | null } | undefined): { model: string; effort: string } {
+  #memberTurnSettings(frozen: { model?: string | null; effort?: string | null } | undefined): {
+    model: string;
+    effort: string;
+  } {
     if (frozen?.model === SCHEDULE_MODEL && this.#memberRuns(SCHEDULE_MODEL)) {
-      return { model: SCHEDULE_MODEL, effort: frozen.effort && MEMBER_EFFORTS.includes(frozen.effort) ? frozen.effort : MEMBER_EFFORT };
+      return {
+        model: SCHEDULE_MODEL,
+        effort: frozen.effort && MEMBER_EFFORTS.includes(frozen.effort) ? frozen.effort : MEMBER_EFFORT,
+      };
     }
     return { ...this.memberSettings(), effort: this.#memberEffort(frozen?.effort) };
   }
@@ -891,10 +1002,17 @@ export class AgentManager {
    * may pick and what runs when it cannot) whenever the account can run it, whatever effort the
    * account is otherwise on. A Claude member, or a catalog without Terra, runs as its other tasks.
    */
-  scheduleSettings(ownerId: string, input: SubmitTurnInput): { model: string; effort: string | null; auto: AutoEffort | null } {
+  scheduleSettings(
+    ownerId: string,
+    input: SubmitTurnInput,
+  ): { model: string; effort: string | null; auto: AutoEffort | null } {
     if (isMember(this.#db, ownerId)) {
       if (!this.#memberRuns(SCHEDULE_MODEL)) return { ...this.memberSettings(), auto: null };
-      return { model: SCHEDULE_MODEL, effort: MEMBER_EFFORT, auto: { levels: AUTO_EFFORT_LEVELS.filter((level) => MEMBER_EFFORTS.includes(level)), fallback: MEMBER_EFFORT } };
+      return {
+        model: SCHEDULE_MODEL,
+        effort: MEMBER_EFFORT,
+        auto: { levels: AUTO_EFFORT_LEVELS.filter((level) => MEMBER_EFFORTS.includes(level)), fallback: MEMBER_EFFORT },
+      };
     }
     const catalog = this.#modelCatalog.find((m) => m.id === SCHEDULE_MODEL);
     if (!catalog) return { ...this.resolveSubmitSettings(input), auto: null };
@@ -911,9 +1029,12 @@ export class AgentManager {
    */
   autoEffort(ownerId: string, model: string | null): AutoEffort | null {
     if (isMember(this.#db, ownerId)) {
-      return this.#cfg.memberEffort === undefined ? { levels: AUTO_EFFORT_LEVELS.filter((level) => MEMBER_EFFORTS.includes(level)), fallback: MEMBER_EFFORT } : null;
+      return this.#cfg.memberEffort === undefined
+        ? { levels: AUTO_EFFORT_LEVELS.filter((level) => MEMBER_EFFORTS.includes(level)), fallback: MEMBER_EFFORT }
+        : null;
     }
-    if (effectiveAgentSettings(this.agentSettings(), this.#modelCatalog, this.#cfg.agent.defaultModel).effort) return null;
+    if (effectiveAgentSettings(this.agentSettings(), this.#modelCatalog, this.#cfg.agent.defaultModel).effort)
+      return null;
     const catalog = this.#modelCatalog.find((m) => m.id === (model ?? this.#cfg.agent.defaultModel));
     const levels = AUTO_EFFORT_LEVELS.filter((level) => catalog?.supportedReasoningEfforts.includes(level));
     return levels.length >= 2 ? { levels, fallback: null } : null;
@@ -921,12 +1042,15 @@ export class AgentManager {
 
   /** A member on Auto runs the effort Jev chose for the task (frozen on it), within the member levels. */
   #memberEffort(frozen: string | null | undefined): string {
-    return this.#cfg.memberEffort === undefined && frozen && MEMBER_EFFORTS.includes(frozen) ? frozen : this.#cfg.memberEffort ?? MEMBER_EFFORT;
+    return this.#cfg.memberEffort === undefined && frozen && MEMBER_EFFORTS.includes(frozen)
+      ? frozen
+      : (this.#cfg.memberEffort ?? MEMBER_EFFORT);
   }
 
   resolveSubmitSettings(input: SubmitTurnInput): { model: string; effort: string | null } {
     const conversation = this.getConversation(input.conversationId);
-    if (conversation && isMember(this.#db, conversation.owner_id)) return this.#memberTurnSettings(input.frozenSettings);
+    if (conversation && isMember(this.#db, conversation.owner_id))
+      return this.#memberTurnSettings(input.frozenSettings);
     if (input.frozenSettings) return input.frozenSettings;
     const stored = effectiveAgentSettings(this.agentSettings(), this.#modelCatalog, this.#cfg.agent.defaultModel);
     const model = input.model ?? stored.model ?? this.#cfg.agent.defaultModel;
@@ -946,7 +1070,9 @@ export class AgentManager {
    * turn instead of starting a second run.
    */
   submitTurn(input: SubmitTurnInput): { turn: TurnRow; duplicate: boolean } {
-    const existing = this.#db.prepare("SELECT * FROM turns WHERE client_message_id = ?").get(input.clientMessageId) as unknown as TurnRow | undefined;
+    const existing = this.#db
+      .prepare("SELECT * FROM turns WHERE client_message_id = ?")
+      .get(input.clientMessageId) as unknown as TurnRow | undefined;
     if (existing) {
       // Same id, same request => idempotent replay. Same id, different payload =>
       // refuse, otherwise a client bug could silently drop a real message or
@@ -982,11 +1108,23 @@ export class AgentManager {
         .prepare(
           "INSERT INTO turns (id, conversation_id, client_message_id, status, input_text, attachments_json, model, effort, browser_required, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
         )
-        .run(id, input.conversationId, input.clientMessageId, input.text, JSON.stringify(attachments), resolved.model, resolved.effort, input.requiresBrowser === false ? 0 : 1, now);
+        .run(
+          id,
+          input.conversationId,
+          input.clientMessageId,
+          input.text,
+          JSON.stringify(attachments),
+          resolved.model,
+          resolved.effort,
+          input.requiresBrowser === false ? 0 : 1,
+          now,
+        );
     } catch (err) {
       // Concurrent duplicate submission: return the winner.
       if (String(err).includes("UNIQUE")) {
-        const winner = this.#db.prepare("SELECT * FROM turns WHERE client_message_id = ?").get(input.clientMessageId) as unknown as TurnRow;
+        const winner = this.#db
+          .prepare("SELECT * FROM turns WHERE client_message_id = ?")
+          .get(input.clientMessageId) as unknown as TurnRow;
         return { turn: winner, duplicate: true };
       }
       throw err;
@@ -1086,11 +1224,15 @@ export class AgentManager {
         // The task's tabs are marked finished (kept for a follow-up, destroyed on
         // demand) before its browser hold ends.
         const finishing = this.#tabs
-          ? this.#tabs.finish(turn.conversation_id).catch((err) => this.#log.warn("tab finish failed", { error: String(err) }))
+          ? this.#tabs
+              .finish(turn.conversation_id)
+              .catch((err) => this.#log.warn("tab finish failed", { error: String(err) }))
           : Promise.resolve();
         void finishing.finally(releaseBrowser);
         this.#activeTurns.delete(turn.conversation_id);
-        this.#db.prepare("UPDATE conversations SET status = 'idle', updated_at = ? WHERE id = ?").run(Date.now(), turn.conversation_id);
+        this.#db
+          .prepare("UPDATE conversations SET status = 'idle', updated_at = ? WHERE id = ?")
+          .run(Date.now(), turn.conversation_id);
         this.#restartForTools();
         this.#pump();
       });
@@ -1105,7 +1247,9 @@ export class AgentManager {
       .run(Date.now(), turn.id);
     if (claimed.changes !== 1) return;
 
-    this.#db.prepare("UPDATE conversations SET status = 'running', updated_at = ? WHERE id = ?").run(Date.now(), conversation.id);
+    this.#db
+      .prepare("UPDATE conversations SET status = 'running', updated_at = ? WHERE id = ?")
+      .run(Date.now(), conversation.id);
     this.#appendEvent(conversation.id, turn.id, "turn.started", { turnId: turn.id });
     // A container stopped for idleness starts again before anything uses it.
     await this.ensureSandbox();
@@ -1137,7 +1281,9 @@ export class AgentManager {
     // dispatching: starting a side-effecting Codex turn only to interrupt it
     // immediately is exactly the sequence the review flagged.
     if (this.#turnCancelled(turn.id)) {
-      this.#db.prepare("UPDATE turns SET status = 'interrupted', completed_at = ? WHERE id = ?").run(Date.now(), turn.id);
+      this.#db
+        .prepare("UPDATE turns SET status = 'interrupted', completed_at = ? WHERE id = ?")
+        .run(Date.now(), turn.id);
       this.#appendEvent(conversation.id, turn.id, "turn.finished", { turnId: turn.id, status: "interrupted" });
       return;
     }
@@ -1183,7 +1329,11 @@ export class AgentManager {
     };
     if (!threadId) {
       threadId = await startThread(startsFresh ? conversation.codex_thread_id : null);
-    } else if (desiredProvider !== currentProvider || this.#failedGatewayServers(conversation.id, threadId).length || this.#lacksEnvServer(conversation.id, threadId)) {
+    } else if (
+      desiredProvider !== currentProvider ||
+      this.#failedGatewayServers(conversation.id, threadId).length ||
+      this.#lacksEnvServer(conversation.id, threadId)
+    ) {
       // Codex only honours `modelProvider` when a thread is created, so an
       // existing conversation switching providers continues on a fork that keeps
       // the history. Resuming would silently stay on the old provider.
@@ -1214,9 +1364,14 @@ export class AgentManager {
           model,
         });
       } else if (failed.length) {
-        this.#log.info("conversation forked its thread to start failed tools again", { conversationId: conversation.id, failed });
+        this.#log.info("conversation forked its thread to start failed tools again", {
+          conversationId: conversation.id,
+          failed,
+        });
       } else {
-        this.#log.info("conversation forked its thread to get today's tool servers", { conversationId: conversation.id });
+        this.#log.info("conversation forked its thread to get today's tool servers", {
+          conversationId: conversation.id,
+        });
       }
       this.#appendEvent(conversation.id, turn.id, "thread.started", {
         threadId,
@@ -1233,7 +1388,10 @@ export class AgentManager {
         // A thread whose first turn never ran has nothing on disk to resume ("no rollout found for thread id"):
         // every later turn would fail the same way, so the conversation goes on in a new thread with its earlier requests and answers.
         if (!/no rollout found/i.test(err instanceof Error ? err.message : String(err))) throw err;
-        this.#log.warn("conversation thread has no rollout; starting a new one", { conversationId: conversation.id, threadId });
+        this.#log.warn("conversation thread has no rollout; starting a new one", {
+          conversationId: conversation.id,
+          threadId,
+        });
         threadId = await startThread(threadId);
         inputText = this.#withPriorContext(conversation.id, turn.id, turn.input_text);
       }
@@ -1266,13 +1424,16 @@ export class AgentManager {
     ctx.codexTurnId = codexTurnId;
     this.#db.prepare("UPDATE turns SET codex_turn_id = ? WHERE id = ?").run(codexTurnId, turn.id);
     // `bridged`: a restart of the control plane would not cut this turn off (deploy/pa.mjs busy reads it).
-    this.#appendEvent(conversation.id, turn.id, "turn.codex_started", { turnId: turn.id, codexTurnId, bridged: this.#codex.reattaches === true });
+    this.#appendEvent(conversation.id, turn.id, "turn.codex_started", {
+      turnId: turn.id,
+      codexTurnId,
+      bridged: this.#codex.reattaches === true,
+    });
 
     // A stop request that arrived while we were still starting has to be honoured
     // now that a Codex turn id exists.
     const cancelRow = this.#db.prepare("SELECT cancel_requested FROM turns WHERE id = ?").get(turn.id) as unknown as
-      | { cancel_requested: number }
-      | undefined;
+      { cancel_requested: number } | undefined;
     if (cancelRow?.cancel_requested) {
       this.#armStopGrace(codexTurnId);
       try {
@@ -1286,7 +1447,12 @@ export class AgentManager {
   }
 
   /** Record how a started Codex turn ended, once `outcome` says. */
-  async #settleTurn(turn: TurnRow, conversationId: string, codexTurnId: string, outcome: Promise<string>): Promise<void> {
+  async #settleTurn(
+    turn: TurnRow,
+    conversationId: string,
+    codexTurnId: string,
+    outcome: Promise<string>,
+  ): Promise<void> {
     const status = await outcome;
     const reason = this.#turnErrors.get(codexTurnId);
     this.#turnErrors.delete(codexTurnId);
@@ -1297,7 +1463,9 @@ export class AgentManager {
       this.#db.prepare("UPDATE turns SET status = 'completed', completed_at = ? WHERE id = ?").run(Date.now(), turn.id);
       this.#appendEvent(conversationId, turn.id, "turn.finished", { turnId: turn.id, status: "completed" });
     } else if (status === "interrupted") {
-      this.#db.prepare("UPDATE turns SET status = 'interrupted', completed_at = ? WHERE id = ?").run(Date.now(), turn.id);
+      this.#db
+        .prepare("UPDATE turns SET status = 'interrupted', completed_at = ? WHERE id = ?")
+        .run(Date.now(), turn.id);
       this.#appendEvent(conversationId, turn.id, "turn.finished", { turnId: turn.id, status: "interrupted" });
     } else if (status === "unknown") {
       const cause = reason ?? t().agent.turn.connectionLost;
@@ -1332,10 +1500,29 @@ export class AgentManager {
   }
 
   /** The instructions and tab identity every execution thread runs with. */
-  #threadSettings(conversation: ConversationRow): { developerInstructions: string; browserTask: BrowserTask | undefined } {
+  #threadSettings(conversation: ConversationRow): {
+    developerInstructions: string;
+    browserTask: BrowserTask | undefined;
+  } {
     const soul = readSoul(this.#cfg).content;
     const withTabs = this.#tabs ? withTabPolicy(soul) : soul;
-    const policies = [EXPERIENCE_POLICY, this.#cfg.decision ? DECISION_POLICY : "", this.#cfg.schedule ? SCHEDULE_POLICY : "", this.#cfg.taskKb ? TASK_KB_POLICY : "", this.#cfg.image ? IMAGE_POLICY : "", this.#cfg.tts ? TTS_POLICY : "", this.#cfg.kb ? KB_POLICY : "", this.#cfg.ha ? HA_POLICY : "", this.#cfg.printer ? PRINTER_POLICY : "", this.#cfg.ops ? OPS_POLICY : "", this.#cfg.macNative ? PHONE_POLICY : "", this.#cfg.macNative && this.#tabs ? USER_BROWSER_POLICY : "", this.#cfg.macNative ? MAC_SHELL_POLICY : "", this.#cfg.ios ? IOS_POLICY : "", this.#cfg.env ? ENV_POLICY : ""].filter(Boolean);
+    const policies = [
+      EXPERIENCE_POLICY,
+      this.#cfg.decision ? DECISION_POLICY : "",
+      this.#cfg.schedule ? SCHEDULE_POLICY : "",
+      this.#cfg.taskKb ? TASK_KB_POLICY : "",
+      this.#cfg.image ? IMAGE_POLICY : "",
+      this.#cfg.tts ? TTS_POLICY : "",
+      this.#cfg.kb ? KB_POLICY : "",
+      this.#cfg.ha ? HA_POLICY : "",
+      this.#cfg.printer ? PRINTER_POLICY : "",
+      this.#cfg.ops ? OPS_POLICY : "",
+      this.#cfg.macNative ? PHONE_POLICY : "",
+      this.#cfg.macNative && this.#tabs ? USER_BROWSER_POLICY : "",
+      this.#cfg.macNative ? MAC_SHELL_POLICY : "",
+      this.#cfg.ios ? IOS_POLICY : "",
+      this.#cfg.env ? ENV_POLICY : "",
+    ].filter(Boolean);
     const developerInstructions = policies.length ? [withTabs.trimEnd(), ...policies].join("\n\n").trim() : withTabs;
     // Every execution thread gets tab tools under its conversation's identity,
     // which stays the same across its turns, resumes and forks.
@@ -1362,11 +1549,25 @@ export class AgentManager {
     const conversation = this.getConversation(conversationId);
     const threadId = conversation?.codex_thread_id;
     const used = this.#contextUse.get(conversationId) ?? 0;
-    if (!conversation || !threadId || used < COMPACT_CONTEXT_RATIO || conversation.model_provider === CLAUDE_CODE_PROVIDER_ID) return;
-    if (!this.#codex.compactThread || !this.#codex.ready || this.#activeTurns.has(conversationId) || this.#compacting.has(conversationId)) return;
+    if (
+      !conversation ||
+      !threadId ||
+      used < COMPACT_CONTEXT_RATIO ||
+      conversation.model_provider === CLAUDE_CODE_PROVIDER_ID
+    )
+      return;
+    if (
+      !this.#codex.compactThread ||
+      !this.#codex.ready ||
+      this.#activeTurns.has(conversationId) ||
+      this.#compacting.has(conversationId)
+    )
+      return;
     // Quiet since the wait began: nothing waiting or running, and nothing sent meanwhile.
     const busy = this.#db
-      .prepare("SELECT 1 FROM turns WHERE conversation_id = ? AND (status IN ('queued','running') OR created_at >= ?) LIMIT 1")
+      .prepare(
+        "SELECT 1 FROM turns WHERE conversation_id = ? AND (status IN ('queued','running') OR created_at >= ?) LIMIT 1",
+      )
       .get(conversationId, armedAt);
     if (busy) return;
     // Held like a running turn: a message that arrives now queues behind the compaction.
@@ -1382,7 +1583,10 @@ export class AgentManager {
       }
       this.#log.info("idle session compacted", { conversationId, contextUsedPercent: Math.round(used * 100), status });
     } catch (err) {
-      this.#log.warn("idle session compaction failed", { conversationId, error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("idle session compaction failed", {
+        conversationId,
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       this.#compacting.delete(conversationId);
       this.#pump();
@@ -1398,12 +1602,18 @@ export class AgentManager {
   /** Gateway tool servers (pa_*) whose last start on this thread failed: Codex will not start them there again. */
   #failedGatewayServers(conversationId: string, threadId: string): string[] {
     const latest = new Map<string, string>();
-    const rows = this.#db.prepare("SELECT payload FROM events WHERE conversation_id = ? AND type = 'mcpServer/startupStatus/updated' ORDER BY id").all(conversationId) as Array<{ payload: string }>;
+    const rows = this.#db
+      .prepare(
+        "SELECT payload FROM events WHERE conversation_id = ? AND type = 'mcpServer/startupStatus/updated' ORDER BY id",
+      )
+      .all(conversationId) as Array<{ payload: string }>;
     for (const row of rows) {
       try {
         const p = JSON.parse(row.payload) as { threadId?: string; name?: string; status?: string };
         if (p.threadId === threadId && p.name?.startsWith("pa_") && p.status) latest.set(p.name, p.status);
-      } catch { /* not a status we can read */ }
+      } catch {
+        /* not a status we can read */
+      }
     }
     return [...latest].filter(([, status]) => status === "failed").map(([name]) => name);
   }
@@ -1415,12 +1625,18 @@ export class AgentManager {
    */
   #lacksEnvServer(conversationId: string, threadId: string): boolean {
     const names = new Set<string>();
-    const rows = this.#db.prepare("SELECT payload FROM events WHERE conversation_id = ? AND type = 'mcpServer/startupStatus/updated' ORDER BY id").all(conversationId) as Array<{ payload: string }>;
+    const rows = this.#db
+      .prepare(
+        "SELECT payload FROM events WHERE conversation_id = ? AND type = 'mcpServer/startupStatus/updated' ORDER BY id",
+      )
+      .all(conversationId) as Array<{ payload: string }>;
     for (const row of rows) {
       try {
         const p = JSON.parse(row.payload) as { threadId?: string; name?: string };
         if (p.threadId === threadId && p.name?.startsWith("pa_")) names.add(p.name);
-      } catch { /* not a status we can read */ }
+      } catch {
+        /* not a status we can read */
+      }
     }
     return names.size > 0 && names.has("pa_env") !== Boolean(this.#cfg.env);
   }
@@ -1430,7 +1646,9 @@ export class AgentManager {
     // The provider is decided by the model that will actually run: a Claude Code
     // model runs on that harness, a bridge model on its provider. A ChatGPT turn
     // never sends `modelProvider`, so that path stays byte-identical to before.
-    const desiredProvider = this.#claudeCode?.owns(model) ? CLAUDE_CODE_PROVIDER_ID : (this.#bridge?.providerForModel(model) ?? CHATGPT_PROVIDER_ID);
+    const desiredProvider = this.#claudeCode?.owns(model)
+      ? CLAUDE_CODE_PROVIDER_ID
+      : (this.#bridge?.providerForModel(model) ?? CHATGPT_PROVIDER_ID);
     // A conversation with no recorded provider was created on ChatGPT.
     const currentProvider = conversation.model_provider ?? CHATGPT_PROVIDER_ID;
     // The selected harness runs every new turn, including a follow-up on a
@@ -1438,15 +1656,27 @@ export class AgentManager {
     // Code session cannot be forked into each other, so the turn starts a fresh
     // session that carries the earlier requests and answers as background.
     const crossesHarness =
-      Boolean(conversation.codex_thread_id) && (desiredProvider === CLAUDE_CODE_PROVIDER_ID) !== (currentProvider === CLAUDE_CODE_PROVIDER_ID);
+      Boolean(conversation.codex_thread_id) &&
+      (desiredProvider === CLAUDE_CODE_PROVIDER_ID) !== (currentProvider === CLAUDE_CODE_PROVIDER_ID);
     // A thread whose last turn ran another model on the same provider also starts
     // fresh. Resuming carries that model's encrypted reasoning into the request,
     // and ChatGPT refused one such follow-up outright ("model 'gpt-6.1-sol' is not
     // enabled in rustponsesapi") for a thread last run on gpt-6-sol.
-    const lastModel = conversation.codex_thread_id && desiredProvider === currentProvider
-      ? (this.#db.prepare("SELECT model FROM turns WHERE conversation_id = ? AND id <> ? AND codex_turn_id IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(conversation.id, turnId ?? "") as { model: string | null } | undefined)?.model ?? null
-      : null;
-    return { desiredProvider, currentProvider, startsFresh: crossesHarness || (lastModel !== null && lastModel !== model) };
+    const lastModel =
+      conversation.codex_thread_id && desiredProvider === currentProvider
+        ? ((
+            this.#db
+              .prepare(
+                "SELECT model FROM turns WHERE conversation_id = ? AND id <> ? AND codex_turn_id IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+              )
+              .get(conversation.id, turnId ?? "") as { model: string | null } | undefined
+          )?.model ?? null)
+        : null;
+    return {
+      desiredProvider,
+      currentProvider,
+      startsFresh: crossesHarness || (lastModel !== null && lastModel !== model),
+    };
   }
 
   /**
@@ -1472,7 +1702,11 @@ export class AgentManager {
       .get(conversationId) as { id: number; turn_id: string | null; type: string } | undefined;
     if (!boundary) return new Set();
     const turns = new Set(
-      (this.#db.prepare("SELECT turn_id FROM events WHERE conversation_id = ? AND type = 'turn.started' AND id > ?").all(conversationId, boundary.id) as Array<{ turn_id: string | null }>)
+      (
+        this.#db
+          .prepare("SELECT turn_id FROM events WHERE conversation_id = ? AND type = 'turn.started' AND id > ?")
+          .all(conversationId, boundary.id) as Array<{ turn_id: string | null }>
+      )
         .map((r) => r.turn_id)
         .filter((id): id is string => !!id),
     );
@@ -1494,9 +1728,11 @@ export class AgentManager {
     const entries: string[] = [];
     let budget = PRIOR_CONTEXT_MAX_CHARS;
     for (const t of turns.reverse()) {
-      const answers = (this.#db
-        .prepare("SELECT payload FROM events WHERE turn_id = ? AND type = 'item/completed' ORDER BY id")
-        .all(t.id) as Array<{ payload: string }>)
+      const answers = (
+        this.#db
+          .prepare("SELECT payload FROM events WHERE turn_id = ? AND type = 'item/completed' ORDER BY id")
+          .all(t.id) as Array<{ payload: string }>
+      )
         .map((row) => (JSON.parse(row.payload) as { item?: { type?: string; text?: string } }).item)
         .filter((item) => item?.type === "agentMessage" && item.text?.trim());
       const entry = `User: ${clip(t.request.trim(), PRIOR_REQUEST_CHARS)}\nAssistant: ${clip(answers.at(-1)?.text?.trim() ?? "(no final reply)", PRIOR_ANSWER_CHARS)}`;
@@ -1511,8 +1747,7 @@ export class AgentManager {
   /** True when a stop was requested for this turn before it was dispatched. */
   #turnCancelled(turnId: string): boolean {
     const row = this.#db.prepare("SELECT cancel_requested FROM turns WHERE id = ?").get(turnId) as unknown as
-      | { cancel_requested: number }
-      | undefined;
+      { cancel_requested: number } | undefined;
     return Boolean(row?.cancel_requested);
   }
 
@@ -1539,7 +1774,9 @@ export class AgentManager {
         clearTimeout(timer);
         this.#approvalTimers.delete(request.id);
       }
-      this.#db.prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?").run(Date.now(), request.id);
+      this.#db
+        .prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?")
+        .run(Date.now(), request.id);
       this.#appendEvent(request.conversation_id, request.turn_id, "approval.resolved", {
         requestId: request.id,
         decision: "expired",
@@ -1576,7 +1813,9 @@ export class AgentManager {
   }
 
   #failTurn(turn: TurnRow, message: string): void {
-    this.#db.prepare("UPDATE turns SET status = 'failed', error = ?, completed_at = ? WHERE id = ?").run(message, Date.now(), turn.id);
+    this.#db
+      .prepare("UPDATE turns SET status = 'failed', error = ?, completed_at = ? WHERE id = ?")
+      .run(message, Date.now(), turn.id);
     this.#appendEvent(turn.conversation_id, turn.id, "turn.failed", { turnId: turn.id, message });
   }
 
@@ -1598,27 +1837,54 @@ export class AgentManager {
   }
 
   /** Append to the queued input or steer the exact active Codex turn. */
-  async appendTurnInput(conversationId: string, localTurnId: string, text: string, attachments: TurnAttachment[], requiresBrowser = false): Promise<"accepted"|"starting"|"not_active"|"browser_unavailable"> {
-    const turn = this.#db.prepare("SELECT * FROM turns WHERE id=? AND conversation_id=?").get(localTurnId,conversationId) as unknown as TurnRow | undefined;
-    if (!turn || !["queued","running"].includes(turn.status)) return "not_active";
+  async appendTurnInput(
+    conversationId: string,
+    localTurnId: string,
+    text: string,
+    attachments: TurnAttachment[],
+    requiresBrowser = false,
+  ): Promise<"accepted" | "starting" | "not_active" | "browser_unavailable"> {
+    const turn = this.#db
+      .prepare("SELECT * FROM turns WHERE id=? AND conversation_id=?")
+      .get(localTurnId, conversationId) as unknown as TurnRow | undefined;
+    if (!turn || !["queued", "running"].includes(turn.status)) return "not_active";
     if (turn.status === "queued") {
-      this.#db.prepare("UPDATE turns SET input_text=?,attachments_json=?,browser_required=MAX(browser_required,?) WHERE id=?").run(`${turn.input_text}\n\n${text}`,JSON.stringify([...parseAttachments(turn.attachments_json),...attachments]),requiresBrowser ? 1 : 0,turn.id);
+      this.#db
+        .prepare("UPDATE turns SET input_text=?,attachments_json=?,browser_required=MAX(browser_required,?) WHERE id=?")
+        .run(
+          `${turn.input_text}\n\n${text}`,
+          JSON.stringify([...parseAttachments(turn.attachments_json), ...attachments]),
+          requiresBrowser ? 1 : 0,
+          turn.id,
+        );
     } else {
       const conversation = this.getConversation(conversationId);
       if (!turn.codex_turn_id || !conversation?.codex_thread_id) return "starting";
       if (!this.#codex.steerTurn) throw new Error("This executor cannot take additions while a turn runs");
       if (requiresBrowser && turn.browser_required === 0) {
-        try { await this.#browser?.ready(); await this.#tabs?.ensure(); }
-        catch { return "browser_unavailable"; }
+        try {
+          await this.#browser?.ready();
+          await this.#tabs?.ensure();
+        } catch {
+          return "browser_unavailable";
+        }
         // The original task can finish or be stopped during recovery. Never
         // steer stale work or grant browser access before recovery is proven.
-        const current = this.#db.prepare("SELECT status,cancel_requested FROM turns WHERE id=?").get(turn.id) as { status: string; cancel_requested: number };
+        const current = this.#db.prepare("SELECT status,cancel_requested FROM turns WHERE id=?").get(turn.id) as {
+          status: string;
+          cancel_requested: number;
+        };
         if (current.status !== "running" || current.cancel_requested) return "not_active";
         this.#db.prepare("UPDATE turns SET browser_required=1 WHERE id=?").run(turn.id);
       }
-      await this.#codex.steerTurn({threadId:conversation.codex_thread_id,expectedTurnId:turn.codex_turn_id,text,attachments});
+      await this.#codex.steerTurn({
+        threadId: conversation.codex_thread_id,
+        expectedTurnId: turn.codex_turn_id,
+        text,
+        attachments,
+      });
     }
-    this.#appendEvent(conversationId,turn.id,"turn.input_appended",{text,attachments});
+    this.#appendEvent(conversationId, turn.id, "turn.input_appended", { text, attachments });
     return "accepted";
   }
 
@@ -1630,13 +1896,17 @@ export class AgentManager {
    * - running but still starting: a cancel marker makes the pump interrupt the
    *   moment the Codex turn id exists
    */
-  async interrupt(conversationId: string): Promise<{ ok: boolean; status: "queued" | "running" | "starting" | "none"; message: string }> {
+  async interrupt(
+    conversationId: string,
+  ): Promise<{ ok: boolean; status: "queued" | "running" | "starting" | "none"; message: string }> {
     const queued = this.#db
       .prepare("SELECT * FROM turns WHERE conversation_id = ? AND status = 'queued' ORDER BY created_at ASC LIMIT 1")
       .get(conversationId) as unknown as TurnRow | undefined;
     if (queued) {
       const res = this.#db
-        .prepare("UPDATE turns SET status = 'interrupted', error = ?, completed_at = ? WHERE id = ? AND status = 'queued'")
+        .prepare(
+          "UPDATE turns SET status = 'interrupted', error = ?, completed_at = ? WHERE id = ? AND status = 'queued'",
+        )
         .run(t().agent.stop.queuedCancelled, Date.now(), queued.id);
       if (res.changes === 1) {
         this.#appendEvent(conversationId, queued.id, "turn.cancelled", { turnId: queued.id, stage: "queued" });
@@ -1659,15 +1929,25 @@ export class AgentManager {
         await this.#codex.interrupt(conversation.codex_thread_id, running.codex_turn_id);
       } catch (err) {
         this.#log.warn("interrupt not delivered", { error: String(err) });
-        this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", { turnId: running.id, stage: "running", delivered: false });
+        this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", {
+          turnId: running.id,
+          stage: "running",
+          delivered: false,
+        });
         return { ok: true, status: "running", message: t().agent.stop.notDelivered };
       }
-      this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", { turnId: running.id, stage: "running" });
+      this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", {
+        turnId: running.id,
+        stage: "running",
+      });
       return { ok: true, status: "running", message: t().agent.stop.requested };
     }
 
     this.#db.prepare("UPDATE turns SET cancel_requested = 1 WHERE id = ? AND status = 'running'").run(running.id);
-    this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", { turnId: running.id, stage: "starting" });
+    this.#appendEvent(conversationId, running.id, "turn.interrupt_requested", {
+      turnId: running.id,
+      stage: "starting",
+    });
     return { ok: true, status: "starting", message: t().agent.stop.starting };
   }
 
@@ -1680,7 +1960,9 @@ export class AgentManager {
    */
   #localTurnId(codexTurnId: string | undefined): string | null {
     if (!codexTurnId) return null;
-    const row = this.#db.prepare("SELECT id FROM turns WHERE codex_turn_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1").get(codexTurnId) as { id: string } | undefined;
+    const row = this.#db
+      .prepare("SELECT id FROM turns WHERE codex_turn_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .get(codexTurnId) as { id: string } | undefined;
     return row?.id ?? null;
   }
 
@@ -1703,8 +1985,7 @@ export class AgentManager {
 
     if (threadId) {
       const row = this.#db.prepare("SELECT id FROM conversations WHERE codex_thread_id = ?").get(threadId) as
-        | { id: string }
-        | undefined;
+        { id: string } | undefined;
       // An unknown thread is never attributed to whatever turn happens to be
       // active: that is also how an isolated auxiliary (dispatcher) thread stays
       // isolated.
@@ -1715,8 +1996,7 @@ export class AgentManager {
         const local = this.#localTurnId(codexTurnId);
         if (local) {
           const owner = this.#db.prepare("SELECT conversation_id FROM turns WHERE id = ?").get(local) as
-            | { conversation_id: string }
-            | undefined;
+            { conversation_id: string } | undefined;
           // The thread and the turn must agree. Combining conversation A's
           // thread with conversation B's turn would otherwise write B's event
           // into A.
@@ -1741,8 +2021,7 @@ export class AgentManager {
     const local = this.#localTurnId(codexTurnId);
     if (local) {
       const row = this.#db.prepare("SELECT conversation_id FROM turns WHERE id = ?").get(local) as
-        | { conversation_id: string }
-        | undefined;
+        { conversation_id: string } | undefined;
       if (row) {
         const active = this.#activeTurns.get(row.conversation_id);
         if (active?.codexTurnId && active.codexTurnId !== codexTurnId) return null;
@@ -1786,11 +2065,20 @@ export class AgentManager {
 
   #expireRequest(requestId: string): void {
     const row = this.#db.prepare("SELECT * FROM server_requests WHERE id = ?").get(requestId) as
-      | { id: string; conversation_id: string; turn_id: string | null; codex_request_id: string; method: string; status: string }
+      | {
+          id: string;
+          conversation_id: string;
+          turn_id: string | null;
+          codex_request_id: string;
+          method: string;
+          status: string;
+        }
       | undefined;
     if (!row || row.status !== "pending") return;
     this.#codex.answer(row.codex_request_id, this.#defaultDeny(row.method));
-    this.#db.prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?").run(Date.now(), requestId);
+    this.#db
+      .prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?")
+      .run(Date.now(), requestId);
     this.#approvalTimers.delete(requestId);
     this.#appendEvent(row.conversation_id, row.turn_id, "approval.resolved", { requestId, decision: "expired" });
   }
@@ -1798,7 +2086,11 @@ export class AgentManager {
   listPendingRequests(conversationId?: string): PendingRequestRow[] {
     const rows = (
       conversationId
-        ? this.#db.prepare("SELECT * FROM server_requests WHERE status = 'pending' AND conversation_id = ? ORDER BY created_at ASC").all(conversationId)
+        ? this.#db
+            .prepare(
+              "SELECT * FROM server_requests WHERE status = 'pending' AND conversation_id = ? ORDER BY created_at ASC",
+            )
+            .all(conversationId)
         : this.#db.prepare("SELECT * FROM server_requests WHERE status = 'pending' ORDER BY created_at ASC").all()
     ) as Array<{
       id: string;
@@ -1844,7 +2136,9 @@ export class AgentManager {
     const response = buildApprovalResponse(row.method, decision, extra);
     if (!response) return { ok: false, message: t().agent.approval.unsupported(row.method) };
     if (!this.#codex.answer(row.codex_request_id, response)) {
-      this.#db.prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?").run(Date.now(), requestId);
+      this.#db
+        .prepare("UPDATE server_requests SET status = 'expired', resolved_at = ? WHERE id = ?")
+        .run(Date.now(), requestId);
       this.#appendEvent(row.conversation_id, row.turn_id, "approval.resolved", { requestId, decision: "expired" });
       return { ok: false, message: t().agent.approval.expired };
     }
@@ -1875,16 +2169,22 @@ export class AgentManager {
     const p = (params ?? {}) as Record<string, unknown>;
 
     if (method === "turn/completed") {
-      const turn = p.turn as { id?: string; status?: string; error?: { message?: unknown; codexErrorInfo?: unknown } | null } | undefined;
+      const turn = p.turn as
+        { id?: string; status?: string; error?: { message?: unknown; codexErrorInfo?: unknown } | null } | undefined;
       if (turn?.id) {
         this.#flushDeltas();
         // A failure of the model service (usage limit, rate limit, outage): the person is only told the service is under
         // maintenance; what it was goes to the log. A turn too long for the model is the person's to act on and keeps its words.
         const info = turn.error?.codexErrorInfo;
         if (modelServiceFailed(info)) {
-          this.#log.warn("model service failed a turn", { turnId: turn.id, info: JSON.stringify(info).slice(0, 200), error: String(turn.error?.message ?? "").slice(0, 300) });
+          this.#log.warn("model service failed a turn", {
+            turnId: turn.id,
+            info: JSON.stringify(info).slice(0, 200),
+            error: String(turn.error?.message ?? "").slice(0, 300),
+          });
           this.#turnErrors.set(turn.id, t().agent.turn.maintenance);
-        } else if (typeof turn.error?.message === "string" && turn.error.message) this.#turnErrors.set(turn.id, turn.error.message);
+        } else if (typeof turn.error?.message === "string" && turn.error.message)
+          this.#turnErrors.set(turn.id, turn.error.message);
         this.#completedTurns.set(turn.id, { status: turn.status ?? "completed" });
         const waiter = this.#completionWaiters.get(turn.id);
         if (waiter) {
@@ -1903,8 +2203,10 @@ export class AgentManager {
     if (!route) return;
     if (method === "thread/tokenUsage/updated") {
       const usage = p.tokenUsage as { last?: { totalTokens?: unknown }; modelContextWindow?: unknown } | undefined;
-      const used = usage?.last?.totalTokens, window = usage?.modelContextWindow;
-      if (typeof used === "number" && typeof window === "number" && window > 0) this.#contextUse.set(route.conversationId, used / window);
+      const used = usage?.last?.totalTokens,
+        window = usage?.modelContextWindow;
+      if (typeof used === "number" && typeof window === "number" && window > 0)
+        this.#contextUse.set(route.conversationId, used / window);
     }
     // Flush buffered deltas first: they arrived before this event, so they must get
     // lower sequence ids. Otherwise a client that applied the completed item first
@@ -1914,7 +2216,10 @@ export class AgentManager {
     // duplicate (see below): pending deltas for the same item still have to be
     // persisted ahead of the (dropped) started/completed marker.
     this.#flushDeltas();
-    if (ITEM_LIFECYCLE_METHODS.has(method) && this.#hasIdenticalItemEvent(route.conversationId, route.turnId, method, params)) {
+    if (
+      ITEM_LIFECYCLE_METHODS.has(method) &&
+      this.#hasIdenticalItemEvent(route.conversationId, route.turnId, method, params)
+    ) {
       return;
     }
     this.#appendEvent(route.conversationId, route.turnId, method, params);
@@ -1933,12 +2238,7 @@ export class AgentManager {
    * working after a restart. Events without an item id are never deduplicated
    * (nothing real is swallowed), and existing history is untouched.
    */
-  #hasIdenticalItemEvent(
-    conversationId: string,
-    turnId: string | null,
-    type: string,
-    payload: unknown,
-  ): boolean {
+  #hasIdenticalItemEvent(conversationId: string, turnId: string | null, type: string, payload: unknown): boolean {
     const item = (payload as { item?: unknown } | null)?.item;
     const itemId = (item as { id?: unknown } | null)?.id;
     if (typeof itemId !== "string" || !itemId) return false;
@@ -1963,7 +2263,13 @@ export class AgentManager {
     if (existing) {
       existing.text += text;
     } else {
-      this.#deltaBuffers.set(key, { conversationId: route.conversationId, turnId: route.turnId, itemId, kind: method, text });
+      this.#deltaBuffers.set(key, {
+        conversationId: route.conversationId,
+        turnId: route.turnId,
+        itemId,
+        kind: method,
+        text,
+      });
     }
     if (!this.#deltaTimer) {
       this.#deltaTimer = setTimeout(() => this.#flushDeltas(), 250);
@@ -1991,7 +2297,8 @@ export class AgentManager {
   // --------------------------------------------------------------- status
 
   async status(): Promise<AgentStatus> {
-    const queued = (this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE status = 'queued'").get() as { n: number }).n;
+    const queued = (this.#db.prepare("SELECT COUNT(*) AS n FROM turns WHERE status = 'queued'").get() as { n: number })
+      .n;
     const account = this.#codex.account;
     const active = [...this.#activeTurns.values()];
     const first = active[0] ?? null;
@@ -2034,7 +2341,10 @@ export class AgentManager {
   async listModels() {
     const all = this.#withBridgeModels(await this.#codex.listModels());
     // Without a ChatGPT login only models with their own provider can run.
-    const models = this.#cfg.hostCodex.enabled || this.#cfg.memberRuntime ? all : all.filter((m) => m.modelProvider && m.modelProvider !== CHATGPT_PROVIDER_ID);
+    const models =
+      this.#cfg.hostCodex.enabled || this.#cfg.memberRuntime
+        ? all
+        : all.filter((m) => m.modelProvider && m.modelProvider !== CHATGPT_PROVIDER_ID);
     // Cache the catalog so a later synchronous submit can validate the unified
     // effort without another Codex round trip.
     this.#modelCatalog = models;
@@ -2088,7 +2398,10 @@ export function parseAttachments(json: string | null | undefined): TurnAttachmen
     const parsed = JSON.parse(json) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter((a): a is { path: string; kind?: string; name?: string } => Boolean(a) && typeof (a as { path?: unknown }).path === "string")
+      .filter(
+        (a): a is { path: string; kind?: string; name?: string } =>
+          Boolean(a) && typeof (a as { path?: unknown }).path === "string",
+      )
       .map((a) => ({ path: a.path, kind: a.kind === "image" ? "image" : "file", name: a.name }));
   } catch {
     return [];
@@ -2105,7 +2418,10 @@ function extractDeltaText(params: Record<string, unknown>): string {
 }
 
 export function buildApprovalResponse(method: string, decision: string, extra?: unknown): unknown | null {
-  const normalized = decision === "accept" || decision === "acceptForSession" || decision === "decline" || decision === "cancel" ? decision : null;
+  const normalized =
+    decision === "accept" || decision === "acceptForSession" || decision === "decline" || decision === "cancel"
+      ? decision
+      : null;
   switch (method) {
     case "item/commandExecution/requestApproval":
     case "item/fileChange/requestApproval":

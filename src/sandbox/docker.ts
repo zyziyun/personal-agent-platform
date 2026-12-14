@@ -9,7 +9,10 @@ import type { ExecResult } from "../common/protocol.js";
 export class DockerCli {
   constructor(private readonly bin = "docker") {}
 
-  async run(args: string[], opts: { timeoutMs?: number; stdin?: string; env?: Record<string, string> } = {}): Promise<ExecResult> {
+  async run(
+    args: string[],
+    opts: { timeoutMs?: number; stdin?: string; env?: Record<string, string> } = {},
+  ): Promise<ExecResult> {
     return await new Promise((resolve, reject) => {
       const child = execFile(
         this.bin,
@@ -20,7 +23,8 @@ export class DockerCli {
             reject(new Error("docker CLI not found on PATH"));
             return;
           }
-          const code = err && typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : err ? 1 : 0;
+          const code =
+            err && typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : err ? 1 : 0;
           resolve({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
         },
       );

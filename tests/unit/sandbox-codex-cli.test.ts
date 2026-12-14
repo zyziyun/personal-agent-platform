@@ -8,7 +8,9 @@ import { Logger } from "../../src/common/logger.js";
 import { testConfig } from "../helpers/harness.js";
 
 const dirs: string[] = [];
-afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 
 /** `installed`: the version already in the volume; "pinned" for the configured one. */
 function setup(installed: string | null) {
@@ -21,7 +23,10 @@ function setup(installed: string | null) {
     exec: async (_name: string, req: { argv: string[]; user: string }) => {
       execs.push({ argv: req.argv, user: req.user });
       if (req.argv[0] === "npm") version = cfg.sandbox.codexVersion;
-      if (req.argv[1] === "--version") return version ? { code: 0, stdout: `codex-cli ${version}\n`, stderr: "" } : { code: 127, stdout: "", stderr: "not found" };
+      if (req.argv[1] === "--version")
+        return version
+          ? { code: 0, stdout: `codex-cli ${version}\n`, stderr: "" }
+          : { code: 127, stdout: "", stderr: "not found" };
       return { code: 0, stdout: "", stderr: "" };
     },
   } as unknown as SandboxNode;

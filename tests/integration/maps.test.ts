@@ -3,8 +3,12 @@ import { login, startHarness, type TestHarness } from "../helpers/harness.js";
 import { maps } from "../../src/control/maps.js";
 
 let h: TestHarness;
-beforeAll(async () => { h = await startHarness(); });
-afterAll(async () => { await h.shutdown(); });
+beforeAll(async () => {
+  h = await startHarness();
+});
+afterAll(async () => {
+  await h.shutdown();
+});
 
 describe("map card endpoints", () => {
   it("serves proxied tiles only to signed-in sessions, and only real tiles", async () => {
@@ -18,12 +22,19 @@ describe("map card endpoints", () => {
       expect(res.headers.get("content-type")).toBe("image/png");
       expect(res.headers.get("cache-control")).toBe("private, max-age=604800");
       expect(tile).toHaveBeenCalledWith(15, 5241, 12663);
-      for (const bad of ["/api/map/tiles/2/4/0", "/api/map/tiles/20/0/0", "/api/map/tiles/a/0/0", "/api/map/tiles/1/-1/0"]) {
+      for (const bad of [
+        "/api/map/tiles/2/4/0",
+        "/api/map/tiles/20/0/0",
+        "/api/map/tiles/a/0/0",
+        "/api/map/tiles/1/-1/0",
+      ]) {
         expect((await h.request(bad, { headers: { cookie } })).status).toBe(400);
       }
       tile.mockResolvedValueOnce(null);
       expect((await h.request("/api/map/tiles/1/0/0", { headers: { cookie } })).status).toBe(502);
-    } finally { tile.mockRestore(); }
+    } finally {
+      tile.mockRestore();
+    }
   });
 
   it("tells the console which map it draws, and serves Google static maps only when configured", async () => {
@@ -41,15 +52,29 @@ describe("map card endpoints", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/png");
       expect(res.headers.get("cache-control")).toBe("private, max-age=86400");
-      expect(staticMap).toHaveBeenCalledWith({ lat: 31.24, lng: 121.49, zoom: 15, width: 480, height: 150, lang: "en" });
-      expect((await h.request("/api/map/static?lat=31.24&lng=121.49&zoom=15&w=9999&h=150", { headers: { cookie } })).status).toBe(400);
+      expect(staticMap).toHaveBeenCalledWith({
+        lat: 31.24,
+        lng: 121.49,
+        zoom: 15,
+        width: 480,
+        height: 150,
+        lang: "en",
+      });
+      expect(
+        (await h.request("/api/map/static?lat=31.24&lng=121.49&zoom=15&w=9999&h=150", { headers: { cookie } })).status,
+      ).toBe(400);
       staticMap.mockResolvedValueOnce(null);
       expect((await h.request(`/api/map/static?${query}`, { headers: { cookie } })).status).toBe(502);
-    } finally { staticMap.mockRestore(); maps.useGoogle(""); }
+    } finally {
+      staticMap.mockRestore();
+      maps.useGoogle("");
+    }
   });
 
   it("geocodes an address for a signed-in session", async () => {
-    const geocode = vi.spyOn(maps, "geocode").mockResolvedValue({ lat: 37.8199, lng: -122.4783, label: "Golden Gate Bridge" });
+    const geocode = vi
+      .spyOn(maps, "geocode")
+      .mockResolvedValue({ lat: 37.8199, lng: -122.4783, label: "Golden Gate Bridge" });
     try {
       expect((await h.request("/api/map/geocode?q=x")).status).toBe(401);
       const { cookie } = await login(h);
@@ -60,6 +85,8 @@ describe("map card endpoints", () => {
       expect(geocode).toHaveBeenCalledWith("金门大桥");
       geocode.mockRejectedValueOnce(new Error("down"));
       expect((await h.request("/api/map/geocode?q=y", { headers: { cookie } })).status).toBe(502);
-    } finally { geocode.mockRestore(); }
+    } finally {
+      geocode.mockRestore();
+    }
   });
 });

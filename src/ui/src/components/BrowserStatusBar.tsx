@@ -66,7 +66,9 @@ export function BrowserStatusBar({ status, watching, onWake, onNotify, pinned, o
       <span className="bs-state">{status?.stateLabel ?? t.browser.status.fallback}</span>
       <span className="bs-occupancy">{describeOccupancy(status)}</span>
       {watching && <span className="bs-watching">{t.browser.status.watching}</span>}
-      {countdown !== null && tone === "warn" && <span className="bs-countdown">{t.browser.status.countdown(countdown)}</span>}
+      {countdown !== null && tone === "warn" && (
+        <span className="bs-countdown">{t.browser.status.countdown(countdown)}</span>
+      )}
       {status?.enabled && status.browserRunning === null && (
         <span className="bs-unknown" title={t.browser.status.unknownTitle}>
           {t.browser.status.unknown}

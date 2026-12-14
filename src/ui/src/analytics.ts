@@ -16,7 +16,11 @@ export function clientPlatform(): Platform {
   // The Mac app is the only shell with the phone link; the phone apps have the device browser.
   if (hasDeviceLink()) cached = "mac";
   else if (hasNativeBrowser()) cached = /Android/i.test(navigator.userAgent) ? "android" : "ios";
-  else if (matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true) cached = "pwa";
+  else if (
+    matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+    cached = "pwa";
   else cached = "web";
   return cached;
 }
@@ -24,7 +28,9 @@ export function clientPlatform(): Platform {
 type Send = (name: ClientEvent, props?: Record<string, string | number | boolean>) => Promise<unknown>;
 let send: Send | null = null;
 /** api.ts hands over its request function, so this module needs no import cycle. */
-export function setAnalyticsSender(fn: Send): void { send = fn; }
+export function setAnalyticsSender(fn: Send): void {
+  send = fn;
+}
 
 /** Fire and forget: analytics never shows an error or holds anything up. */
 export function track(name: ClientEvent, props?: Record<string, string | number | boolean>): void {
@@ -49,7 +55,9 @@ function savedCampaign(): Campaign | null {
   try {
     const saved = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) ?? "null") as Campaign | null;
     return saved && typeof saved.at === "number" && Date.now() - saved.at < CAMPAIGN_MS && saved.props ? saved : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -58,10 +66,16 @@ function savedCampaign(): Campaign | null {
  */
 export function captureCampaign(search = location.search): void {
   try {
-    const query = new URLSearchParams(search), props: Record<string, string> = {};
-    for (const key of ATTRIBUTION_KEYS) { const v = query.get(`utm_${key}`); if (v && ATTRIBUTION_VALUE.test(v)) props[key] = v; }
+    const query = new URLSearchParams(search),
+      props: Record<string, string> = {};
+    for (const key of ATTRIBUTION_KEYS) {
+      const v = query.get(`utm_${key}`);
+      if (v && ATTRIBUTION_VALUE.test(v)) props[key] = v;
+    }
     if (props.source && !savedCampaign()) localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ at: Date.now(), props }));
-  } catch { /* no storage: the visit simply carries no campaign */ }
+  } catch {
+    /* no storage: the visit simply carries no campaign */
+  }
 }
 
 /** The saved campaign as event properties (none when there is none). */
@@ -73,7 +87,13 @@ export function campaignProps(): Record<string, string> {
 export function reportCampaign(): void {
   const saved = savedCampaign();
   if (!saved || saved.sent || !send) return;
-  void send("attribution", saved.props).then(() => {
-    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ ...saved, sent: true })); } catch { /* reported again next time */ }
-  }).catch(() => undefined);
+  void send("attribution", saved.props)
+    .then(() => {
+      try {
+        localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ ...saved, sent: true }));
+      } catch {
+        /* reported again next time */
+      }
+    })
+    .catch(() => undefined);
 }

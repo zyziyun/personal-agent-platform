@@ -1,4 +1,4 @@
-import type { knowledge as zh } from '../zh/knowledge';
+import type { knowledge as zh } from "../zh/knowledge";
 
 export const knowledge: typeof zh = {
   list: {
@@ -116,7 +116,8 @@ export const knowledge: typeof zh = {
       failed: "建立失敗",
     },
     join: {
-      invited: (inviter: string, name: string, members: number) => `${inviter} 邀請你加入共享庫「${name}」（現有 ${members} 位成員）。`,
+      invited: (inviter: string, name: string, members: number) =>
+        `${inviter} 邀請你加入共享庫「${name}」（現有 ${members} 位成員）。`,
       explain: "加入後，你的知識管家會把符合這個庫規則的內容放進去，你也能看到、編輯其他成員放進來的內容。",
       accept: "加入",
       decline: "先不要",

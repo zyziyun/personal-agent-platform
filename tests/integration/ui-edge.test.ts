@@ -25,7 +25,10 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(dist, "pa-ui.json"), JSON.stringify({ component: "ui", version: "0.2.0", api: 1 }));
   control = http.createServer((req, res) => {
     seen.push(req.headers);
-    if (req.url === "/api/version") return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ component: "control", version: "0.2.0", ...api }));
+    if (req.url === "/api/version")
+      return void res
+        .writeHead(200, { "content-type": "application/json" })
+        .end(JSON.stringify({ component: "control", version: "0.2.0", ...api }));
     if (req.url === "/api/stream") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       res.write("data: first\n\n");
@@ -35,11 +38,21 @@ beforeAll(async () => {
     }
     let body = "";
     req.on("data", (c) => (body += c));
-    req.on("end", () => res.writeHead(201, { "content-type": "application/json", "set-cookie": ["pa_session=a; HttpOnly", "pa_csrf=b"] }).end(JSON.stringify({ method: req.method, url: req.url, body })));
+    req.on("end", () =>
+      res
+        .writeHead(201, { "content-type": "application/json", "set-cookie": ["pa_session=a; HttpOnly", "pa_csrf=b"] })
+        .end(JSON.stringify({ method: req.method, url: req.url, body })),
+    );
   });
-  new WebSocketServer({ server: control }).on("connection", (ws) => ws.on("message", (m) => ws.send(`echo:${String(m)}`)));
+  new WebSocketServer({ server: control }).on("connection", (ws) =>
+    ws.on("message", (m) => ws.send(`echo:${String(m)}`)),
+  );
   await new Promise<void>((resolve) => control.listen(0, "127.0.0.1", resolve));
-  ({ server: edge } = createEdge({ dist, control: `http://127.0.0.1:${(control.address() as AddressInfo).port}`, workspaceOrigin: "https://agent-workspace.example.com" }));
+  ({ server: edge } = createEdge({
+    dist,
+    control: `http://127.0.0.1:${(control.address() as AddressInfo).port}`,
+    workspaceOrigin: "https://agent-workspace.example.com",
+  }));
   await new Promise<void>((resolve) => edge.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(edge.address() as AddressInfo).port}`;
 });
@@ -87,13 +100,19 @@ describe("UI edge", () => {
     expect((await fetch(`${base}/sw.js`)).headers.get("cache-control")).toBe("no-cache");
     // Dot segments are resolved inside the build; an encoded slash cannot climb out of it.
     expect(await (await fetch(`${base}/%2e%2e/%2e%2e/etc/passwd`)).text()).toContain("<title>Personal Agent</title>");
-    const escaped = await new Promise<number>((resolve) => http.get(`${base}/..%2f..%2f..%2fetc%2fpasswd`, (r) => (r.resume(), resolve(r.statusCode ?? 0))));
+    const escaped = await new Promise<number>((resolve) =>
+      http.get(`${base}/..%2f..%2f..%2fetc%2fpasswd`, (r) => (r.resume(), resolve(r.statusCode ?? 0))),
+    );
     expect(escaped).toBe(404);
     expect((await fetch(`${base}/`, { method: "POST" })).status).toBe(405);
   });
 
   it("passes the API through untouched: host, origin, body, cookies and status", async () => {
-    const res = await fetch(`${base}/api/tasks?x=1`, { method: "POST", body: "payload", headers: { origin: "https://agent.example.com", "x-csrf-token": "t", "cf-connecting-ip": "203.0.113.9" } });
+    const res = await fetch(`${base}/api/tasks?x=1`, {
+      method: "POST",
+      body: "payload",
+      headers: { origin: "https://agent.example.com", "x-csrf-token": "t", "cf-connecting-ip": "203.0.113.9" },
+    });
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ method: "POST", url: "/api/tasks?x=1", body: "payload" });
     expect(res.headers.getSetCookie()).toEqual(["pa_session=a; HttpOnly", "pa_csrf=b"]);
@@ -138,7 +157,10 @@ describe("UI edge", () => {
     // Asked under a loopback Host the control plane accepts, not the compose service name.
     expect(seen.some((h) => h.host === "localhost")).toBe(true);
     api = { api: 3, apiMin: 2 };
-    const { server, compatible } = createEdge({ dist, control: `http://127.0.0.1:${(control.address() as AddressInfo).port}` });
+    const { server, compatible } = createEdge({
+      dist,
+      control: `http://127.0.0.1:${(control.address() as AddressInfo).port}`,
+    });
     try {
       expect(await compatible()).toMatchObject({ ok: false, control: { api: 3, apiMin: 2 } });
     } finally {

@@ -99,7 +99,8 @@ export interface DraftBlock {
   paths: string[];
 }
 
-export type Block = UserBlock | AssistantBlock | ReasoningBlock | ToolBlock | ApprovalBlock | StatusBlock | WorkingBlock | DraftBlock;
+export type Block =
+  UserBlock | AssistantBlock | ReasoningBlock | ToolBlock | ApprovalBlock | StatusBlock | WorkingBlock | DraftBlock;
 
 export interface TimelineState {
   blocks: Block[];
@@ -211,7 +212,8 @@ export function segmentIsActive(group: WorkingBlock): boolean {
 export function segmentLabel(group: WorkingBlock, toolCount?: number): string {
   const count = toolCount ?? group.children.filter((c) => c.kind === "tool").length;
   const reasoningCount = group.children.length - count;
-  const live = !group.closed && (group.status === "running" || group.status === "stopping" || group.status === "queued");
+  const live =
+    !group.closed && (group.status === "running" || group.status === "stopping" || group.status === "queued");
   if (live) return workingLabel(group.status);
   // History: describe what the segment recorded, never "处理中…".
   const done = count > 0 ? t.chat.timeline.actions(count) : reasoningCount > 0 ? t.chat.timeline.reasoningSummary : "";
@@ -388,10 +390,7 @@ function reasoningSummaryText(item: Record<string, unknown>): string {
  * `item/reasoning/textDelta` chain-of-thought) is dropped before it can create
  * or extend a block.
  */
-const REASONING_SUMMARY_DELTA_KINDS = new Set([
-  "item/reasoning/summaryTextDelta",
-  "item/reasoning/summaryPartAdded",
-]);
+const REASONING_SUMMARY_DELTA_KINDS = new Set(["item/reasoning/summaryTextDelta", "item/reasoning/summaryPartAdded"]);
 
 /**
  * The server buffers every tool-output stream method and re-emits it as a
@@ -414,7 +413,9 @@ function toolDetail(toolType: string, item: Record<string, unknown>): string {
       return [text(item.command), item.cwd ? t.chat.timeline.cwd(text(item.cwd)) : ""].join("");
     case "fileChange":
       return Array.isArray(item.changes)
-        ? (item.changes as Array<Record<string, unknown>>).map((c) => text(c.path) || text(c.kind)).join(t.chat.listSeparator)
+        ? (item.changes as Array<Record<string, unknown>>)
+            .map((c) => text(c.path) || text(c.kind))
+            .join(t.chat.listSeparator)
         : t.chat.timeline.fileChanges;
     case "mcpToolCall":
       return `${text(item.server) || "mcp"} · ${text(item.tool) || ""}`;
@@ -586,7 +587,10 @@ function contentBoundary(state: TimelineState, turnId: string, key: string): voi
   if (status === "running" || status === "stopping") segmentFor(state, turnId);
 }
 
-function findChild(state: TimelineState, id: string): { group: WorkingBlock; child: ToolBlock | ReasoningBlock } | null {
+function findChild(
+  state: TimelineState,
+  id: string,
+): { group: WorkingBlock; child: ToolBlock | ReasoningBlock } | null {
   const segmentId = state.segmentOf.get(id);
   if (segmentId === undefined) return null;
   const groupIdx = state.groupIndex.get(segmentId);
@@ -628,7 +632,13 @@ export function applyEvent(state: TimelineState, event: AgentEvent): void {
       // rolled back) by clientMessageId once the server responds.
       const clientMessageId = text(p.clientMessageId);
       const attachments = Array.isArray(p.attachments) ? (p.attachments as Array<{ path: string }>) : [];
-      push(state, { kind: "user", createdAt: event.createdAt, id: `user:pending:${clientMessageId}`, text: text(p.text), attachments });
+      push(state, {
+        kind: "user",
+        createdAt: event.createdAt,
+        id: `user:pending:${clientMessageId}`,
+        text: text(p.text),
+        attachments,
+      });
       return;
     }
     case "turn.queued": {
@@ -933,7 +943,13 @@ export function applyEvent(state: TimelineState, event: AgentEvent): void {
       if (turnId) setTurnStatus(state, turnId, mapped);
       const level = status === "completed" ? "info" : status === "unknown" ? "error" : "warn";
       const label =
-        status === "completed" ? t.chat.timeline.notices.turnCompleted : status === "interrupted" ? t.chat.timeline.notices.stopped : status === "unknown" ? t.chat.timeline.notices.unknown : t.chat.timeline.notices.finished(status);
+        status === "completed"
+          ? t.chat.timeline.notices.turnCompleted
+          : status === "interrupted"
+            ? t.chat.timeline.notices.stopped
+            : status === "unknown"
+              ? t.chat.timeline.notices.unknown
+              : t.chat.timeline.notices.finished(status);
       pushNotice(state, turnId || resolveTurnId(state, event), {
         kind: "status",
         id: `finish:${String(p.turnId ?? event.id)}`,
@@ -996,7 +1012,12 @@ export function applyEvent(state: TimelineState, event: AgentEvent): void {
     }
     case "thread.started": {
       const turnId = resolveTurnId(state, event);
-      pushNotice(state, turnId, { kind: "status", id: `thread:${String(p.threadId ?? event.id)}`, text: t.chat.timeline.notices.started, level: "info" });
+      pushNotice(state, turnId, {
+        kind: "status",
+        id: `thread:${String(p.threadId ?? event.id)}`,
+        text: t.chat.timeline.notices.started,
+        level: "info",
+      });
       return;
     }
     case "error": {
@@ -1007,7 +1028,9 @@ export function applyEvent(state: TimelineState, event: AgentEvent): void {
       pushNotice(state, resolveTurnId(state, event), {
         kind: "status",
         id: `err:${event.id}`,
-        text: service ? t.chat.timeline.notices.maintenance : t.chat.timeline.notices.error(text(p.message) || JSON.stringify(p).slice(0, 300)),
+        text: service
+          ? t.chat.timeline.notices.maintenance
+          : t.chat.timeline.notices.error(text(p.message) || JSON.stringify(p).slice(0, 300)),
         level: "error",
       });
       return;

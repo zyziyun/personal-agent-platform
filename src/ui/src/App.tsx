@@ -258,7 +258,10 @@ function LegacyApp() {
    */
   const openBrowserLink = useCallback(
     async (url: string) => {
-      if (!isSandboxLink(url)) { openDeviceBrowser(url); return; }
+      if (!isSandboxLink(url)) {
+        openDeviceBrowser(url);
+        return;
+      }
       try {
         await api.openBrowserTab(url);
         revealSandboxBrowser();
@@ -338,11 +341,7 @@ function LegacyApp() {
           <button type="button" className="ghost block" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
             {theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
           </button>
-          <button
-            type="button"
-            className={`ghost block ${view === "settings" ? "active" : ""}`}
-            onClick={openSettings}
-          >
+          <button type="button" className={`ghost block ${view === "settings" ? "active" : ""}`} onClick={openSettings}>
             {t.nav.settings}
           </button>
           <button type="button" className="ghost block" onClick={() => void logout()}>
@@ -380,18 +379,24 @@ function LegacyApp() {
           ) : (
             <div className="empty">
               <h3>{showArchived ? t.app.legacy.archivedList : t.app.legacy.emptyTitle}</h3>
-              <p>
-                {showArchived
-                  ? t.app.legacy.archivedHint
-                  : t.app.legacy.emptyHint}
-              </p>
+              <p>{showArchived ? t.app.legacy.archivedHint : t.app.legacy.emptyHint}</p>
               <button type="button" className="primary" onClick={() => void createConversation()}>
                 {t.app.legacy.newConversationShort}
               </button>
             </div>
           )}
         </div>
-        {view === "settings" && <Settings section={settingsSection} onOpen={setSettingsSection} onBack={() => { setSettingsSection(undefined); setView("chat"); }} onLogout={() => void logout()} />}
+        {view === "settings" && (
+          <Settings
+            section={settingsSection}
+            onOpen={setSettingsSection}
+            onBack={() => {
+              setSettingsSection(undefined);
+              setView("chat");
+            }}
+            onLogout={() => void logout()}
+          />
+        )}
       </main>
 
       <Workspace
@@ -438,19 +443,23 @@ function LegacyApp() {
         </button>
       </nav>
 
-      <PopupPresence>{renameTarget && (
-        <RenameDialog
-          conversation={renameTarget}
-          onCancel={() => setRenameTarget(null)}
-          onSave={async (title) => {
-            await renameConversation(renameTarget, title);
-            setRenameTarget(null);
-            notify(t.app.legacy.renamed);
-          }}
-        />
-      )}</PopupPresence>
+      <PopupPresence>
+        {renameTarget && (
+          <RenameDialog
+            conversation={renameTarget}
+            onCancel={() => setRenameTarget(null)}
+            onSave={async (title) => {
+              await renameConversation(renameTarget, title);
+              setRenameTarget(null);
+              notify(t.app.legacy.renamed);
+            }}
+          />
+        )}
+      </PopupPresence>
 
-      <PopupPresence>{toast && <PopupSurface className={`toast ${toast.level}`}>{toast.text}</PopupSurface>}</PopupPresence>
+      <PopupPresence>
+        {toast && <PopupSurface className={`toast ${toast.level}`}>{toast.text}</PopupSurface>}
+      </PopupPresence>
     </div>
   );
 }
@@ -531,9 +540,7 @@ function ConversationRow({
 
   const title = conversation.title;
   // One status dot per row: both branches below share this single element.
-  const statusDot = (
-    <span className={`dot ${conversation.status === "running" ? "warn" : "idle"}`} aria-hidden />
-  );
+  const statusDot = <span className={`dot ${conversation.status === "running" ? "warn" : "idle"}`} aria-hidden />;
   return (
     <div className={`conv ${active ? "active" : ""} ${open ? "menu-open" : ""}`}>
       {archived ? (
@@ -565,56 +572,63 @@ function ConversationRow({
       >
         ⋯
       </button>
-      <PopupPresence onExited={() => { setPendingAction(null); pendingAction?.(); }}>{open &&
-        pos &&
-        createPortal(
-          <PopupSurface
-            ref={menuRef}
-            className="conv-menu"
-            role="menu"
-            aria-label={t.app.legacy.actions(title)}
-            style={{ top: pos.top, left: pos.left }}
-          >
-            <button
-              ref={firstItemRef}
-              type="button"
-              role="menuitem"
-              className="conv-menu-item"
-              onClick={() => {
-                close();
-                onRename(conversation);
-              }}
+      <PopupPresence
+        onExited={() => {
+          setPendingAction(null);
+          pendingAction?.();
+        }}
+      >
+        {open &&
+          pos &&
+          createPortal(
+            <PopupSurface
+              ref={menuRef}
+              className="conv-menu"
+              role="menu"
+              aria-label={t.app.legacy.actions(title)}
+              style={{ top: pos.top, left: pos.left }}
             >
-              {t.app.legacy.rename}
-            </button>
-            {archived ? (
               <button
+                ref={firstItemRef}
                 type="button"
                 role="menuitem"
                 className="conv-menu-item"
                 onClick={() => {
-                  setPendingAction(() => () => onRestore(conversation));
                   close();
+                  onRename(conversation);
                 }}
               >
-                {t.app.legacy.restore}
+                {t.app.legacy.rename}
               </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                className="conv-menu-item"
-                onClick={() => {
-                  setPendingAction(() => () => onArchive(conversation));
-                  close();
-                }}
-              >
-                {t.app.legacy.archive}
-              </button>
-            )}
-          </PopupSurface>,
-          document.body,
-        )}</PopupPresence>
+              {archived ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="conv-menu-item"
+                  onClick={() => {
+                    setPendingAction(() => () => onRestore(conversation));
+                    close();
+                  }}
+                >
+                  {t.app.legacy.restore}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="conv-menu-item"
+                  onClick={() => {
+                    setPendingAction(() => () => onArchive(conversation));
+                    close();
+                  }}
+                >
+                  {t.app.legacy.archive}
+                </button>
+              )}
+            </PopupSurface>,
+            document.body,
+          )}
+      </PopupPresence>
     </div>
   );
 }
@@ -731,7 +745,11 @@ function loadDeployedPage(): boolean {
     return false;
   }
   void (async () => {
-    try { if ("caches" in window) await (await caches.open(PAGE_CACHE)).delete("/"); } catch { /* no saved page to drop */ }
+    try {
+      if ("caches" in window) await (await caches.open(PAGE_CACHE)).delete("/");
+    } catch {
+      /* no saved page to drop */
+    }
     location.reload();
   })();
   return true;
@@ -742,7 +760,11 @@ export function App() {
   const [mode, setMode] = useState<"loading" | "tasks" | "legacy">("loading");
   const [mismatch, setMismatch] = useState<string | null>(null);
   // Asked beside the mode check, so opening the console waits for one round trip instead of two in a row.
-  const [session] = useState(() => { const asked = api.session(AbortSignal.timeout(10000)); asked.catch(() => undefined); return asked; });
+  const [session] = useState(() => {
+    const asked = api.session(AbortSignal.timeout(10000));
+    asked.catch(() => undefined);
+    return asked;
+  });
   useEffect(() => {
     // The UI and the control plane deploy separately: say so when they no longer fit together. The version answer is
     // quick, and a control plane that gives one has the task inbox; only one without it is asked for the inbox itself,
@@ -752,18 +774,41 @@ export function App() {
       // The console opened from the saved page (public/sw.js) and the service has moved past it: load the deployed one.
       if (staleUi && loadDeployedPage()) return;
       setMismatch(mismatch);
-      void session.then((s) => checkBuild(loadDeployedPage, !s.authenticated), () => checkBuild(loadDeployedPage));
-      if (answered) { setMode("tasks"); return; }
-      void api.main(undefined, AbortSignal.timeout(8000), 1).then(() => setMode("tasks")).catch(err => setMode(err instanceof ApiError && err.status === 404 ? "legacy" : "tasks"));
+      void session.then(
+        (s) => checkBuild(loadDeployedPage, !s.authenticated),
+        () => checkBuild(loadDeployedPage),
+      );
+      if (answered) {
+        setMode("tasks");
+        return;
+      }
+      void api
+        .main(undefined, AbortSignal.timeout(8000), 1)
+        .then(() => setMode("tasks"))
+        .catch((err) => setMode(err instanceof ApiError && err.status === 404 ? "legacy" : "tasks"));
     });
   }, []);
   useEffect(() => {
-    const shown = () => { if (document.visibilityState === "visible") void checkBuild(loadDeployedPage); };
+    const shown = () => {
+      if (document.visibilityState === "visible") void checkBuild(loadDeployedPage);
+    };
     document.addEventListener("visibilitychange", shown);
     return () => document.removeEventListener("visibilitychange", shown);
   }, []);
-  return <>
-    {mismatch && <div className="banner error version-banner" role="alert">{mismatch}</div>}
-    {mode === "loading" ? <PageLoading label={t.common.loading} /> : mode === "legacy" ? <LegacyApp /> : <MainApp firstSession={session} />}
-  </>;
+  return (
+    <>
+      {mismatch && (
+        <div className="banner error version-banner" role="alert">
+          {mismatch}
+        </div>
+      )}
+      {mode === "loading" ? (
+        <PageLoading label={t.common.loading} />
+      ) : mode === "legacy" ? (
+        <LegacyApp />
+      ) : (
+        <MainApp firstSession={session} />
+      )}
+    </>
+  );
 }

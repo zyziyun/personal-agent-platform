@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { classifyHost, clientIp, originAllowed, hostnameOf } from "../../src/control/http/security.js";
-import { filterBackendCookie, frameAncestorsValue, rewriteSetCookie, sanitizeResponseHeaders } from "../../src/control/http/proxy.js";
+import {
+  filterBackendCookie,
+  frameAncestorsValue,
+  rewriteSetCookie,
+  sanitizeResponseHeaders,
+} from "../../src/control/http/proxy.js";
 import { safeRedirectPath } from "../../src/control/auth/tickets.js";
 import { loadConfig } from "../../src/control/config.js";
 import type { IncomingMessage } from "node:http";
@@ -117,11 +122,15 @@ describe("backend cookie filtering", () => {
 
 describe("response header sanitisation", () => {
   it("replaces X-Frame-Options with a narrow frame-ancestors policy and keeps other CSP directives", () => {
-    const out = sanitizeResponseHeaders(cfg(), {
-      "x-frame-options": "DENY",
-      "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
-      "content-type": "text/html",
-    }, true);
+    const out = sanitizeResponseHeaders(
+      cfg(),
+      {
+        "x-frame-options": "DENY",
+        "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+        "content-type": "text/html",
+      },
+      true,
+    );
     expect(out["x-frame-options"]).toBeUndefined();
     const csp = out["content-security-policy"] as unknown as string[];
     expect(csp.join(" ")).toContain("default-src 'self'");

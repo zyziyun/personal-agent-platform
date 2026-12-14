@@ -17,14 +17,9 @@ describe("SessionStore renewal and revocation", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     db = openDb(":memory:");
-    db.prepare("INSERT INTO owners (id, username, password_hash, password_salt, password_params, created_at) VALUES (?,?,?,?,?,?)").run(
-      "owner_1",
-      "owner",
-      "h",
-      "s",
-      "scrypt$1$1$1$1",
-      Date.now(),
-    );
+    db.prepare(
+      "INSERT INTO owners (id, username, password_hash, password_salt, password_params, created_at) VALUES (?,?,?,?,?,?)",
+    ).run("owner_1", "owner", "h", "s", "scrypt$1$1$1$1", Date.now());
     sessions = store(db);
   });
 
@@ -74,7 +69,8 @@ describe("SessionStore renewal and revocation", () => {
   it("survives heartbeats that race each other, as a phone resuming sends them", () => {
     const { token } = sessions.create("owner_1", "primary");
     vi.advanceTimersByTime(10 * 60_000);
-    const a = sessions.resolve("primary", token)!, b = sessions.resolve("primary", token)!;
+    const a = sessions.resolve("primary", token)!,
+      b = sessions.resolve("primary", token)!;
     expect(sessions.heartbeat(a)).not.toBeNull();
     expect(sessions.heartbeat(b)).not.toBeNull();
     // Long after any grace window, the one token still works.

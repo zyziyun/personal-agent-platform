@@ -5,8 +5,10 @@ const noun = (kind: MediaKind) => (kind === "video" ? "video" : "audio");
 
 export const documents: typeof zh = {
   busy: "Too many document conversions are queued; try again shortly",
-  scriptDirFailed: (detail: string) => `Couldn't create the sandbox tool directory (${detail}); install document processing first`,
-  scriptChmodFailed: (detail: string) => `Couldn't set permissions on the sandbox tool scripts (${detail}); install document processing first`,
+  scriptDirFailed: (detail: string) =>
+    `Couldn't create the sandbox tool directory (${detail}); install document processing first`,
+  scriptChmodFailed: (detail: string) =>
+    `Couldn't set permissions on the sandbox tool scripts (${detail}); install document processing first`,
   disabledByConfig: "Document processing is turned off in the configuration (PA_DOCUMENTS_ENABLED=0)",
   disabled: "Document processing is turned off in the configuration",
   checkExit: (code: number, detail: string) => `The readiness check exited with code ${code}: ${detail}`,
@@ -29,9 +31,11 @@ export const documents: typeof zh = {
     cliChmodFailed: "Couldn't make pa-doc executable",
     badMode: "Unknown mode: only check / install are supported",
     toolDir: (dir: string) => `Couldn't create the tool directory ${dir} (the root install step has to run first)`,
-    toolDirReadonly: (dir: string) => `The sandbox user can't write to the tool directory ${dir}; the root install step has to set its permissions first`,
+    toolDirReadonly: (dir: string) =>
+      `The sandbox user can't write to the tool directory ${dir}; the root install step has to set its permissions first`,
     needRoot: "LibreOffice/poppler is missing; the root install step has to run first",
-    needRootVenv: "python3-venv is missing (the isolated venv can't be created); the root install step has to run first",
+    needRootVenv:
+      "python3-venv is missing (the isolated venv can't be created); the root install step has to run first",
     venvFailed: "Couldn't create the isolated venv (python3-venv or ensurepip may still be missing)",
     pipFailed: "Couldn't install the Python document libraries (usually the sandbox has no outbound network access)",
     verifyFailed: "The document libraries still can't be imported after installing, so they aren't marked as ready",
@@ -42,7 +46,8 @@ export const documents: typeof zh = {
     aptUpdateFailed: "apt-get update failed (usually the sandbox has no outbound network access)",
     aptInstallFailed: "Couldn't install LibreOffice/poppler/fonts/python3-venv",
     noUser: "The sandbox user doesn't exist, so the tool directory permissions can't be set",
-    toolDirSymlink: (path: string) => `The tool directory path contains a symbolic link, so root refused to touch it: ${path}`,
+    toolDirSymlink: (path: string) =>
+      `The tool directory path contains a symbolic link, so root refused to touch it: ${path}`,
     rootToolDir: "Couldn't create the tool directory",
     chownFailed: "Couldn't set the tool directory's owner",
     chmodFailed: "Couldn't set the tool directory's permissions",
@@ -52,7 +57,8 @@ export const documents: typeof zh = {
   notAFile: "This path isn't a regular file",
   emptyFile: "The file is empty (0 bytes)",
   tooLargePreview: "The file is larger than 100MB and can't be previewed online; download it instead",
-  toolsNotReadyPreview: "Document processing in the sandbox isn't ready yet; install it first (Workspace → Document processing → Install or repair)",
+  toolsNotReadyPreview:
+    "Document processing in the sandbox isn't ready yet; install it first (Workspace → Document processing → Install or repair)",
   previewTimeout: "The preview conversion timed out; the file may be too large or too complex",
   previewUnparsable: "The sandbox returned no readable preview result",
   noPreviewPages: "No preview pages were produced",
@@ -73,7 +79,8 @@ export const documents: typeof zh = {
   wouldOverwrite: "The result would overwrite the original file; choose another target format",
   convertTimeout: "The conversion timed out; the file may be too large or too complex",
   convertUnparsable: "The sandbox returned no readable conversion result",
-  textTooLarge: (size: string, limit: string) => `The file (${size}) is over the inline display limit (${limit}); download it to view`,
+  textTooLarge: (size: string, limit: string) =>
+    `The file (${size}) is over the inline display limit (${limit}); download it to view`,
   readFailed: "Couldn't read the file",
   binaryText: "This file isn't displayable text (it contains binary content); download it to view",
   notImage: "This file isn't an image that can be shown inline",
@@ -132,13 +139,31 @@ export const documents: typeof zh = {
     linkHttpOnly: "Only http/https links are allowed",
     linkCredentials: "Links can't contain a username or password",
     groups: {
-      browser: { title: "Browser & desktop", description: "A real Chromium browser, CDP debugging and a VNC desktop you can operate by touch on a phone." },
-      terminal: { title: "Terminal & shell", description: "Interactive terminal sessions, background processes, waiting and writing input." },
-      files: { title: "File management", description: "Browse, read, write, search, upload and download files at any path in the sandbox." },
-      editor: { title: "Code editor", description: "code-server (VS Code for the web), for editing projects in the sandbox directly." },
-      notebook: { title: "Jupyter notebook", description: "JupyterLab and code execution on several kernels (Python 3.10/3.11/3.12)." },
+      browser: {
+        title: "Browser & desktop",
+        description: "A real Chromium browser, CDP debugging and a VNC desktop you can operate by touch on a phone.",
+      },
+      terminal: {
+        title: "Terminal & shell",
+        description: "Interactive terminal sessions, background processes, waiting and writing input.",
+      },
+      files: {
+        title: "File management",
+        description: "Browse, read, write, search, upload and download files at any path in the sandbox.",
+      },
+      editor: {
+        title: "Code editor",
+        description: "code-server (VS Code for the web), for editing projects in the sandbox directly.",
+      },
+      notebook: {
+        title: "Jupyter notebook",
+        description: "JupyterLab and code execution on several kernels (Python 3.10/3.11/3.12).",
+      },
       mcp: { title: "MCP & skills", description: "MCP servers and tool calls, skill registration and reading." },
-      sandbox: { title: "Sandbox & preview", description: "Environment info, package lists, port mapping, proxying and page previews." },
+      sandbox: {
+        title: "Sandbox & preview",
+        description: "Environment info, package lists, port mapping, proxying and page previews.",
+      },
       other: { title: "Other endpoints", description: "The rest of the sandbox's REST endpoints." },
     },
     surfaces: {

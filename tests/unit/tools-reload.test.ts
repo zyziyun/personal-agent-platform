@@ -6,15 +6,32 @@ import { FakeCodex, testConfig } from "../helpers/harness.js";
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const cleanups: Array<() => void> = [];
-afterEach(() => { for (const fn of cleanups.splice(0)) fn(); });
+afterEach(() => {
+  for (const fn of cleanups.splice(0)) fn();
+});
 
 it("restarts Codex for a newly linked device's tools only once no turn runs on it", async () => {
   const codex = new FakeCodex();
-  let restarts = 0, busy = false;
-  Object.assign(codex, { restartIdle: () => { if (busy) return false; restarts += 1; return true; } });
+  let restarts = 0,
+    busy = false;
+  Object.assign(codex, {
+    restartIdle: () => {
+      if (busy) return false;
+      restarts += 1;
+      return true;
+    },
+  });
   const db = openDb(":memory:");
-  const agent = new AgentManager({ cfg: testConfig("/tmp/pa-tools-reload", 2), db, log: new Logger("error", undefined, false), codex });
-  cleanups.push(() => { agent.shutdown(); db.close(); });
+  const agent = new AgentManager({
+    cfg: testConfig("/tmp/pa-tools-reload", 2),
+    db,
+    log: new Logger("error", undefined, false),
+    codex,
+  });
+  cleanups.push(() => {
+    agent.shutdown();
+    db.close();
+  });
   await agent.init();
 
   // Nothing runs: at once.

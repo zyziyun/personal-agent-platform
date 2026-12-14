@@ -26,29 +26,60 @@ const GLYPHS: Record<string, ReactNode> = {
     <>
       <rect x="10" y="11" width="20" height="14" rx="2" fill="none" stroke="var(--app-glyph)" strokeWidth="2.2" />
       <path d="M7.5 28.5h25" stroke="var(--app-glyph)" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M14.5 15.5l3 2.5-3 2.5M19.5 21h5" fill="none" stroke="var(--app-glyph)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M14.5 15.5l3 2.5-3 2.5M19.5 21h5"
+        fill="none"
+        stroke="var(--app-glyph)"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </>
   ),
   // A prompt.
   terminal: (
     <>
-      <path d="M12 15l5 5-5 5" fill="none" stroke="var(--app-glyph)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M12 15l5 5-5 5"
+        fill="none"
+        stroke="var(--app-glyph)"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <path d="M20 26h8" stroke="var(--app-glyph)" strokeWidth="2.6" strokeLinecap="round" />
     </>
   ),
   // A folder.
   files: (
-    <path d="M10 14.5a2 2 0 0 1 2-2h5l2.2 2.4H28a2 2 0 0 1 2 2V26a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2Z" fill="var(--app-glyph)" />
+    <path
+      d="M10 14.5a2 2 0 0 1 2-2h5l2.2 2.4H28a2 2 0 0 1 2 2V26a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2Z"
+      fill="var(--app-glyph)"
+    />
   ),
   // Angle brackets.
   editor: (
-    <path d="M16 14l-6 6 6 6M24 14l6 6-6 6" fill="none" stroke="var(--app-glyph)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path
+      d="M16 14l-6 6 6 6M24 14l6 6-6 6"
+      fill="none"
+      stroke="var(--app-glyph)"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   ),
   // A notebook with a chart line.
   notebook: (
     <>
       <rect x="12" y="10.5" width="16" height="19" rx="2.5" fill="none" stroke="var(--app-glyph)" strokeWidth="2.2" />
-      <path d="M15.5 24l3-4 2.6 2.2 3.4-5" fill="none" stroke="var(--app-glyph)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M15.5 24l3-4 2.6 2.2 3.4-5"
+        fill="none"
+        stroke="var(--app-glyph)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </>
   ),
   // A window with an eye-like dot: preview a page or port.

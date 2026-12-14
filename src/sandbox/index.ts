@@ -10,11 +10,20 @@ import { createSandboxd } from "./server.js";
 /** sandboxd: the sandbox layer's node daemon. It owns Docker on this machine; see common/protocol.ts. */
 async function main(): Promise<void> {
   const cfg = loadSandboxdConfig();
-  const log = new Logger(process.env.PA_LOG_LEVEL === "debug" ? "debug" : "info", cfg.logDir ? `${cfg.logDir}/sandboxd.log` : undefined, true).child("sandboxd");
+  const log = new Logger(
+    process.env.PA_LOG_LEVEL === "debug" ? "debug" : "info",
+    cfg.logDir ? `${cfg.logDir}/sandboxd.log` : undefined,
+    true,
+  ).child("sandboxd");
   const fromEnv = process.env[NODE_TOKEN_KEY]?.trim();
-  const file = fromEnv ? null : cfg.tokenFile ? readSecretFile(cfg.tokenFile, NODE_TOKEN_KEY) : { ok: false as const, reason: "PA_SANDBOXD_TOKEN_FILE is not set" };
+  const file = fromEnv
+    ? null
+    : cfg.tokenFile
+      ? readSecretFile(cfg.tokenFile, NODE_TOKEN_KEY)
+      : { ok: false as const, reason: "PA_SANDBOXD_TOKEN_FILE is not set" };
   const token = fromEnv ?? (file?.ok ? file.value : null);
-  if (!token || token.length < 32) throw new Error(`node token unavailable: ${file && !file.ok ? file.reason : "shorter than 32 characters"}`);
+  if (!token || token.length < 32)
+    throw new Error(`node token unavailable: ${file && !file.ok ? file.reason : "shorter than 32 characters"}`);
   const driver = new SandboxDriver(cfg, log, new DockerCli());
   const version = appVersion();
   const server = createSandboxd({ driver, log, token, version, sandboxMemory: memoryBytes(cfg.memory) });

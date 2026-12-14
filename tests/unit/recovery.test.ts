@@ -8,7 +8,10 @@ interface Counters {
   ensureSession: number;
 }
 
-function makeCtx(state: { ready: boolean; running: boolean; codexReady: boolean; fail?: boolean }, counters: Counters): AppContext {
+function makeCtx(
+  state: { ready: boolean; running: boolean; codexReady: boolean; fail?: boolean },
+  counters: Counters,
+): AppContext {
   const container = {
     name: "pa-sandbox",
     node: { check: async () => ({ ok: true, version: "test", protocol: 1, error: null }) },
@@ -140,7 +143,10 @@ describe("resident browser", () => {
   });
 
   it("leaves a running browser alone, and a released one when idle release was asked for", async () => {
-    for (const [release, state] of [[false, "idle"], [true, "asleep"]] as const) {
+    for (const [release, state] of [
+      [false, "idle"],
+      [true, "asleep"],
+    ] as const) {
       const { ctx, woke } = withBrowser(release, { state, restorePending: state === "asleep" });
       const recovery = startRuntimeRecovery(ctx, 60_000);
       await recovery.tick();
@@ -156,12 +162,19 @@ describe("image browser clients", () => {
     let activeTurns: unknown[] = [];
     let queuedTurns = 0;
     let browserState = "awake";
-    const ctx = makeCtx({ ready: true, running: true, codexReady: true }, { ensureRunning: 0, ensureSession: 0 }) as unknown as Record<string, any>;
+    const ctx = makeCtx(
+      { ready: true, running: true, codexReady: true },
+      { ensureRunning: 0, ensureSession: 0 },
+    ) as unknown as Record<string, any>;
     ctx.cfg = { sandbox: { autostart: true }, browser: { enabled: true, releaseWhenIdle: false } };
     ctx.container.dropImageCdpClients = async () => (drops++, ["python-server"]);
     ctx.agent.status = async () => ({ activeTurns, queuedTurns });
-    ctx.browser = { observe: async () => undefined, wake: async () => undefined, status: () => ({ state: browserState, restorePending: false }),
-      runExclusive: async (fn: () => Promise<unknown>) => await fn() };
+    ctx.browser = {
+      observe: async () => undefined,
+      wake: async () => undefined,
+      status: () => ({ state: browserState, restorePending: false }),
+      runExclusive: async (fn: () => Promise<unknown>) => await fn(),
+    };
     const recovery = startRuntimeRecovery(ctx as unknown as AppContext, 60_000);
     await recovery.tick();
     expect(drops).toBe(1);
@@ -179,7 +192,10 @@ describe("image browser clients", () => {
 
   it("are disconnected with no browser wake or release running, reading the state inside", async () => {
     const order: string[] = [];
-    const ctx = makeCtx({ ready: true, running: true, codexReady: true }, { ensureRunning: 0, ensureSession: 0 }) as unknown as Record<string, any>;
+    const ctx = makeCtx(
+      { ready: true, running: true, codexReady: true },
+      { ensureRunning: 0, ensureSession: 0 },
+    ) as unknown as Record<string, any>;
     ctx.cfg = { sandbox: { autostart: true }, browser: { enabled: true, releaseWhenIdle: true } };
     ctx.container.dropImageCdpClients = async () => (order.push("drop"), []);
     ctx.agent.status = async () => ({ activeTurns: [], queuedTurns: 0 });

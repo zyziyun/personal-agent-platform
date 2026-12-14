@@ -1,11 +1,12 @@
-import type { auth as zh } from '../zh/auth';
+import type { auth as zh } from "../zh/auth";
 export const auth: typeof zh = {
   sessionExpired: "登入已過期，請重新登入。",
   restoring: "正在恢復登入…",
   brand: "Personal Agent",
   heading: { login: "把事情交給 Personal Agent", register: "開啟你的 Personal Agent", invite: "只差一個邀請碼" },
   passwordAlternative: "或使用電子郵件和密碼",
-  intro: { openRegistration: "現在無需邀請碼即可註冊；近 30 天活躍帳號滿 30 個後需使用邀請碼。",
+  intro: {
+    openRegistration: "現在無需邀請碼即可註冊；近 30 天活躍帳號滿 30 個後需使用邀請碼。",
     login: "登入後，繼續與你的 AI 助理一起工作。",
     register: "建立帳號，讓你的 AI 助理開始工作。",
   },
@@ -23,9 +24,15 @@ export const auth: typeof zh = {
     emailCodeHint: "6 位數字",
   },
   passwordMismatch: "兩次輸入的密碼不一樣",
-  emailCode: { send: "傳送驗證碼", sending: "傳送中…", resend: (seconds: number) => `${seconds} 秒後重新傳送`, sent: (email: string) => `驗證碼已寄到 ${email}，10 分鐘內有效。沒收到可以看看垃圾郵件。` },
+  emailCode: {
+    send: "傳送驗證碼",
+    sending: "傳送中…",
+    resend: (seconds: number) => `${seconds} 秒後重新傳送`,
+    sent: (email: string) => `驗證碼已寄到 ${email}，10 分鐘內有效。沒收到可以看看垃圾郵件。`,
+  },
   suspended: "帳號異常，已停止使用。如有疑問，請寄信至 feedback@personalagent.example",
-  google: { activateOpen: "註冊並進入",
+  google: {
+    activateOpen: "註冊並進入",
     button: "使用 Google 登入 / 註冊",
     inviteIntro: "首次使用需要邀請碼，驗證後即可進入。",
     verified: "Google 帳號已驗證",
@@ -37,7 +44,8 @@ export const auth: typeof zh = {
     retry: "重新登入 Google",
   },
   apple: { button: "透過 Apple 登入", verified: "Apple ID 已驗證", failed: "透過 Apple 登入未完成，請重試。" },
-  invite: { quotaReached: "免邀請碼註冊名額已滿，請輸入邀請碼。",
+  invite: {
+    quotaReached: "免邀請碼註冊名額已滿，請輸入邀請碼。",
     /** Split around the mailto link. */
     askBefore: "需要邀請碼？聯絡 ",
     askAfter: " 申請。",
@@ -46,7 +54,12 @@ export const auth: typeof zh = {
   },
   sessionUnverified: "暫時無法驗證登入狀態，網路恢復後會自動重試。",
   /** The console opened without reaching the server (no network, or the service is down). */
-  offline: { title: "現在連不上 Personal Agent", noNetwork: "這台裝置沒有連上網路。連上後會自動開啟。", unreachable: "暫時連不上伺服器，恢復後會自動開啟。", retry: "重試" },
+  offline: {
+    title: "現在連不上 Personal Agent",
+    noNetwork: "這台裝置沒有連上網路。連上後會自動開啟。",
+    unreachable: "暫時連不上伺服器，恢復後會自動開啟。",
+    retry: "重試",
+  },
   submit: {
     register: "註冊並登入",
     registering: "註冊中…",

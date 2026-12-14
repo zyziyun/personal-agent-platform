@@ -32,7 +32,13 @@ export function useUploadTray() {
   };
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const owned = useRef(new Set<string>());
-  useEffect(() => () => { owned.current.forEach((url) => URL.revokeObjectURL(url)); owned.current.clear(); }, []);
+  useEffect(
+    () => () => {
+      owned.current.forEach((url) => URL.revokeObjectURL(url));
+      owned.current.clear();
+    },
+    [],
+  );
   const release = (url: string | null | undefined) => {
     if (!url) return;
     URL.revokeObjectURL(url);
@@ -105,7 +111,13 @@ function size(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function ComposerAttachments({ items, pending, previews, disabled, onRemove }: {
+export function ComposerAttachments({
+  items,
+  pending,
+  previews,
+  disabled,
+  onRemove,
+}: {
   items: Attachment[];
   pending: PendingUpload[];
   previews: Record<string, string>;
@@ -118,26 +130,64 @@ export function ComposerAttachments({ items, pending, previews, disabled, onRemo
       {items.map((a) => {
         const picture = a.kind === "image" ? previews[a.path] : undefined;
         return (
-          <span role="listitem" className={`chip tray-item ${picture ? "is-image" : "is-file"}`} key={a.path} title={a.name}>
-            {picture ? <><img src={picture} alt="" /><span className="tray-hidden-name">{a.name}</span></> : (
+          <span
+            role="listitem"
+            className={`chip tray-item ${picture ? "is-image" : "is-file"}`}
+            key={a.path}
+            title={a.name}
+          >
+            {picture ? (
               <>
-                <span className="tray-badge" aria-hidden="true">{a.kind === "image" ? "IMG" : badge(a.name)}</span>
-                <span className="tray-meta"><span className="tray-name">{a.name}</span><span className="tray-size">{size(a.size)}</span></span>
+                <img src={picture} alt="" />
+                <span className="tray-hidden-name">{a.name}</span>
+              </>
+            ) : (
+              <>
+                <span className="tray-badge" aria-hidden="true">
+                  {a.kind === "image" ? "IMG" : badge(a.name)}
+                </span>
+                <span className="tray-meta">
+                  <span className="tray-name">{a.name}</span>
+                  <span className="tray-size">{size(a.size)}</span>
+                </span>
               </>
             )}
-            <button type="button" className="tray-remove" aria-label={t.app.attachments.remove} disabled={disabled} onClick={() => onRemove(a.path)}><ComposerIcon kind="close" /></button>
+            <button
+              type="button"
+              className="tray-remove"
+              aria-label={t.app.attachments.remove}
+              disabled={disabled}
+              onClick={() => onRemove(a.path)}
+            >
+              <ComposerIcon kind="close" />
+            </button>
           </span>
         );
       })}
       {pending.map((p) => (
-        <span role="listitem" className={`chip tray-item uploading ${p.preview ? "is-image" : "is-file"}`} key={p.id} title={p.name} aria-label={t.app.attachments.uploadingName(p.name)}>
-          {p.preview ? <img src={p.preview} alt="" /> : (
+        <span
+          role="listitem"
+          className={`chip tray-item uploading ${p.preview ? "is-image" : "is-file"}`}
+          key={p.id}
+          title={p.name}
+          aria-label={t.app.attachments.uploadingName(p.name)}
+        >
+          {p.preview ? (
+            <img src={p.preview} alt="" />
+          ) : (
             <>
-              <span className="tray-badge" aria-hidden="true">{badge(p.name)}</span>
-              <span className="tray-meta"><span className="tray-name">{p.name}</span><span className="tray-size">{t.app.attachments.uploading}</span></span>
+              <span className="tray-badge" aria-hidden="true">
+                {badge(p.name)}
+              </span>
+              <span className="tray-meta">
+                <span className="tray-name">{p.name}</span>
+                <span className="tray-size">{t.app.attachments.uploading}</span>
+              </span>
             </>
           )}
-          <span className="tray-spinner" aria-hidden="true"><LoadingMark size={20} /></span>
+          <span className="tray-spinner" aria-hidden="true">
+            <LoadingMark size={20} />
+          </span>
         </span>
       ))}
     </div>

@@ -38,7 +38,14 @@ interface Props {
   children: (style: React.CSSProperties) => React.ReactNode;
 }
 
-type Finger = { x: number; y: number; startX: number; startY: number; at: number; samples: Array<{ x: number; y: number; t: number }> };
+type Finger = {
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  at: number;
+  samples: Array<{ x: number; y: number; t: number }>;
+};
 type Mode =
   | { kind: "idle" }
   | { kind: "pending"; at: { x: number; y: number } }
@@ -56,7 +63,17 @@ type Mode =
  * in or back out, and a two-finger tap is a right click. A mouse clicks, drags
  * and hovers as itself; its wheel scrolls (pinch on a trackpad zooms).
  */
-export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, onMousePress, gestures = true, className, label, children }: Props) {
+export function RemoteStage({
+  remote,
+  onInput,
+  mouse = false,
+  initialScale = 1,
+  onMousePress,
+  gestures = true,
+  className,
+  label,
+  children,
+}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Size>({ width: 0, height: 0 });
   // The picture's scale follows the stage's width: a phone keyboard taking height away clips the picture instead of shrinking it.
@@ -73,7 +90,10 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
   const input = useRef(onInput);
   input.current = onInput;
 
-  const setView = useCallback((next: View) => { viewRef.current = next; setViewState(next); }, []);
+  const setView = useCallback((next: View) => {
+    viewRef.current = next;
+    setViewState(next);
+  }, []);
   const settle = useCallback(() => setLaidOut(viewRef.current.scale), []);
 
   useEffect(() => {
@@ -106,7 +126,8 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
   };
   const remoteAt = (p: { x: number; y: number }) => toRemote(viewRef.current, geometry.current.base, p.x, p.y);
   /** Stage pixels to the remote screen's own pixels at the current zoom. */
-  const remotePerPixel = () => geometry.current.remote.width / (geometry.current.base.width * viewRef.current.scale || 1);
+  const remotePerPixel = () =>
+    geometry.current.remote.width / (geometry.current.base.width * viewRef.current.scale || 1);
 
   // Wheel deltas for the remote screen, sent once per frame.
   const wheel = useRef<{ x: number; y: number; dx: number; dy: number; frame: number } | null>(null);
@@ -114,15 +135,30 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
     const send = input.current;
     if (!send || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return;
     const where = toRemote(viewRef.current, geometry.current.base, at.x, at.y) ?? { x: 0.5, y: 0.5 };
-    if (wheel.current) { wheel.current.dx += dx; wheel.current.dy += dy; return; }
-    wheel.current = { ...where, dx, dy, frame: requestAnimationFrame(() => {
-      const w = wheel.current!;
-      wheel.current = null;
-      const rx = Math.round(w.dx), ry = Math.round(w.dy);
-      if (rx || ry) input.current?.({ t: "wheel", x: w.x, y: w.y, dx: rx, dy: ry });
-    }) };
+    if (wheel.current) {
+      wheel.current.dx += dx;
+      wheel.current.dy += dy;
+      return;
+    }
+    wheel.current = {
+      ...where,
+      dx,
+      dy,
+      frame: requestAnimationFrame(() => {
+        const w = wheel.current!;
+        wheel.current = null;
+        const rx = Math.round(w.dx),
+          ry = Math.round(w.dy);
+        if (rx || ry) input.current?.({ t: "wheel", x: w.x, y: w.y, dx: rx, dy: ry });
+      }),
+    };
   }, []);
-  useEffect(() => () => { if (wheel.current) cancelAnimationFrame(wheel.current.frame); }, []);
+  useEffect(
+    () => () => {
+      if (wheel.current) cancelAnimationFrame(wheel.current.frame);
+    },
+    [],
+  );
 
   /** A drag by (dx, dy) stage pixels: the zoomed picture moves first, then the page scrolls. */
   const dragBy = (at: { x: number; y: number }, dx: number, dy: number) => {
@@ -135,7 +171,10 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
 
   // A flick keeps going and slows down.
   const glide = useRef<number | null>(null);
-  const stopGlide = () => { if (glide.current !== null) cancelAnimationFrame(glide.current); glide.current = null; };
+  const stopGlide = () => {
+    if (glide.current !== null) cancelAnimationFrame(glide.current);
+    glide.current = null;
+  };
   const startGlide = (at: { x: number; y: number }, vx: number, vy: number) => {
     stopGlide();
     let last = performance.now();
@@ -174,7 +213,10 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
       return;
     }
     const at = remoteAt(p);
-    const click = at && input.current ? window.setTimeout(() => input.current?.({ t: "click", ...at, button: "left" }), DOUBLE_TAP_MS) : undefined;
+    const click =
+      at && input.current
+        ? window.setTimeout(() => input.current?.({ t: "click", ...at, button: "left" }), DOUBLE_TAP_MS)
+        : undefined;
     lastTap.current = { ...p, t: now, click };
   };
 
@@ -200,7 +242,13 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     stopGlide();
-    fingers.current.set(event.pointerId, { ...p, startX: p.x, startY: p.y, at: performance.now(), samples: [{ ...p, t: performance.now() }] });
+    fingers.current.set(event.pointerId, {
+      ...p,
+      startX: p.x,
+      startY: p.y,
+      at: performance.now(),
+      samples: [{ ...p, t: performance.now() }],
+    });
     window.clearTimeout(longPress.current);
     if (fingers.current.size === 1) {
       mode.current = { kind: "pending", at: p };
@@ -220,7 +268,14 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
         if (at) input.current?.({ t: "pointer", phase: "up", ...at, button: "left" });
       }
       const m = midpoint();
-      mode.current = { kind: "two", startDist: Math.max(1, m.dist), startMid: { x: m.x, y: m.y }, startView: viewRef.current, at: performance.now(), moved: false };
+      mode.current = {
+        kind: "two",
+        startDist: Math.max(1, m.dist),
+        startMid: { x: m.x, y: m.y },
+        startView: viewRef.current,
+        at: performance.now(),
+        moved: false,
+      };
     }
   };
 
@@ -230,7 +285,8 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
       if (!mouse || !input.current) return;
       const at = remoteAt(p);
       if (!at) return;
-      if (mode.current.kind === "mouse") input.current({ t: "pointer", phase: "move", ...at, button: mode.current.button });
+      if (mode.current.kind === "mouse")
+        input.current({ t: "pointer", phase: "move", ...at, button: mode.current.button });
       else if (performance.now() - hoverAt.current > HOVER_MS) {
         hoverAt.current = performance.now();
         input.current({ t: "pointer", phase: "move", ...at, button: "left" });
@@ -239,7 +295,8 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
     }
     const finger = fingers.current.get(event.pointerId);
     if (!finger) return;
-    const dx = p.x - finger.x, dy = p.y - finger.y;
+    const dx = p.x - finger.x,
+      dy = p.y - finger.y;
     finger.x = p.x;
     finger.y = p.y;
     const now = performance.now();
@@ -257,9 +314,20 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
       if (at) input.current?.({ t: "pointer", phase: "move", ...at, button: "left" });
     } else if (m.kind === "two" && fingers.current.size === 2) {
       const mid = midpoint();
-      if (!m.moved && (Math.abs(mid.dist - m.startDist) > SLOP || Math.hypot(mid.x - m.startMid.x, mid.y - m.startMid.y) > SLOP)) m.moved = true;
+      if (
+        !m.moved &&
+        (Math.abs(mid.dist - m.startDist) > SLOP || Math.hypot(mid.x - m.startMid.x, mid.y - m.startMid.y) > SLOP)
+      )
+        m.moved = true;
       const { stage: s, base: b } = geometry.current;
-      const zoomed = zoomAt(m.startView, m.startView.scale * (mid.dist / m.startDist), m.startMid.x, m.startMid.y, s, b);
+      const zoomed = zoomAt(
+        m.startView,
+        m.startView.scale * (mid.dist / m.startDist),
+        m.startMid.x,
+        m.startMid.y,
+        s,
+        b,
+      );
       setView(clampView({ ...zoomed, x: zoomed.x + mid.x - m.startMid.x, y: zoomed.y + mid.y - m.startMid.y }, s, b));
     }
   };
@@ -268,7 +336,10 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
     const p = point(event.clientX, event.clientY);
     if (event.pointerType === "mouse") {
       if (mode.current.kind !== "mouse") return;
-      const at = remoteAt(p) ?? { x: Math.min(1, Math.max(0, (p.x - viewRef.current.x) / (geometry.current.base.width * viewRef.current.scale))), y: Math.min(1, Math.max(0, (p.y - viewRef.current.y) / (geometry.current.base.height * viewRef.current.scale))) };
+      const at = remoteAt(p) ?? {
+        x: Math.min(1, Math.max(0, (p.x - viewRef.current.x) / (geometry.current.base.width * viewRef.current.scale))),
+        y: Math.min(1, Math.max(0, (p.y - viewRef.current.y) / (geometry.current.base.height * viewRef.current.scale))),
+      };
       input.current?.({ t: "pointer", phase: "up", ...at, button: mode.current.button });
       mode.current = { kind: "idle" };
       return;
@@ -292,10 +363,12 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
       const at = remoteAt(p) ?? remoteAt(m.at);
       if (at) input.current?.({ t: "pointer", phase: "up", ...at, button: "left" });
     } else if (m.kind === "drag" && event.type === "pointerup") {
-      const first = finger.samples[0]!, last = finger.samples.at(-1)!;
+      const first = finger.samples[0]!,
+        last = finger.samples.at(-1)!;
       const dt = last.t - first.t;
       if (dt > 0 && dt < 150) {
-        const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt;
+        const vx = (last.x - first.x) / dt,
+          vy = (last.y - first.y) / dt;
         if (Math.hypot(vx, vy) > 0.3) startGlide(m.at, vx, vy);
       }
     }
@@ -324,34 +397,47 @@ export function RemoteStage({ remote, onInput, mouse = false, initialScale = 1, 
       scrollRemote(p, -rest.x, -rest.y);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => { el.removeEventListener("wheel", onWheel); window.clearTimeout(settleTimer); };
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      window.clearTimeout(settleTimer);
+    };
   }, [scrollRemote, settle, gestures]);
 
-  useEffect(() => () => { window.clearTimeout(longPress.current); window.clearTimeout(lastTap.current?.click); }, []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(longPress.current);
+      window.clearTimeout(lastTap.current?.click);
+    },
+    [],
+  );
 
   const shown = base.width * laidOut;
-  const style: React.CSSProperties = !gestures ? { position: "absolute", inset: 0, width: "100%", height: "100%" } : {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    width: Math.round(shown),
-    height: Math.round(base.height * laidOut),
-    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale / laidOut})`,
-    transformOrigin: "0 0",
-  };
+  const style: React.CSSProperties = !gestures
+    ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
+    : {
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: Math.round(shown),
+        height: Math.round(base.height * laidOut),
+        transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale / laidOut})`,
+        transformOrigin: "0 0",
+      };
   return (
     <div ref={stageRef} className={`remote-stage${className ? ` ${className}` : ""}`}>
       {(base.width > 0 || !gestures) && children(style)}
-      {gestures && <div
-        className="remote-touch"
-        role="application"
-        aria-label={label}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onContextMenu={(e) => e.preventDefault()}
-      />}
+      {gestures && (
+        <div
+          className="remote-touch"
+          role="application"
+          aria-label={label}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+      )}
     </div>
   );
 }

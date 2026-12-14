@@ -84,7 +84,10 @@ export async function readImage(src: string): Promise<{ meta: StoredImage; url: 
   try {
     const s = await stores("readonly");
     if (!s) return null;
-    const [meta, bytes] = await Promise.all([done(s.meta.get(key)) as Promise<StoredImage | undefined>, done(s.bytes.get(key)) as Promise<unknown>]);
+    const [meta, bytes] = await Promise.all([
+      done(s.meta.get(key)) as Promise<StoredImage | undefined>,
+      done(s.bytes.get(key)) as Promise<unknown>,
+    ]);
     if (!meta || !(bytes instanceof ArrayBuffer) || !bytes.byteLength) return null;
     return { meta, url: () => URL.createObjectURL(new Blob([bytes], { type: meta.type })) };
   } catch {
@@ -115,7 +118,17 @@ export async function saveImage(src: string, blob: Blob, etag: string | null): P
     const s = await stores("readwrite");
     if (!s) return;
     s.bytes.put(bytes, key);
-    await done(s.meta.put({ key, account: owner, etag, type: blob.type, savedAt: now, usedAt: now, size: blob.size } satisfies StoredImage));
+    await done(
+      s.meta.put({
+        key,
+        account: owner,
+        etag,
+        type: blob.type,
+        savedAt: now,
+        usedAt: now,
+        size: blob.size,
+      } satisfies StoredImage),
+    );
     await evict();
   } catch {
     /* only a shortcut */

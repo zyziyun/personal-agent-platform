@@ -5,7 +5,14 @@ import type { PhoneGateway } from "../phone.js";
 import type { UserBrowserGateway } from "../userBrowser.js";
 import { MAX_COMMAND_S, SLACK_MS, type MacShellGateway } from "../macShell.js";
 import { TAB_TASK_HEADER } from "../browser/tabs.js";
-import { CAPABILITIES, TOOL_CAPABILITY, type Capability, type EnvAnswer, type EnvInfo, type EnvKind } from "./catalog.js";
+import {
+  CAPABILITIES,
+  TOOL_CAPABILITY,
+  type Capability,
+  type EnvAnswer,
+  type EnvInfo,
+  type EnvKind,
+} from "./catalog.js";
 import { iosCapabilities, OldMac, type MacCaller } from "./legacy.js";
 
 /**
@@ -28,7 +35,10 @@ export const HUMAN_WAIT_MS = 600_000;
 /** How long a call to a device may take: the person's own time, a command's own timeout, a transfer; else two minutes. */
 export function callTimeoutMs(tool: string, args: Record<string, unknown>): number {
   if (tool === "browser_request_human") return HUMAN_WAIT_MS + SLACK_MS;
-  if (tool === "shell_bash") { const seconds = Number(args.timeout_sec); return Math.min(seconds > 0 ? seconds : CALL_TIMEOUT_MS / 1000, MAX_COMMAND_S) * 1000 + SLACK_MS; }
+  if (tool === "shell_bash") {
+    const seconds = Number(args.timeout_sec);
+    return Math.min(seconds > 0 ? seconds : CALL_TIMEOUT_MS / 1000, MAX_COMMAND_S) * 1000 + SLACK_MS;
+  }
   return tool === "photos_get" || tool === "files_pull" || tool === "files_push" ? SLOW_TIMEOUT_MS : CALL_TIMEOUT_MS;
 }
 /** How long a call waits for the person to bring a phone's app back on screen, once they have been told. */
@@ -36,7 +46,8 @@ const AWAY_WAIT_MS = 600_000;
 /** A phone's app that left longer ago than this was not left in the middle of something: nobody is told, nothing waits. */
 const AWAY_RECENT_MS = 600_000;
 /** Calls that may be sent again when the first try was cut off: they change nothing, or ask the person anew. */
-const REPEATABLE = /^(browser_(read|screenshot|request_human)|screen_(read|shot)|apps_list|files_list|photos_(albums|list)|reminders_lists?|calendar_(calendars|events))$/;
+const REPEATABLE =
+  /^(browser_(read|screenshot|request_human)|screen_(read|shot)|apps_list|files_list|photos_(albums|list)|reminders_lists?|calendar_(calendars|events))$/;
 
 /** The longest any call may take, for the executor's own patience with pa_env. */
 export const MAX_CALL_TIMEOUT_MS = Math.max(HUMAN_WAIT_MS, MAX_COMMAND_S * 1000) + SLACK_MS;
@@ -72,7 +83,14 @@ interface Known {
   waiting?: Set<() => void>;
 }
 
-export const SANDBOX_ENV: EnvInfo = { id: "sandbox", kind: "sandbox", name: "Sandbox", online: true, foreground: false, capabilities: ["browser", "files", "shell"] };
+export const SANDBOX_ENV: EnvInfo = {
+  id: "sandbox",
+  kind: "sandbox",
+  name: "Sandbox",
+  online: true,
+  foreground: false,
+  capabilities: ["browser", "files", "shell"],
+};
 
 export type EnvCall =
   | { status: "answered"; env: EnvInfo; answer: EnvAnswer }
@@ -83,7 +101,14 @@ export type EnvCall =
   | { status: "unable"; env: EnvInfo; capability: Capability }
   | { status: "failed"; env: EnvInfo; error: string };
 
-type ManifestEnv = { deviceId?: unknown; aliases?: unknown; kind?: unknown; name?: unknown; capabilities?: unknown; foreground?: unknown };
+type ManifestEnv = {
+  deviceId?: unknown;
+  aliases?: unknown;
+  kind?: unknown;
+  name?: unknown;
+  capabilities?: unknown;
+  foreground?: unknown;
+};
 
 export class EnvRegistry {
   #links: DeviceLinks;
@@ -96,7 +121,14 @@ export class EnvRegistry {
   awayWaitMs = AWAY_WAIT_MS;
   awayRecentMs = AWAY_RECENT_MS;
 
-  constructor(opts: { links: DeviceLinks; log: Logger; phone?: PhoneGateway; browser?: UserBrowserGateway; shell?: MacShellGateway; onAway?: (userId: string, env: EnvInfo) => void }) {
+  constructor(opts: {
+    links: DeviceLinks;
+    log: Logger;
+    phone?: PhoneGateway;
+    browser?: UserBrowserGateway;
+    shell?: MacShellGateway;
+    onAway?: (userId: string, env: EnvInfo) => void;
+  }) {
     this.#onAway = opts.onAway;
     this.#links = opts.links;
     this.#log = opts.log.child("envs");
@@ -104,7 +136,9 @@ export class EnvRegistry {
     this.#browser = opts.browser;
     opts.links.watch((tunnel, online) => {
       if (online) {
-        tunnel.events.on("event", (name: string, data: unknown) => { if (name === "manifest") this.#apply(tunnel, this.#fromManifest(tunnel, data)); });
+        tunnel.events.on("event", (name: string, data: unknown) => {
+          if (name === "manifest") this.#apply(tunnel, this.#fromManifest(tunnel, data));
+        });
         this.#read(tunnel);
       } else this.#drop(tunnel);
     });
@@ -122,14 +156,21 @@ export class EnvRegistry {
   }
 
   /** One pa_env call for the account: to the environment named, by the way that can do it. */
-  async call(userId: string, caller: MacCaller, envId: string, tool: string, args: Record<string, unknown>): Promise<EnvCall> {
+  async call(
+    userId: string,
+    caller: MacCaller,
+    envId: string,
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<EnvCall> {
     if (envId === SANDBOX_ENV.id) return { status: "sandbox" };
     await this.list(userId);
     const known = (this.#known.get(userId) ?? []).find((k) => k.id === envId);
     if (!known) return { status: "missing" };
     const until = Date.now() + this.awayWaitMs;
     for (;;) {
-      if (!known.routes.length && !(await this.#back(userId, known, until))) return { status: "offline", env: this.#info(known), told: known.told };
+      if (!known.routes.length && !(await this.#back(userId, known, until)))
+        return { status: "offline", env: this.#info(known), told: known.told };
       const env = this.#info(known);
       const capability = TOOL_CAPABILITY.get(tool);
       const route = capability ? this.#best(known, capability) : undefined;
@@ -141,7 +182,8 @@ export class EnvRegistry {
         this.#log.warn("environment call failed", { userId, env: envId, tool, error });
         if (known.routes.length) return { status: "failed", env, error };
         // The app left the screen under the call: wait for the person, then ask again only what is safe to ask twice.
-        if (!(await this.#back(userId, known, until))) return { status: "offline", env: this.#info(known), told: known.told };
+        if (!(await this.#back(userId, known, until)))
+          return { status: "offline", env: this.#info(known), told: known.told };
         if (!REPEATABLE.test(tool)) return { status: "interrupted", env: this.#info(known) };
       }
     }
@@ -158,12 +200,20 @@ export class EnvRegistry {
     if (!known.told) {
       known.told = true;
       this.#log.info("environment away, person told", { userId, env: known.id });
-      try { this.#onAway?.(userId, this.#info(known)); } catch (err) { this.#log.warn("away notice failed", { error: err instanceof Error ? err.message : String(err) }); }
+      try {
+        this.#onAway?.(userId, this.#info(known));
+      } catch (err) {
+        this.#log.warn("away notice failed", { error: err instanceof Error ? err.message : String(err) });
+      }
     }
     const left = until - Date.now();
     if (left <= 0) return false;
     await new Promise<void>((resolve) => {
-      const done = () => { clearTimeout(timer); known.waiting?.delete(done); resolve(); };
+      const done = () => {
+        clearTimeout(timer);
+        known.waiting?.delete(done);
+        resolve();
+      };
       const timer = setTimeout(done, left);
       (known.waiting ??= new Set()).add(done);
     });
@@ -176,28 +226,45 @@ export class EnvRegistry {
    */
   #best(known: Known, capability: Capability): Route | undefined {
     const able = known.routes.filter((r) => r.capabilities.includes(capability) && r.tunnel.alive);
-    return able.find((r) => r.protocol === "v1" && r.tunnel.kind === r.kind) ?? able.find((r) => r.protocol === "v1") ?? able[0];
+    return (
+      able.find((r) => r.protocol === "v1" && r.tunnel.kind === r.kind) ??
+      able.find((r) => r.protocol === "v1") ??
+      able[0]
+    );
   }
 
   async #send(route: Route, caller: MacCaller, tool: string, args: Record<string, unknown>): Promise<EnvAnswer> {
     const timeoutMs = callTimeoutMs(tool, args);
     if (route.protocol === "mac-v0") {
       if (route.kind === "android") return this.#mac.phone(caller, tool, args, route.deviceId);
-      return TOOL_CAPABILITY.get(tool) === "shell" ? this.#mac.shell(caller, tool, args) : this.#mac.browser(caller, tool, args);
+      return TOOL_CAPABILITY.get(tool) === "shell"
+        ? this.#mac.shell(caller, tool, args)
+        : this.#mac.browser(caller, tool, args);
     }
     // A Mac's Chrome browses on the Mac; its page on the task's card, the person taking it over and request_human stay with the console.
     if (route.protocol === "v1" && route.kind === "mac" && TOOL_CAPABILITY.get(tool) === "browser" && this.#browser) {
-      return this.#browser.envCall(route.tunnel.ownerId, caller.headers, tool, args, () => this.#post(route, caller, tool, args, timeoutMs));
+      return this.#browser.envCall(route.tunnel.ownerId, caller.headers, tool, args, () =>
+        this.#post(route, caller, tool, args, timeoutMs),
+      );
     }
     return this.#post(route, caller, tool, args, timeoutMs);
   }
 
-  async #post(route: Route, caller: MacCaller, tool: string, args: Record<string, unknown>, timeoutMs: number): Promise<EnvAnswer> {
+  async #post(
+    route: Route,
+    caller: MacCaller,
+    tool: string,
+    args: Record<string, unknown>,
+    timeoutMs: number,
+  ): Promise<EnvAnswer> {
     const body = route.protocol === "v1" ? { env: route.deviceId, tool, arguments: args } : { tool, arguments: args };
     // The task names its own shell on a device that keeps one per task (a Mac).
     const task = caller.headers[TAB_TASK_HEADER.toLowerCase()];
     const reply = await route.tunnel.request("POST", route.protocol === "v1" ? CALL_PATH : "/ios/call", {
-      headers: { "content-type": "application/json", ...(typeof task === "string" ? { [TAB_TASK_HEADER.toLowerCase()]: task } : {}) },
+      headers: {
+        "content-type": "application/json",
+        ...(typeof task === "string" ? { [TAB_TASK_HEADER.toLowerCase()]: task } : {}),
+      },
       body: Buffer.from(JSON.stringify(body)),
       timeoutMs,
     });
@@ -211,11 +278,15 @@ export class EnvRegistry {
     const reading = (async () => {
       try {
         const reply = await tunnel.request("GET", MANIFEST_PATH, { timeoutMs: READ_TIMEOUT_MS });
-        if (reply.status === 200) return this.#apply(tunnel, this.#fromManifest(tunnel, JSON.parse(reply.body.toString("utf8"))));
+        if (reply.status === 200)
+          return this.#apply(tunnel, this.#fromManifest(tunnel, JSON.parse(reply.body.toString("utf8"))));
         if (reply.status !== 404) return;
         this.#apply(tunnel, await this.#fromOld(tunnel));
       } catch (err) {
-        this.#log.warn("device environments not read", { link: tunnel.linkId, error: err instanceof Error ? err.message : String(err) });
+        this.#log.warn("device environments not read", {
+          link: tunnel.linkId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     })();
     this.#reading.set(tunnel, reading);
@@ -229,11 +300,24 @@ export class EnvRegistry {
       const kind = raw.kind === "ios" || raw.kind === "android" || raw.kind === "mac" ? raw.kind : null;
       const deviceId = typeof raw.deviceId === "string" && raw.deviceId ? raw.deviceId.slice(0, 200) : "";
       if (!kind || !deviceId) return [];
-      const aliases = Array.isArray(raw.aliases) ? raw.aliases.filter((a): a is string => typeof a === "string" && a.length > 0).map((a) => a.slice(0, 200)) : [];
+      const aliases = Array.isArray(raw.aliases)
+        ? raw.aliases.filter((a): a is string => typeof a === "string" && a.length > 0).map((a) => a.slice(0, 200))
+        : [];
       // A Mac is first known by its link (as before protocol 1), so its id holds when its app is updated.
       if (kind === "mac" && tunnel.kind === "mac") aliases.unshift(`link:${tunnel.linkId}`);
       const capabilities = CAPABILITIES.filter((c) => Array.isArray(raw.capabilities) && raw.capabilities.includes(c));
-      return [{ tunnel, protocol: "v1" as const, deviceId, keys: [...aliases, deviceId], kind, name: typeof raw.name === "string" ? raw.name.slice(0, 80) : kind, capabilities, foreground: raw.foreground === true }];
+      return [
+        {
+          tunnel,
+          protocol: "v1" as const,
+          deviceId,
+          keys: [...aliases, deviceId],
+          kind,
+          name: typeof raw.name === "string" ? raw.name.slice(0, 80) : kind,
+          capabilities,
+          foreground: raw.foreground === true,
+        },
+      ];
     });
   }
 
@@ -242,19 +326,53 @@ export class EnvRegistry {
     const linkKey = `link:${tunnel.linkId}`;
     const json = async (path: string) => {
       const reply = await tunnel.request("GET", path, { timeoutMs: READ_TIMEOUT_MS }).catch(() => null);
-      return reply?.status === 200 ? JSON.parse(reply.body.toString("utf8")) as unknown : null;
+      return reply?.status === 200 ? (JSON.parse(reply.body.toString("utf8")) as unknown) : null;
     };
-    const named = this.#links.list(tunnel.ownerId, tunnel.kind).find((l) => l.id === tunnel.linkId)?.name ?? tunnel.kind;
+    const named =
+      this.#links.list(tunnel.ownerId, tunnel.kind).find((l) => l.id === tunnel.linkId)?.name ?? tunnel.kind;
     if (tunnel.kind === "ios") {
       // The old app answers only while on screen.
-      return [{ tunnel, protocol: "ios-v0", deviceId: linkKey, keys: [linkKey], kind: "ios", name: named, capabilities: iosCapabilities(await json("/ios/status")), foreground: true }];
+      return [
+        {
+          tunnel,
+          protocol: "ios-v0",
+          deviceId: linkKey,
+          keys: [linkKey],
+          kind: "ios",
+          name: named,
+          capabilities: iosCapabilities(await json("/ios/status")),
+          foreground: true,
+        },
+      ];
     }
     if (tunnel.kind !== "mac") return [];
     const shell = await this.#mac.shellOn(tunnel.ownerId);
-    const routes: Route[] = [{ tunnel, protocol: "mac-v0", deviceId: linkKey, keys: [linkKey], kind: "mac", name: named, capabilities: shell ? ["browser", "shell"] : ["browser"], foreground: false }];
-    const phone = ((await json("/status")) as { device?: { serial?: unknown; name?: unknown; model?: unknown } | null } | null)?.device;
+    const routes: Route[] = [
+      {
+        tunnel,
+        protocol: "mac-v0",
+        deviceId: linkKey,
+        keys: [linkKey],
+        kind: "mac",
+        name: named,
+        capabilities: shell ? ["browser", "shell"] : ["browser"],
+        foreground: false,
+      },
+    ];
+    const phone = (
+      (await json("/status")) as { device?: { serial?: unknown; name?: unknown; model?: unknown } | null } | null
+    )?.device;
     if (phone && typeof phone.serial === "string" && phone.serial) {
-      routes.push({ tunnel, protocol: "mac-v0", deviceId: phone.serial, keys: [phone.serial], kind: "android", name: String(phone.name || phone.model || "Android"), capabilities: ["apps", "screen"], foreground: false });
+      routes.push({
+        tunnel,
+        protocol: "mac-v0",
+        deviceId: phone.serial,
+        keys: [phone.serial],
+        kind: "android",
+        name: String(phone.name || phone.model || "Android"),
+        capabilities: ["apps", "screen"],
+        foreground: false,
+      });
     }
     return routes;
   }
@@ -266,7 +384,14 @@ export class EnvRegistry {
     for (const route of routes) {
       let env = known.find((k) => k.kind === route.kind && route.keys.some((key) => k.keys.has(key)));
       if (!env) {
-        env = { id: envId(tunnel.ownerId, route.kind, route.keys[0]!), kind: route.kind, name: route.name, keys: new Set(), capabilities: [], routes: [] };
+        env = {
+          id: envId(tunnel.ownerId, route.kind, route.keys[0]!),
+          kind: route.kind,
+          name: route.name,
+          keys: new Set(),
+          capabilities: [],
+          routes: [],
+        };
         known.push(env);
       }
       for (const key of route.keys) env.keys.add(key);
@@ -289,7 +414,8 @@ export class EnvRegistry {
       const before = k.routes.length;
       k.routes = k.routes.filter((r) => r.tunnel !== tunnel);
       // Still reachable another way (a phone's app gone, its Mac's USB still there): it offers what that way does.
-      if (k.routes.length && k.routes.length < before) k.capabilities = CAPABILITIES.filter((c) => k.routes.some((r) => r.capabilities.includes(c)));
+      if (k.routes.length && k.routes.length < before)
+        k.capabilities = CAPABILITIES.filter((c) => k.routes.some((r) => r.capabilities.includes(c)));
       // A phone's own app gone, and no other way to the phone: the person left it (or the system cut it off).
       if (!k.routes.length && before && k.kind !== "mac" && tunnel.kind === k.kind) k.leftAt = Date.now();
     }
@@ -297,7 +423,14 @@ export class EnvRegistry {
 
   #info(k: Known): EnvInfo {
     const online = k.routes.some((r) => r.tunnel.alive);
-    return { id: k.id, kind: k.kind, name: k.name, online, foreground: online && k.routes.some((r) => r.foreground), capabilities: [...k.capabilities] };
+    return {
+      id: k.id,
+      kind: k.kind,
+      name: k.name,
+      online,
+      foreground: online && k.routes.some((r) => r.foreground),
+      capabilities: [...k.capabilities],
+    };
   }
 }
 

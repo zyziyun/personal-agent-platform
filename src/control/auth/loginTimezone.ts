@@ -15,11 +15,26 @@ export function loginTimezone(raw: unknown): string | null {
  * signed in from. In the background, so signing in never waits for (or fails
  * on) the account's runtime starting up.
  */
-export function followLoginTimezone(context: Pick<AppContext, "cfg" | "log" | "tasks" | "runtimeForUser">, userId: string, raw: unknown): void {
+export function followLoginTimezone(
+  context: Pick<AppContext, "cfg" | "log" | "tasks" | "runtimeForUser">,
+  userId: string,
+  raw: unknown,
+): void {
   const tz = loginTimezone(raw);
   if (!tz) return;
-  const runtime = userId === context.cfg.runtimeUserId || !context.runtimeForUser ? Promise.resolve(context) : context.runtimeForUser(userId);
+  const runtime =
+    userId === context.cfg.runtimeUserId || !context.runtimeForUser
+      ? Promise.resolve(context)
+      : context.runtimeForUser(userId);
   void runtime
-    .then((rt) => { if (rt.tasks.followFeedTimezone(userId, tz)) context.log.info("daily feed follows sign-in time zone", { userId, timezone: tz }); })
-    .catch((err) => context.log.warn("daily feed time zone not updated", { userId, error: err instanceof Error ? err.message : String(err) }));
+    .then((rt) => {
+      if (rt.tasks.followFeedTimezone(userId, tz))
+        context.log.info("daily feed follows sign-in time zone", { userId, timezone: tz });
+    })
+    .catch((err) =>
+      context.log.warn("daily feed time zone not updated", {
+        userId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
 }

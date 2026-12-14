@@ -17,8 +17,20 @@ export const VideoEmbed = memo(function VideoEmbed({ video }: { video: VideoLink
   const label = PROVIDER[video.provider];
   if (opensVideosOutside(navigator.userAgent)) {
     return (
-      <a className="video-link" data-provider={video.provider} href={video.page} onClick={event => { if (openNativeBrowser(video.page)) event.preventDefault(); }} target="_blank" rel="noopener noreferrer" aria-label={t.cards.video.open(label, video.title)}>
-        <span className="video-link-play" aria-hidden="true">▶</span>
+      <a
+        className="video-link"
+        data-provider={video.provider}
+        href={video.page}
+        onClick={(event) => {
+          if (openNativeBrowser(video.page)) event.preventDefault();
+        }}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t.cards.video.open(label, video.title)}
+      >
+        <span className="video-link-play" aria-hidden="true">
+          ▶
+        </span>
         <span className="video-link-text">
           <span className="video-link-title">{video.title ?? t.cards.video.fallbackTitle(label)}</span>
           <span className="video-link-hint">{t.cards.video.openHint(label)}</span>
@@ -39,7 +51,10 @@ export const VideoEmbed = memo(function VideoEmbed({ video }: { video: VideoLink
           sandbox="allow-scripts allow-same-origin allow-presentation"
         />
       </div>
-      <figcaption className="video-embed-caption"><span className="video-embed-badge">{label}</span>{video.title && <span className="video-embed-title">{video.title}</span>}</figcaption>
+      <figcaption className="video-embed-caption">
+        <span className="video-embed-badge">{label}</span>
+        {video.title && <span className="video-embed-title">{video.title}</span>}
+      </figcaption>
     </figure>
   );
 });

@@ -5,18 +5,37 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { openDb } from "../../src/control/db.js";
 import { Logger } from "../../src/common/logger.js";
-import { loadVapidKeys, notificationText, PushService, startTaskNotifications, taskNotification, validEndpoint } from "../../src/control/push.js";
+import {
+  loadVapidKeys,
+  notificationText,
+  PushService,
+  startTaskNotifications,
+  taskNotification,
+  validEndpoint,
+} from "../../src/control/push.js";
 import type { AppContext } from "../../src/control/context.js";
 import { runInLocale } from "../../src/control/i18n/index.js";
 
 const log = new Logger("error", undefined, false);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "push-"));
 const apple = "https://web.push.apple.com/QGuQyavXutnMH6Ey_example";
-const sub = (endpoint = apple) => ({ endpoint, keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } });
+const sub = (endpoint = apple) => ({
+  endpoint,
+  keys: {
+    p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+    auth: "tBHItJI5svbpez7KI4CCXg",
+  },
+});
 
 function service(send = vi.fn(async () => ({ statusCode: 201 }))) {
   const db = openDb(":memory:");
-  const push = new PushService({ db, log, keyFile: path.join(tmp(), "vapid.json"), subject: "https://agent.example.com", send });
+  const push = new PushService({
+    db,
+    log,
+    keyFile: path.join(tmp(), "vapid.json"),
+    subject: "https://agent.example.com",
+    send,
+  });
   return { db, push, send };
 }
 
@@ -43,7 +62,9 @@ describe("phone notifications", () => {
     push.subscribe("owner_1", sub());
     expect(push.count("owner_1")).toBe(1);
     expect(() => push.subscribe("owner_1", sub("https://evil.example.com/x"))).toThrow("Unsupported push address");
-    expect(() => push.subscribe("owner_1", { endpoint: apple, keys: { p256dh: "short", auth: "x" } })).toThrow("The push subscription is incomplete");
+    expect(() => push.subscribe("owner_1", { endpoint: apple, keys: { p256dh: "short", auth: "x" } })).toThrow(
+      "The push subscription is incomplete",
+    );
     push.subscribe("member_1", sub());
     expect([push.count("owner_1"), push.count("member_1")]).toEqual([0, 1]);
     push.unsubscribe("member_1", apple);
@@ -55,7 +76,11 @@ describe("phone notifications", () => {
     push.subscribe("owner_1", sub());
     push.subscribe("owner_1", sub("https://fcm.googleapis.com/fcm/send/other"));
     expect(await push.notify("owner_1", { title: "已完成：查天气", body: "晴", tag: "t1" })).toBe(2);
-    const [subscription, payload, options] = send.mock.calls[0] as unknown as [{ endpoint: string }, string, { vapidDetails: { subject: string; publicKey: string } ; TTL: number }];
+    const [subscription, payload, options] = send.mock.calls[0] as unknown as [
+      { endpoint: string },
+      string,
+      { vapidDetails: { subject: string; publicKey: string }; TTL: number },
+    ];
     expect(JSON.parse(payload)).toEqual({ url: "/", title: "已完成：查天气", body: "晴", tag: "t1" });
     expect(options.vapidDetails).toMatchObject({ subject: "https://agent.example.com", publicKey: push.publicKey });
     expect(options.TTL).toBe(86400);
@@ -77,7 +102,11 @@ describe("phone notifications", () => {
   });
 
   it("drops a subscription the push service says is gone", async () => {
-    const { push } = service(vi.fn(async () => { throw Object.assign(new Error("gone"), { statusCode: 410 }); }));
+    const { push } = service(
+      vi.fn(async () => {
+        throw Object.assign(new Error("gone"), { statusCode: 410 });
+      }),
+    );
     push.subscribe("owner_1", sub());
     expect(await push.notify("owner_1", { title: "x", body: "y" })).toBe(0);
     expect(push.count("owner_1")).toBe(0);
@@ -85,21 +114,48 @@ describe("phone notifications", () => {
 
   it("turns task news into a short lock-screen line", () => {
     const base = { id: "t1", title: "查 Mac Studio 价格", result: null, error: null, clarification: null };
-    expect(taskNotification({ ...base, status: "completed", result: "**降价了**：[Apple 官网](https://apple.com) 现价 $1,799。\n```map\n{}\n```" }, "zh-CN"))
-      .toEqual({ title: "已完成：查 Mac Studio 价格", body: "降价了：Apple 官网 现价 $1,799。", tag: "t1" });
-    expect(taskNotification({ ...base, status: "needs_input", clarification: "要哪个配置？" }, "zh-CN")!.title).toBe("需要你补充：查 Mac Studio 价格");
+    expect(
+      taskNotification(
+        {
+          ...base,
+          status: "completed",
+          result: "**降价了**：[Apple 官网](https://apple.com) 现价 $1,799。\n```map\n{}\n```",
+        },
+        "zh-CN",
+      ),
+    ).toEqual({ title: "已完成：查 Mac Studio 价格", body: "降价了：Apple 官网 现价 $1,799。", tag: "t1" });
+    expect(taskNotification({ ...base, status: "needs_input", clarification: "要哪个配置？" }, "zh-CN")!.title).toBe(
+      "需要你补充：查 Mac Studio 价格",
+    );
     expect(taskNotification({ ...base, status: "failed", error: "网站打不开" }, "zh-CN")!.body).toBe("网站打不开");
     expect(taskNotification({ ...base, status: "running" }, "zh-CN")).toBeNull();
     // The run that made its schedule pause itself says that, and why it did not finish.
-    expect(taskNotification({ ...base, status: "failed", error: "网站打不开", schedule: { title: "盯价格", autoPaused: 3 } }, "zh-CN"))
-      .toMatchObject({ title: "定时任务已暂停：盯价格", body: "连续 3 次没有完成，已自动暂停，不再消耗用量。最近一次：网站打不开" });
+    expect(
+      taskNotification(
+        { ...base, status: "failed", error: "网站打不开", schedule: { title: "盯价格", autoPaused: 3 } },
+        "zh-CN",
+      ),
+    ).toMatchObject({
+      title: "定时任务已暂停：盯价格",
+      body: "连续 3 次没有完成，已自动暂停，不再消耗用量。最近一次：网站打不开",
+    });
     // In the account's language, whatever language the code runs in.
-    expect(taskNotification({ ...base, status: "unknown" }, "en")).toEqual({ title: "Result needs checking: 查 Mac Studio 价格", body: "The connection was lost; please check the result.", tag: "t1" });
-    expect(runInLocale("en", () => taskNotification({ ...base, status: "completed" }, "es"))!.title).toBe("Terminada: 查 Mac Studio 价格");
+    expect(taskNotification({ ...base, status: "unknown" }, "en")).toEqual({
+      title: "Result needs checking: 查 Mac Studio 价格",
+      body: "The connection was lost; please check the result.",
+      tag: "t1",
+    });
+    expect(runInLocale("en", () => taskNotification({ ...base, status: "completed" }, "es"))!.title).toBe(
+      "Terminada: 查 Mac Studio 价格",
+    );
     // The daily feed's heading is its title, in either language.
     const feed = { ...base, status: "completed", schedule: { builtin: "daily_feed" } };
-    expect(taskNotification({ ...feed, result: "Picked for you today\n- Mac Studio is down to $1,799." }, "en")).toEqual({ title: "Picked for you today", body: "- Mac Studio is down to $1,799.", tag: "daily-feed" });
-    expect(taskNotification({ ...feed, result: "今日为你留意\n- Mac Studio 降到 $1,799。" }, "en")!.body).toBe("- Mac Studio 降到 $1,799。");
+    expect(
+      taskNotification({ ...feed, result: "Picked for you today\n- Mac Studio is down to $1,799." }, "en"),
+    ).toEqual({ title: "Picked for you today", body: "- Mac Studio is down to $1,799.", tag: "daily-feed" });
+    expect(taskNotification({ ...feed, result: "今日为你留意\n- Mac Studio 降到 $1,799。" }, "en")!.body).toBe(
+      "- Mac Studio 降到 $1,799。",
+    );
     expect(notificationText("x".repeat(300), 10)).toBe("xxxxxxxxx…");
   });
 });
@@ -109,17 +165,38 @@ describe("what triggers a notification", () => {
     vi.useFakeTimers();
     try {
       let notifier: ((t: unknown) => void) | null = null;
-      const tabs = [{ id: "t3", key: "conv-1", title: "Target", holder: "ai", request: { reason: "请完成人机验证", at: 1 } }];
+      const tabs = [
+        { id: "t3", key: "conv-1", title: "Target", holder: "ai", request: { reason: "请完成人机验证", at: 1 } },
+      ];
       const ctx = {
         cfg: { runtimeUserId: "owner_1" },
         agent: { events: new EventEmitter() },
-        tasks: { setNotifier: (n: typeof notifier) => { notifier = n; }, taskForConversation: () => ({ id: "task-1", title: "比价" }), hasRunning: () => true, locale: () => "zh-CN" },
+        tasks: {
+          setNotifier: (n: typeof notifier) => {
+            notifier = n;
+          },
+          taskForConversation: () => ({ id: "task-1", title: "比价" }),
+          hasRunning: () => true,
+          locale: () => "zh-CN",
+        },
         tabs: { list: async () => tabs },
       } as unknown as AppContext;
       const sent: Array<{ title: string; tag?: string }> = [];
-      const push = { notify: async (_: string, p: { title: string; tag?: string }) => { sent.push(p); return 1; } } as unknown as PushService;
+      const push = {
+        notify: async (_: string, p: { title: string; tag?: string }) => {
+          sent.push(p);
+          return 1;
+        },
+      } as unknown as PushService;
       const handle = startTaskNotifications(ctx, push, 1000);
-      notifier!({ id: "task-1", title: "比价", status: "completed", result: "Target 便宜 $3", error: null, clarification: null });
+      notifier!({
+        id: "task-1",
+        title: "比价",
+        status: "completed",
+        result: "Target 便宜 $3",
+        error: null,
+        clarification: null,
+      });
       ctx.agent.events.emit("event", { type: "approval.requested", conversationId: "conv-1" });
       ctx.agent.events.emit("event", { type: "turn.started", conversationId: "conv-1" });
       await vi.advanceTimersByTimeAsync(1000);
@@ -128,6 +205,8 @@ describe("what triggers a notification", () => {
       expect(sent.map((p) => p.tag)).toEqual(["task-1", "task-1:approval", "task-1:browser"]);
       handle.stop();
       expect(notifier).toBeNull();
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

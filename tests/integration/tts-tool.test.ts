@@ -3,7 +3,17 @@ import path from "node:path";
 import http from "node:http";
 import { startHarness } from "../helpers/harness.js";
 import { MemberModelGateway } from "../../src/control/memberModelGateway.js";
-import { TTS_POLICY, TtsGateway, chunkText, detectLanguage, readWav, ttsMcpServers, ttsThreadServers, writeWav, type SpeechFiles } from "../../src/control/ttsTool.js";
+import {
+  TTS_POLICY,
+  TtsGateway,
+  chunkText,
+  detectLanguage,
+  readWav,
+  ttsMcpServers,
+  ttsThreadServers,
+  writeWav,
+  type SpeechFiles,
+} from "../../src/control/ttsTool.js";
 import { memberConfig } from "../../src/control/tenants.js";
 import { codexRequirementsToml } from "../../src/control/sandbox/seed.js";
 
@@ -38,11 +48,35 @@ it("gives every account text to speech from one speech server, saved into that a
   const filesFor = async (id: string): Promise<SpeechFiles> => {
     const mine = written.get(id) ?? new Map<string, Buffer>();
     written.set(id, mine);
-    return { write: async (file, bytes) => { mine.set(file, bytes); } };
+    return {
+      write: async (file, bytes) => {
+        mine.set(file, bytes);
+      },
+    };
   };
-  const tts = new TtsGateway({ port: 0, log: h.ctx.log, speechUrl: `http://127.0.0.1:${(backend.address() as { port: number }).port}/v1/tts`, workspace: "/home/gem/workspace", filesFor });
+  const tts = new TtsGateway({
+    port: 0,
+    log: h.ctx.log,
+    speechUrl: `http://127.0.0.1:${(backend.address() as { port: number }).port}/v1/tts`,
+    workspace: "/home/gem/workspace",
+    filesFor,
+  });
   const cfg = { ...h.ctx.cfg, memberModelPort: 0 };
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, tts);
+  const gateway = new MemberModelGateway(
+    cfg,
+    h.ctx.log,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    tts,
+  );
   await gateway.start();
   try {
     const owner = { ...cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
@@ -58,14 +92,44 @@ it("gives every account text to speech from one speech server, saved into that a
     // Codex runs a thread's MCP server only when its exact URL is in the managed policy.
     expect(codexRequirementsToml(member)).toContain(`[mcp_servers.pa_tts.identity]\nurl = "${member.tts!.url}"\n`);
 
-    const local = (url: string) => url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
-    const rpc = (url: string, body: unknown) => fetch(local(url), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const call = async (url: string, args: Record<string, unknown>) => (await (await rpc(url, { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "text_to_speech", arguments: args } })).json()).result as { content: Array<{ text: string }>; isError?: boolean };
-    expect((await rpc(member.tts!.url.replace(/[a-f0-9]{64}/, "f".repeat(64)), { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(403);
-    const init = await rpc(member.tts!.url, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
+    const local = (url: string) =>
+      url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
+    const rpc = (url: string, body: unknown) =>
+      fetch(local(url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const call = async (url: string, args: Record<string, unknown>) =>
+      (
+        await (
+          await rpc(url, {
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "text_to_speech", arguments: args },
+          })
+        ).json()
+      ).result as { content: Array<{ text: string }>; isError?: boolean };
+    expect(
+      (
+        await rpc(member.tts!.url.replace(/[a-f0-9]{64}/, "f".repeat(64)), {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+        })
+      ).status,
+    ).toBe(403);
+    const init = await rpc(member.tts!.url, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18" },
+    });
     expect(init.headers.get("mcp-session-id")).toBeTruthy();
     expect((await init.json()).result).toMatchObject({ serverInfo: { name: "pa_tts" }, instructions: TTS_POLICY });
-    const tools = (await (await rpc(member.tts!.url, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()).result.tools as Array<{ name: string }>;
+    const tools = (await (await rpc(member.tts!.url, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()).result
+      .tools as Array<{ name: string }>;
     expect(tools.map((t) => t.name)).toEqual(["text_to_speech"]);
 
     // Chinese text gets a Chinese voice and is saved where asked, as one WAV.
@@ -79,7 +143,10 @@ it("gives every account text to speech from one speech server, saved into that a
 
     // Long text goes over in sentence-sized pieces, one request at a time even across accounts, joined in order.
     seen.length = 0;
-    const long = Array.from({ length: 12 }, (_, i) => `This is sentence number ${i + 1}, which is long enough to fill a chunk soon.`).join(" ");
+    const long = Array.from(
+      { length: 12 },
+      (_, i) => `This is sentence number ${i + 1}, which is long enough to fill a chunk soon.`,
+    ).join(" ");
     const [a, b] = await Promise.all([
       call(member.tts!.url, { text: long, voice: "aiden" }),
       call(owner.tts!.url, { text: "Hello there.", language: "English" }),
@@ -91,11 +158,19 @@ it("gives every account text to speech from one speech server, saved into that a
     expect(pieces.length).toBeGreaterThan(2);
     expect(pieces.every((p) => p.text.length <= 120 && p.language === "English")).toBe(true);
     expect(pieces.map((p) => p.text).join(" ")).toBe(long);
-    expect(seen.find((s) => s.text === "Hello there.")).toEqual({ text: "Hello there.", speaker: "ryan", language: "English" });
-    const saved = a.content[0]!.text.match(/Speech saved: (\/home\/gem\/workspace\/audio\/\d{8}-\d{6}-[0-9a-f]{6}\.wav)/)![1]!;
+    expect(seen.find((s) => s.text === "Hello there.")).toEqual({
+      text: "Hello there.",
+      speaker: "ryan",
+      language: "English",
+    });
+    const saved = a.content[0]!.text.match(
+      /Speech saved: (\/home\/gem\/workspace\/audio\/\d{8}-\d{6}-[0-9a-f]{6}\.wav)/,
+    )![1]!;
     const joined = readWav(written.get("user_m")!.get(saved)!);
     expect(joined.samples.length).toBe(pieces.length * 4 * 2);
-    expect(Array.from({ length: pieces.length }, (_, i) => joined.samples.readInt16LE(i * 8))).toEqual(pieces.map((p) => p.text.length));
+    expect(Array.from({ length: pieces.length }, (_, i) => joined.samples.readInt16LE(i * 8))).toEqual(
+      pieces.map((p) => p.text.length),
+    );
 
     // Nothing outside the workspace, nothing but .wav, no unknown voice or language, no empty or overlong text.
     const before = seen.length;
@@ -132,7 +207,12 @@ it("gives every account text to speech from one speech server, saved into that a
 it("cuts text after sentences and picks the language from its script", () => {
   expect(chunkText("第一句。第二句！Third one? Fourth.", 10)).toEqual(["第一句。第二句！", "Third one?", "Fourth."]);
   // A sentence longer than a chunk is cut after commas, then anywhere.
-  expect(chunkText("一二三四五，六七八九十，甲乙丙丁戊己庚辛壬癸。", 6)).toEqual(["一二三四五，", "六七八九十，", "甲乙丙丁戊己", "庚辛壬癸。"]);
+  expect(chunkText("一二三四五，六七八九十，甲乙丙丁戊己庚辛壬癸。", 6)).toEqual([
+    "一二三四五，",
+    "六七八九十，",
+    "甲乙丙丁戊己",
+    "庚辛壬癸。",
+  ]);
   expect(chunkText("[pause:500ms]")).toEqual(["[pause:500ms]"]);
   expect(detectLanguage("Hello 世界")).toBe("Chinese");
   expect(detectLanguage("こんにちは")).toBe("Japanese");

@@ -101,7 +101,9 @@ describe("settings persistence", () => {
       expect(readAgentSettings(db)).toEqual({ model: null, effort: null });
       writeAgentSettings(db, { model: "gpt-6-sol", effort: "high" });
       expect(readAgentSettings(db)).toEqual({ model: "gpt-6-sol", effort: "high" });
-      const stored = db.prepare("SELECT value FROM meta WHERE key = ?").get(AGENT_SETTINGS_META_KEY) as { value: string };
+      const stored = db.prepare("SELECT value FROM meta WHERE key = ?").get(AGENT_SETTINGS_META_KEY) as {
+        value: string;
+      };
       expect(JSON.parse(stored.value)).toEqual({ model: "gpt-6-sol", effort: "high" });
     } finally {
       db.close();

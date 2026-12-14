@@ -16,15 +16,24 @@
  */
 const USER_AGENT = "PA-Agent/0.1 (self-hosted console; map cards)";
 const TILE_URL = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-const GEOCODE_URL = (q: string) => `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`;
-const GOOGLE_GEOCODE_URL = (q: string, key: string) => `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&language=zh-CN&key=${encodeURIComponent(key)}`;
+const GEOCODE_URL = (q: string) =>
+  `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`;
+const GOOGLE_GEOCODE_URL = (q: string, key: string) =>
+  `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&language=zh-CN&key=${encodeURIComponent(key)}`;
 const GOOGLE_STATIC_URL = (m: StaticMapRequest, key: string) => {
   const at = `${m.lat},${m.lng}`;
   return `https://maps.googleapis.com/maps/api/staticmap?center=${at}&zoom=${m.zoom}&size=${m.width}x${m.height}&scale=2&markers=${at}&language=${m.lang}&key=${encodeURIComponent(key)}`;
 };
 const PLACE_TTL_MS = 30 * 86_400_000;
 /** The console's languages, as Google names them. */
-const GOOGLE_LANGUAGES: Record<string, string> = { zh: "zh-CN", "zh-CN": "zh-CN", "zh-TW": "zh-TW", en: "en", es: "es", ja: "ja" };
+const GOOGLE_LANGUAGES: Record<string, string> = {
+  zh: "zh-CN",
+  "zh-CN": "zh-CN",
+  "zh-TW": "zh-TW",
+  en: "en",
+  es: "es",
+  ja: "ja",
+};
 
 export type MapProvider = "google" | "osm";
 
@@ -73,7 +82,10 @@ export class MapService {
   #geocodeQueue: Promise<unknown> = Promise.resolve();
   #googleKey = "";
 
-  constructor(private readonly fetchImpl: typeof fetch = fetch, private readonly geocodeSpacingMs = 1100) {}
+  constructor(
+    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly geocodeSpacingMs = 1100,
+  ) {}
 
   /** Switch to Google Maps with this key; empty stays on OpenStreetMap. */
   useGoogle(key: string): void {
@@ -88,10 +100,22 @@ export class MapService {
   /** A static map request from query values, or null when one is missing or out of range. */
   static staticRequest(q: Record<string, unknown>): StaticMapRequest | null {
     const n = (v: unknown) => (typeof v === "string" && /^-?\d{1,3}(\.\d{1,10})?$/.test(v) ? Number(v) : NaN);
-    const lat = n(q.lat), lng = n(q.lng), zoom = n(q.zoom), width = n(q.w), height = n(q.h);
+    const lat = n(q.lat),
+      lng = n(q.lng),
+      zoom = n(q.zoom),
+      width = n(q.w),
+      height = n(q.h);
     if (!(Math.abs(lat) <= 85 && Math.abs(lng) <= 180)) return null;
     if (!Number.isInteger(zoom) || zoom < 3 || zoom > 18) return null;
-    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 50 || height < 50 || width > 640 || height > 640) return null;
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 50 ||
+      height < 50 ||
+      width > 640 ||
+      height > 640
+    )
+      return null;
     const lang = GOOGLE_LANGUAGES[typeof q.lang === "string" ? q.lang : ""] ?? "zh-CN";
     return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, zoom, width, height, lang };
   }
@@ -99,14 +123,26 @@ export class MapService {
   /** A Google static map of the place, marker included, or null when Google has none to give. */
   async staticMap(request: StaticMapRequest): Promise<Buffer | null> {
     if (!this.#googleKey) return null;
-    const res = await this.fetchImpl(GOOGLE_STATIC_URL(request, this.#googleKey), { signal: AbortSignal.timeout(10_000) });
+    const res = await this.fetchImpl(GOOGLE_STATIC_URL(request, this.#googleKey), {
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return null;
     return Buffer.from(await res.arrayBuffer());
   }
 
   /** Whether z/x/y names a real tile. */
   static validTile(z: number, x: number, y: number): boolean {
-    return Number.isInteger(z) && Number.isInteger(x) && Number.isInteger(y) && z >= 0 && z <= 19 && x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z;
+    return (
+      Number.isInteger(z) &&
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      z >= 0 &&
+      z <= 19 &&
+      x >= 0 &&
+      y >= 0 &&
+      x < 2 ** z &&
+      y < 2 ** z
+    );
   }
 
   async tile(z: number, x: number, y: number): Promise<Buffer | null> {
@@ -116,7 +152,10 @@ export class MapService {
     let pending = this.#inflight.get(key);
     if (!pending) {
       pending = (async () => {
-        const res = await this.fetchImpl(TILE_URL(z, x, y), { headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(10_000) });
+        const res = await this.fetchImpl(TILE_URL(z, x, y), {
+          headers: { "user-agent": USER_AGENT },
+          signal: AbortSignal.timeout(10_000),
+        });
         if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return null;
         const body = Buffer.from(await res.arrayBuffer());
         this.#tiles.set(key, body);
@@ -148,8 +187,12 @@ export class MapService {
         });
         if (!res.ok) throw new Error(`geocoder answered ${res.status}`);
         const [hit] = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
-        const lat = Number(hit?.lat), lng = Number(hit?.lon);
-        const result = hit && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, label: String(hit.display_name ?? "").slice(0, 200) } : null;
+        const lat = Number(hit?.lat),
+          lng = Number(hit?.lon);
+        const result =
+          hit && Number.isFinite(lat) && Number.isFinite(lng)
+            ? { lat, lng, label: String(hit.display_name ?? "").slice(0, 200) }
+            : null;
         this.#places.set(key, { at: Date.now(), value: result });
         return result;
       } finally {
@@ -161,14 +204,23 @@ export class MapService {
   }
 
   async #googleGeocode(query: string, key: string): Promise<GeocodeResult | null> {
-    const res = await this.fetchImpl(GOOGLE_GEOCODE_URL(query, this.#googleKey), { signal: AbortSignal.timeout(10_000) });
+    const res = await this.fetchImpl(GOOGLE_GEOCODE_URL(query, this.#googleKey), {
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!res.ok) throw new Error(`geocoder answered ${res.status}`);
-    const body = (await res.json()) as { status?: string; results?: Array<{ formatted_address?: string; geometry?: { location?: { lat?: number; lng?: number } } }> };
+    const body = (await res.json()) as {
+      status?: string;
+      results?: Array<{ formatted_address?: string; geometry?: { location?: { lat?: number; lng?: number } } }>;
+    };
     // A denied key or a spent quota is an outage, not "nowhere": not remembered.
     if (body.status !== "OK" && body.status !== "ZERO_RESULTS") throw new Error(`geocoder answered ${body.status}`);
     const hit = body.results?.[0];
-    const lat = Number(hit?.geometry?.location?.lat), lng = Number(hit?.geometry?.location?.lng);
-    const result = hit && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, label: String(hit.formatted_address ?? "").slice(0, 200) } : null;
+    const lat = Number(hit?.geometry?.location?.lat),
+      lng = Number(hit?.geometry?.location?.lng);
+    const result =
+      hit && Number.isFinite(lat) && Number.isFinite(lng)
+        ? { lat, lng, label: String(hit.formatted_address ?? "").slice(0, 200) }
+        : null;
     this.#places.set(key, { at: Date.now(), value: result });
     return result;
   }

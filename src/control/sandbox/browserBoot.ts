@@ -21,11 +21,14 @@ fi
 export function patchGemInit(source: string): string | null {
   if (source.includes(MARKER)) return source;
   if (source.split(DISABLED).length !== 2) return null;
-  return source.replace(DISABLED, `${DISABLED}
+  return source.replace(
+    DISABLED,
+    `${DISABLED}
 ${MARKER}
 if [ -e "${BOOT_RELEASED_MARKER}" ]; then
   log "browser was released before the stop, skip browser supervisor"
   exit 0
 fi
-`);
+`,
+  );
 }

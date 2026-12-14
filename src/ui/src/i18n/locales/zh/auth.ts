@@ -4,7 +4,8 @@ export const auth = {
   brand: "Personal Agent",
   heading: { login: "把事情交给 Personal Agent", register: "开启你的 Personal Agent", invite: "只差一个邀请码" },
   passwordAlternative: "或使用邮箱和密码",
-  intro: { openRegistration: "现在无需邀请码即可注册；近 30 天活跃账号满 30 个后需使用邀请码。",
+  intro: {
+    openRegistration: "现在无需邀请码即可注册；近 30 天活跃账号满 30 个后需使用邀请码。",
     login: "登录后，继续与你的 AI 助理一起工作。",
     register: "创建账号，让你的 AI 助理开始工作。",
   },
@@ -24,9 +25,15 @@ export const auth = {
   },
   passwordMismatch: "两次输入的密码不一样",
   /** The code emailed before a password registration, when the deployment sends one. */
-  emailCode: { send: "发送验证码", sending: "发送中…", resend: (seconds: number) => `${seconds} 秒后重发`, sent: (email: string) => `验证码已发到 ${email}，10 分钟内有效。没收到可以看看垃圾邮件。` },
+  emailCode: {
+    send: "发送验证码",
+    sending: "发送中…",
+    resend: (seconds: number) => `${seconds} 秒后重发`,
+    sent: (email: string) => `验证码已发到 ${email}，10 分钟内有效。没收到可以看看垃圾邮件。`,
+  },
   suspended: "账号异常，已停止使用。如有疑问，请发邮件至 feedback@personalagent.example",
-  google: { activateOpen: "注册并进入",
+  google: {
+    activateOpen: "注册并进入",
     button: "使用 Google 登录 / 注册",
     inviteIntro: "首次使用需要邀请码，验证后即可进入。",
     verified: "Google 账号已验证",
@@ -38,7 +45,8 @@ export const auth = {
     retry: "重新登录 Google",
   },
   apple: { button: "通过 Apple 登录", verified: "Apple ID 已验证", failed: "通过 Apple 登录未完成，请重试。" },
-  invite: { quotaReached: "免邀请码注册名额已满，请输入邀请码。",
+  invite: {
+    quotaReached: "免邀请码注册名额已满，请输入邀请码。",
     /** Split around the mailto link. */
     askBefore: "需要邀请码？联系 ",
     askAfter: " 申请。",
@@ -47,7 +55,12 @@ export const auth = {
   },
   sessionUnverified: "暂时无法验证登录状态，网络恢复后会自动重试。",
   /** The console opened without reaching the server (no network, or the service is down). */
-  offline: { title: "现在连不上 Personal Agent", noNetwork: "这台设备没有联网。联网后会自动打开。", unreachable: "暂时连不上服务器，恢复后会自动打开。", retry: "重试" },
+  offline: {
+    title: "现在连不上 Personal Agent",
+    noNetwork: "这台设备没有联网。联网后会自动打开。",
+    unreachable: "暂时连不上服务器，恢复后会自动打开。",
+    retry: "重试",
+  },
   submit: {
     register: "注册并登录",
     registering: "注册中…",

@@ -20,7 +20,9 @@ export class TicketStore {
     const now = Date.now();
     const expiresAt = now + this.#ttlMs;
     this.#db
-      .prepare("INSERT INTO workspace_tickets (id, token_hash, session_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+      .prepare(
+        "INSERT INTO workspace_tickets (id, token_hash, session_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+      )
       .run(randomId("tkt"), sha256Hex(ticket), sessionId, expiresAt, now);
     return { ticket, expiresAt };
   }
@@ -29,12 +31,15 @@ export class TicketStore {
    * Consume a ticket exactly once. Expired, already-used, or tickets whose
    * originating primary session is no longer live (revoked/expired) return null.
    */
-  consume(ticket: string, opts: { isValidSession: (sessionId: string) => boolean; now?: number }): { sessionId: string } | null {
+  consume(
+    ticket: string,
+    opts: { isValidSession: (sessionId: string) => boolean; now?: number },
+  ): { sessionId: string } | null {
     const now = opts.now ?? Date.now();
     const hash = sha256Hex(ticket);
-    const row = this.#db.prepare("SELECT id, session_id, expires_at, used_at FROM workspace_tickets WHERE token_hash = ?").get(hash) as
-      | { id: string; session_id: string; expires_at: number; used_at: number | null }
-      | undefined;
+    const row = this.#db
+      .prepare("SELECT id, session_id, expires_at, used_at FROM workspace_tickets WHERE token_hash = ?")
+      .get(hash) as { id: string; session_id: string; expires_at: number; used_at: number | null } | undefined;
     if (!row) return null;
     if (row.used_at !== null || row.expires_at <= now) return null;
     if (!opts.isValidSession(row.session_id)) return null;

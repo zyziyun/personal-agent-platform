@@ -4,14 +4,22 @@ import { createMember } from "../../src/control/auth/owner.js";
 import { loginTimezone } from "../../src/control/auth/loginTimezone.js";
 
 const feedZone = (db: { prepare(sql: string): { get(...a: unknown[]): unknown } }, owner: string) =>
-  (db.prepare("SELECT timezone FROM schedules WHERE builtin='daily_feed' AND owner_id=?").get(owner) as { timezone: string } | undefined)?.timezone;
+  (
+    db.prepare("SELECT timezone FROM schedules WHERE builtin='daily_feed' AND owner_id=?").get(owner) as
+      { timezone: string } | undefined
+  )?.timezone;
 const settle = () => new Promise((r) => setTimeout(r, 50));
 
 it("moves an account's daily feed to the time zone its browser signed in from", async () => {
-  const root = await startHarness(), member = await startHarness();
+  const root = await startHarness(),
+    member = await startHarness();
   try {
     const signIn = (body: Record<string, unknown>) =>
-      root.request("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      root.request("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
     expect(feedZone(root.ctx.db, "owner_1")).toBe(root.ctx.cfg.browser.timezone);
 
     // A zone that is not a real one, or none at all, leaves the feed where it was.
@@ -31,13 +39,22 @@ it("moves an account's daily feed to the time zone its browser signed in from", 
 
     // A member's feed lives in its own runtime; only that one moves.
     const user = await createMember(root.ctx.db, "zone-member", "member-secret-123");
-    member.ctx.db.prepare("INSERT INTO owners(id,username,role,password_hash,password_salt,password_params,created_at) VALUES (?,?,'member','x','x','{}',0)").run(user.id, user.username);
+    member.ctx.db
+      .prepare(
+        "INSERT INTO owners(id,username,role,password_hash,password_salt,password_params,created_at) VALUES (?,?,'member','x','x','{}',0)",
+      )
+      .run(user.id, user.username);
     member.ctx.cfg.runtimeUserId = user.id;
     member.ctx.tasks.init();
     expect(feedZone(member.ctx.db, user.id)).toBe(member.ctx.cfg.browser.timezone);
-    root.ctx.runtimeForUser = async (id) => { if (id === user.id) return member.ctx; throw Error("unknown"); };
+    root.ctx.runtimeForUser = async (id) => {
+      if (id === user.id) return member.ctx;
+      throw Error("unknown");
+    };
     root.ctx.db.prepare("DELETE FROM login_failures").run();
-    expect((await signIn({ email: "zone-member", password: "member-secret-123", timeZone: "Europe/Berlin" })).status).toBe(200);
+    expect(
+      (await signIn({ email: "zone-member", password: "member-secret-123", timeZone: "Europe/Berlin" })).status,
+    ).toBe(200);
     await settle();
     expect(feedZone(member.ctx.db, user.id)).toBe("Europe/Berlin");
     expect(feedZone(root.ctx.db, "owner_1")).toBe("Asia/Shanghai");

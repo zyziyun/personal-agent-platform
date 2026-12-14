@@ -17,12 +17,15 @@ import { startEnvWorld, waitFor } from "../helpers/envs.js";
  * `PA_IOS_APP` names another .app, `PA_IOS_SIM` a simulator (default: the booted one).
  */
 const RUN = process.env.PA_IOS_E2E === "1";
-const APP = process.env.PA_IOS_APP ?? path.resolve("src/ui/tauri/src-tauri/gen/apple/build/arm64-sim/PersonalAgent.app");
+const APP =
+  process.env.PA_IOS_APP ?? path.resolve("src/ui/tauri/src-tauri/gen/apple/build/arm64-sim/PersonalAgent.app");
 const BUNDLE = "dev.personalagent.example";
 const OUT = path.resolve("var/.device-e2e/ios");
 
-const simctl = (...args: string[]) => execFileSync("xcrun", ["simctl", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-const booted = () => process.env.PA_IOS_SIM ?? /\(([0-9A-F-]{36})\) \(Booted\)/.exec(simctl("list", "devices", "booted"))?.[1];
+const simctl = (...args: string[]) =>
+  execFileSync("xcrun", ["simctl", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const booted = () =>
+  process.env.PA_IOS_SIM ?? /\(([0-9A-F-]{36})\) \(Booted\)/.exec(simctl("list", "devices", "booted"))?.[1];
 
 describe.skipIf(!RUN)("the iPhone app as an execution environment, on the simulator", () => {
   let world: Awaited<ReturnType<typeof startEnvWorld>>;
@@ -45,14 +48,37 @@ describe.skipIf(!RUN)("the iPhone app as an execution environment, on the simula
     const token = await world.link(alice, "ios", "iPhone");
     agent = world.executor(world.runtimeFor(alice.id, 18201));
     simctl("install", sim, APP);
-    try { simctl("terminate", sim, BUNDLE); } catch { /* not running */ }
-    simctl("launch", sim, BUNDLE, "-PADeviceToolsLinkURL", world.url, "-PADeviceToolsLinkToken", token, "-PAConfirmSeconds", "4");
-    const listed = await waitFor(async () => (await agent.list()).envs.find((e) => e.kind === "ios" && e.online), 60_000);
+    try {
+      simctl("terminate", sim, BUNDLE);
+    } catch {
+      /* not running */
+    }
+    simctl(
+      "launch",
+      sim,
+      BUNDLE,
+      "-PADeviceToolsLinkURL",
+      world.url,
+      "-PADeviceToolsLinkToken",
+      token,
+      "-PAConfirmSeconds",
+      "4",
+    );
+    const listed = await waitFor(
+      async () => (await agent.list()).envs.find((e) => e.kind === "ios" && e.online),
+      60_000,
+    );
     env = listed.id;
   }, 120_000);
 
   afterAll(async () => {
-    if (sim) { try { simctl("terminate", sim, BUNDLE); } catch { /* gone */ } }
+    if (sim) {
+      try {
+        simctl("terminate", sim, BUNDLE);
+      } catch {
+        /* gone */
+      }
+    }
     await world?.close();
   });
 
@@ -78,13 +104,16 @@ describe.skipIf(!RUN)("the iPhone app as an execution environment, on the simula
     const image = shot.content.find((c) => c.type === "image")!;
     expect(image.mimeType).toBe("image/png");
     fs.writeFileSync(path.join(OUT, "browser.png"), Buffer.from(image.data!, "base64"));
-    expect([...world.saved.keys()].some((f) => f.startsWith("/home/gem/workspace/device-shots/ios-browser_screenshot-"))).toBe(true);
+    expect(
+      [...world.saved.keys()].some((f) => f.startsWith("/home/gem/workspace/device-shots/ios-browser_screenshot-")),
+    ).toBe(true);
     expect((await agent.call("browser_back", { env })).isError).toBeUndefined();
   }, 90_000);
 
   it("leaves nothing a page can see: no marks on its elements, none of its code", async () => {
     // A page that watches itself the way anti-bot scripts do, and writes what it saw into its own text.
-    const probe = http.createServer((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Probe</title>
+    const probe = http.createServer((_req, res) =>
+      res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Probe</title>
       <button id="b">Press here</button><input id="i" placeholder="Name"><pre id="out">waiting</pre>
       <script>
         const seen = { attrs: 0, nodes: 0, click: "none" };
@@ -93,23 +122,43 @@ describe.skipIf(!RUN)("the iPhone app as an execution environment, on the simula
         const report = () => { out.textContent = "attrs=" + seen.attrs + " nodes=" + seen.nodes + " global=" + (Object.keys(window).some((k) => /pa/i.test(k)) || "__pa" in window) + " marked=" + !!document.querySelector("[data-pa-ref]") + " click=" + seen.click + " value=" + i.value; };
         b.addEventListener("click", (e) => { seen.click = e.isTrusted ? "trusted" : "script"; setTimeout(report, 50); });
         i.addEventListener("input", () => setTimeout(report, 50));
-      </script>`));
+      </script>`),
+    );
     await new Promise<void>((done) => probe.listen(0, "127.0.0.1", done));
     try {
-      json(await agent.call("browser_open", { env, url: `http://localhost:${(probe.address() as AddressInfo).port}/` }));
-      const page = json(await agent.call("browser_read", { env })) as { elements: Array<{ ref: string; role: string; name: string }> };
-      expect((await agent.call("browser_type", { env, ref: page.elements.find((e) => e.name === "Name")!.ref, text: "Alice" })).isError).toBeUndefined();
-      expect((await agent.call("browser_click", { env, ref: page.elements.find((e) => e.name === "Press here")!.ref })).isError).toBeUndefined();
+      json(
+        await agent.call("browser_open", { env, url: `http://localhost:${(probe.address() as AddressInfo).port}/` }),
+      );
+      const page = json(await agent.call("browser_read", { env })) as {
+        elements: Array<{ ref: string; role: string; name: string }>;
+      };
+      expect(
+        (
+          await agent.call("browser_type", {
+            env,
+            ref: page.elements.find((e) => e.name === "Name")!.ref,
+            text: "Alice",
+          })
+        ).isError,
+      ).toBeUndefined();
+      expect(
+        (await agent.call("browser_click", { env, ref: page.elements.find((e) => e.name === "Press here")!.ref }))
+          .isError,
+      ).toBeUndefined();
       const after = json(await agent.call("browser_read", { env })) as { text: string };
       fs.writeFileSync(path.join(OUT, "probe.txt"), `${/attrs=.*/.exec(after.text)?.[0]}\n`);
       expect(after.text).toContain("attrs=0 nodes=0 global=false marked=false");
       expect(after.text).toContain("value=Alice");
-    } finally { probe.close(); }
+    } finally {
+      probe.close();
+    }
   }, 90_000);
 
   it("types into a form, and asks the person before submitting an order", async () => {
     await agent.call("browser_open", { env, url: "https://httpbin.org/forms/post" });
-    const page = json(await agent.call("browser_read", { env })) as { elements: Array<{ ref: string; role: string; name: string }> };
+    const page = json(await agent.call("browser_read", { env })) as {
+      elements: Array<{ ref: string; role: string; name: string }>;
+    };
     const name = page.elements.find((e) => e.role === "text" || e.role === "tel" || e.role === "email")!;
     expect((await agent.call("browser_type", { env, ref: name.ref, text: "Alice" })).isError).toBeUndefined();
     const submit = page.elements.find((e) => /submit order/i.test(e.name))!;
@@ -121,12 +170,18 @@ describe.skipIf(!RUN)("the iPhone app as an execution environment, on the simula
   }, 90_000);
 
   it("moves files between the workspace and the app's folder", async () => {
-    world.saved.set("/home/gem/workspace/out/note.txt", { userId: (await world.h.ctx.db.prepare("SELECT id FROM owners WHERE username='alice'").get() as { id: string }).id, bytes: Buffer.from("hello from the sandbox") });
+    world.saved.set("/home/gem/workspace/out/note.txt", {
+      userId: ((await world.h.ctx.db.prepare("SELECT id FROM owners WHERE username='alice'").get()) as { id: string })
+        .id,
+      bytes: Buffer.from("hello from the sandbox"),
+    });
     const pushed = await agent.call("files_push", { env, path: "/home/gem/workspace/out/note.txt" });
     expect(pushed.isError).toBeUndefined();
     const saved = (json(pushed) as { saved: string }).saved;
     expect(agent.text(await agent.call("files_list", { env }))).toContain(saved);
-    const back = /Saved (\/home\/gem\/workspace\/back\/note[^\n]*\.txt) /.exec(agent.text(await agent.call("files_pull", { env, name: saved, to: "/home/gem/workspace/back/" })))?.[1];
+    const back = /Saved (\/home\/gem\/workspace\/back\/note[^\n]*\.txt) /.exec(
+      agent.text(await agent.call("files_pull", { env, name: saved, to: "/home/gem/workspace/back/" })),
+    )?.[1];
     expect(world.saved.get(back!)?.bytes.toString()).toBe("hello from the sandbox");
     expect((await agent.call("files_pull", { env, name: "../../Library/Preferences/x.plist" })).isError).toBe(true);
   }, 60_000);

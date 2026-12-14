@@ -1,4 +1,4 @@
-import type { nav as zh } from '../zh/nav';
+import type { nav as zh } from "../zh/nav";
 export const nav: typeof zh = {
   label: "導覽",
   open: "開啟導覽",

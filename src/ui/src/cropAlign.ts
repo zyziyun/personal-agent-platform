@@ -32,23 +32,42 @@ function edges(luma: Float32Array, w: number, h: number): Plane {
 
 /** How alike the edit's edges are to the original's at (ox, oy): normalised cross-correlation over the edit's inside. */
 function score(edit: Plane, base: Plane, ox: number, oy: number): number {
-  let n = 0, se = 0, sb = 0, see = 0, sbb = 0, seb = 0;
+  let n = 0,
+    se = 0,
+    sb = 0,
+    see = 0,
+    sbb = 0,
+    seb = 0;
   for (let y = 1; y < edit.h - 1; y++) {
-    const er = y * edit.w, br = (y + oy) * base.w + ox;
+    const er = y * edit.w,
+      br = (y + oy) * base.w + ox;
     for (let x = 1; x < edit.w - 1; x++) {
-      const a = edit.data[er + x]!, b = base.data[br + x]!;
-      se += a; sb += b; see += a * a; sbb += b * b; seb += a * b; n++;
+      const a = edit.data[er + x]!,
+        b = base.data[br + x]!;
+      se += a;
+      sb += b;
+      see += a * a;
+      sbb += b * b;
+      seb += a * b;
+      n++;
     }
   }
   if (!n) return -1;
-  const ve = see - (se * se) / n, vb = sbb - (sb * sb) / n;
+  const ve = see - (se * se) / n,
+    vb = sbb - (sb * sb) / n;
   return ve > 1e-9 && vb > 1e-9 ? (seb - (se * sb) / n) / Math.sqrt(ve * vb) : -1;
 }
 
 type Match = { s: number; x: number; y: number; w: number; h: number };
 
 /** The best place for the edit at each width in `widths`, trying the offsets `offsets(w, h)` gives. */
-function search(base: Plane, edit: Sampler, ratio: number, widths: number[], offsets: (w: number, h: number) => [number, number][]): Match {
+function search(
+  base: Plane,
+  edit: Sampler,
+  ratio: number,
+  widths: number[],
+  offsets: (w: number, h: number) => [number, number][],
+): Match {
   let best: Match = { s: -1, x: 0, y: 0, w: 0, h: 0 };
   for (const w of widths) {
     const h = Math.round(w / ratio);
@@ -69,15 +88,29 @@ function search(base: Plane, edit: Sampler, ratio: number, widths: number[], off
  */
 export function locateCrop(original: Sampler, originalRatio: number, edit: Sampler, editRatio: number): CropBox | null {
   const ch = Math.max(6, Math.round(COARSE / originalRatio));
-  const coarse = search(edges(original(COARSE, ch), COARSE, ch), edit, editRatio,
+  const coarse = search(
+    edges(original(COARSE, ch), COARSE, ch),
+    edit,
+    editRatio,
     Array.from({ length: COARSE - Math.round(COARSE * 0.35) + 1 }, (_, i) => COARSE - i),
-    (w, h) => Array.from({ length: (COARSE - w + 1) * (ch - h + 1) }, (_, i) => [i % (COARSE - w + 1), Math.floor(i / (COARSE - w + 1))]));
+    (w, h) =>
+      Array.from({ length: (COARSE - w + 1) * (ch - h + 1) }, (_, i) => [
+        i % (COARSE - w + 1),
+        Math.floor(i / (COARSE - w + 1)),
+      ]),
+  );
   if (coarse.s < 0) return null;
-  const fw = COARSE * 2, fh = Math.max(12, Math.round(fw / originalRatio));
+  const fw = COARSE * 2,
+    fh = Math.max(12, Math.round(fw / originalRatio));
   const near: [number, number][] = [];
   for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) near.push([coarse.x * 2 + dx, coarse.y * 2 + dy]);
-  const fine = search(edges(original(fw, fh), fw, fh), edit, editRatio,
-    [-2, -1, 0, 1, 2].map((d) => coarse.w * 2 + d), () => near);
+  const fine = search(
+    edges(original(fw, fh), fw, fh),
+    edit,
+    editRatio,
+    [-2, -1, 0, 1, 2].map((d) => coarse.w * 2 + d),
+    () => near,
+  );
   if (fine.s < MIN_SCORE) return null;
   return { x: fine.x / fw, y: fine.y / fh, w: fine.w / fw, h: fine.h / fh };
 }
@@ -100,7 +133,8 @@ export function imageSampler(img: HTMLImageElement): Sampler {
     ctx.drawImage(small, 0, 0, w, h);
     const rgba = ctx.getImageData(0, 0, w, h).data;
     const luma = new Float32Array(w * h);
-    for (let i = 0; i < luma.length; i++) luma[i] = (0.299 * rgba[i * 4]! + 0.587 * rgba[i * 4 + 1]! + 0.114 * rgba[i * 4 + 2]!) / 255;
+    for (let i = 0; i < luma.length; i++)
+      luma[i] = (0.299 * rgba[i * 4]! + 0.587 * rgba[i * 4 + 1]! + 0.114 * rgba[i * 4 + 2]!) / 255;
     return luma;
   };
 }

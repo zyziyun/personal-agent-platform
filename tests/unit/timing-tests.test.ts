@@ -26,24 +26,33 @@ function files(dir: string, ext: RegExp): string[] {
   });
 }
 
-const where = (file: string, text: string, index: number) => `${path.relative(TESTS, file)}:${text.slice(0, index).split("\n").length}`;
+const where = (file: string, text: string, index: number) =>
+  `${path.relative(TESTS, file)}:${text.slice(0, index).split("\n").length}`;
 
 it("checks Python deadlines on a fake clock, never the real one", () => {
   const problems: string[] = [];
   for (const file of files(TESTS, /\.py$/)) {
     const text = fs.readFileSync(file, "utf8");
-    for (const m of text.matchAll(/monotonic\(\)\s*-\s*[A-Za-z_]|\btime\.time\(\)\s*-|threading\.Timer\(/g)) problems.push(`${where(file, text, m.index!)}: ${m[0]}`);
+    for (const m of text.matchAll(/monotonic\(\)\s*-\s*[A-Za-z_]|\btime\.time\(\)\s*-|threading\.Timer\(/g))
+      problems.push(`${where(file, text, m.index!)}: ${m[0]}`);
   }
-  expect(problems, "use fake_clock(): clock.now for elapsed time, clock.after() instead of threading.Timer").toEqual([]);
+  expect(problems, "use fake_clock(): clock.now for elapsed time, clock.after() instead of threading.Timer").toEqual(
+    [],
+  );
 });
 
 it("bounds real elapsed time in TypeScript tests no tighter than a second", () => {
   const problems: string[] = [];
   for (const file of files(TESTS, /\.(ts|tsx|mjs)$/)) {
     const text = fs.readFileSync(file, "utf8");
-    for (const m of text.matchAll(/(?:Date|performance)\.now\(\)\s*-\s*[\w.]+\)\s*\.toBeLessThan(?:OrEqual)?\(\s*([\d_]+)/g)) {
+    for (const m of text.matchAll(
+      /(?:Date|performance)\.now\(\)\s*-\s*[\w.]+\)\s*\.toBeLessThan(?:OrEqual)?\(\s*([\d_]+)/g,
+    )) {
       if (Number(m[1]!.replace(/_/g, "")) < MIN_REAL_BOUND_MS) problems.push(`${where(file, text, m.index!)}: ${m[0]}`);
     }
   }
-  expect(problems, `a real-clock bound under ${MIN_REAL_BOUND_MS} ms fails on a busy CI runner; let the fixture wait on the test instead`).toEqual([]);
+  expect(
+    problems,
+    `a real-clock bound under ${MIN_REAL_BOUND_MS} ms fails on a busy CI runner; let the fixture wait on the test instead`,
+  ).toEqual([]);
 });

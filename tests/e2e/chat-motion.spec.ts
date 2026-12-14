@@ -32,11 +32,15 @@ function runningConversation() {
   return conversation;
 }
 
-async function animationName(page: import("@playwright/test").Page, selector: string, pseudo?: string): Promise<string> {
-  return page.locator(selector).first().evaluate(
-    (el, p) => getComputedStyle(el, p ?? undefined).animationName,
-    pseudo,
-  );
+async function animationName(
+  page: import("@playwright/test").Page,
+  selector: string,
+  pseudo?: string,
+): Promise<string> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((el, p) => getComputedStyle(el, p ?? undefined).animationName, pseudo);
 }
 
 test.describe("chat activity motion", () => {

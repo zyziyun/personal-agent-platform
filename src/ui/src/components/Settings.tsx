@@ -1,15 +1,15 @@
-import { SupportSettings, AccountPrivacySettings } from './Support';
+import { SupportSettings, AccountPrivacySettings } from "./Support";
 import { InlineLoading } from "./Brand";
-import {SoulSettings} from './SoulSettings';
-import { RecallSettings } from './RecallSettings';
-import { DebugSettings } from './DebugSettings';
-import { InviteSettings } from './InviteSettings';
-import { LanguageSettings } from './LanguageSettings';
-import { PushSettings } from './PushSettings';
-import { IphoneSettings, useIphoneEntry } from './IphoneSettings';
-import { AndroidSettings, useAndroidEntry } from './AndroidSettings';
-import { SettingsPages, type SettingsSection } from './SettingsLayout';
-import { ProfileSettings } from './ProfileSettings';
+import { SoulSettings } from "./SoulSettings";
+import { RecallSettings } from "./RecallSettings";
+import { DebugSettings } from "./DebugSettings";
+import { InviteSettings } from "./InviteSettings";
+import { LanguageSettings } from "./LanguageSettings";
+import { PushSettings } from "./PushSettings";
+import { IphoneSettings, useIphoneEntry } from "./IphoneSettings";
+import { AndroidSettings, useAndroidEntry } from "./AndroidSettings";
+import { SettingsPages, type SettingsSection } from "./SettingsLayout";
+import { ProfileSettings } from "./ProfileSettings";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { AgentSettings, Profile, SettingsModel } from "../types";
@@ -50,18 +50,32 @@ export function Settings({ section, onOpen, onBack, onSaved, onProfile, onLogout
   const iphone = useIphoneEntry();
   const android = useAndroidEntry();
   const sections: SettingsSection[] = [
-    { id: "profile", title: t.profile.title, page: () => <ProfileSettings onSaved={onProfile}/> },
-    { id: "soul", title: t.settings.soul.title, note: "SOUL.md", page: () => <SoulSettings/> },
-    { id: "run", title: t.settings.run.title, page: () => <RunSettings onSaved={onSaved}/> },
-    { id: "invites", title: t.settings.invite.title, page: () => <InviteSettings/> },
-    { id: "support", title: t.support.queue, page: () => <SupportSettings/> },
-    { id: "recall", title: t.settings.recall.title, page: () => <RecallSettings/> },
-    ...(iphone ? [{ id: "iphone", title: t.app.iphone.label, page: () => <IphoneSettings/> }] : []),
-    ...(android ? [{ id: "android", title: t.app.android.label, page: () => <AndroidSettings/> }] : []),
-    { id: "account", title: t.support.account, page: () => <AccountPrivacySettings/> },
+    { id: "profile", title: t.profile.title, page: () => <ProfileSettings onSaved={onProfile} /> },
+    { id: "soul", title: t.settings.soul.title, note: "SOUL.md", page: () => <SoulSettings /> },
+    { id: "run", title: t.settings.run.title, page: () => <RunSettings onSaved={onSaved} /> },
+    { id: "invites", title: t.settings.invite.title, page: () => <InviteSettings /> },
+    { id: "support", title: t.support.queue, page: () => <SupportSettings /> },
+    { id: "recall", title: t.settings.recall.title, page: () => <RecallSettings /> },
+    ...(iphone ? [{ id: "iphone", title: t.app.iphone.label, page: () => <IphoneSettings /> }] : []),
+    ...(android ? [{ id: "android", title: t.app.android.label, page: () => <AndroidSettings /> }] : []),
+    { id: "account", title: t.support.account, page: () => <AccountPrivacySettings /> },
   ];
-  return <SettingsPages sections={sections} section={section} onOpen={onOpen} onBack={onBack} onLogout={onLogout}
-    switches={<><PushSettings/><LanguageSettings/><DebugSettings/></>}/>;
+  return (
+    <SettingsPages
+      sections={sections}
+      section={section}
+      onOpen={onOpen}
+      onBack={onBack}
+      onLogout={onLogout}
+      switches={
+        <>
+          <PushSettings />
+          <LanguageSettings />
+          <DebugSettings />
+        </>
+      }
+    />
+  );
 }
 
 /**
@@ -122,7 +136,8 @@ function RunSettings({ onSaved }: { onSaved?: (settings: AgentSettings) => void 
    * A catalog entry on another provider that takes only text: the page says so
    * instead of letting an image attachment fail on send.
    */
-  const textOnlyHint = Boolean(currentModel?.modelProvider) && currentModel?.inputModalities?.includes("image") === false;
+  const textOnlyHint =
+    Boolean(currentModel?.modelProvider) && currentModel?.inputModalities?.includes("image") === false;
 
   const pickModel = useCallback(
     (next: string) => {
@@ -178,131 +193,138 @@ function RunSettings({ onSaved }: { onSaved?: (settings: AgentSettings) => void 
   const locked = loading || saving;
 
   return (
-        <section className="settings-card" aria-label={t.settings.run.title}>
-          <div className="settings-section-head"><h3>{t.settings.run.title}</h3><p>{harnessChoice ? t.settings.run.introWithHarness : t.settings.run.introModelOnly}{t.settings.run.introSuffix}</p></div>
-        {loading && <p><InlineLoading label={t.settings.run.loading}/></p>}
+    <section className="settings-card" aria-label={t.settings.run.title}>
+      <div className="settings-section-head">
+        <h3>{t.settings.run.title}</h3>
+        <p>
+          {harnessChoice ? t.settings.run.introWithHarness : t.settings.run.introModelOnly}
+          {t.settings.run.introSuffix}
+        </p>
+      </div>
+      {loading && (
+        <p>
+          <InlineLoading label={t.settings.run.loading} />
+        </p>
+      )}
 
-        {!loading && loadError && (
-          <div className="banner error" role="alert">
-            {t.settings.run.loadFailed(loadError)}
-            <button type="button" onClick={() => void load()}>
-              {t.settings.run.retry}
-            </button>
-          </div>
-        )}
+      {!loading && loadError && (
+        <div className="banner error" role="alert">
+          {t.settings.run.loadFailed(loadError)}
+          <button type="button" onClick={() => void load()}>
+            {t.settings.run.retry}
+          </button>
+        </div>
+      )}
 
-        {!loading && !loadError && !catalogKnown && (
-          <div className="banner warn" role="status">
-            {t.settings.run.catalogUnavailable}
-          </div>
-        )}
+      {!loading && !loadError && !catalogKnown && (
+        <div className="banner warn" role="status">
+          {t.settings.run.catalogUnavailable}
+        </div>
+      )}
 
-        {!loading && !loadError && savedModelUnusable && (
-          <div className="banner warn" role="alert">
-            {t.settings.run.savedModelUnusable}
-          </div>
-        )}
+      {!loading && !loadError && savedModelUnusable && (
+        <div className="banner warn" role="alert">
+          {t.settings.run.savedModelUnusable}
+        </div>
+      )}
 
-        <div className="settings-fields">
-          {harnessChoice && (
-            <label className="field">
-              <span>{t.settings.run.harness}</span>
-              <select
-                aria-label={t.settings.run.harness}
-                value={harness}
-                onChange={(e) => pickHarness(e.target.value as Harness)}
-                disabled={locked || !catalogKnown}
-              >
-                {(Object.keys(HARNESS_LABELS) as Harness[]).map((h) => (
-                  <option key={h} value={h}>
-                    {HARNESS_LABELS[h]}
-                  </option>
-                ))}
-              </select>
-              <span className="muted tiny">
-                {harness === "claude-code"
-                  ? t.settings.run.harnessClaudeHint
-                  : t.settings.run.harnessCodexHint}
-              </span>
-            </label>
-          )}
-
+      <div className="settings-fields">
+        {harnessChoice && (
           <label className="field">
-            <span>{t.settings.run.model}</span>
+            <span>{t.settings.run.harness}</span>
             <select
-              aria-label={t.settings.run.model}
-              value={model}
-              onChange={(e) => pickModel(e.target.value)}
+              aria-label={t.settings.run.harness}
+              value={harness}
+              onChange={(e) => pickHarness(e.target.value as Harness)}
               disabled={locked || !catalogKnown}
             >
-              {/* A stored model the catalog no longer lists stays visible (and
-                  explicitly unavailable) instead of the select pretending the
-                  first catalog entry is the current choice. */}
-              {savedModelUnusable && <option value={model}>{t.settings.run.modelUnavailable(model)}</option>}
-              {harnessModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName || m.id}
-                  {m.id === defaultModel ? t.settings.run.modelDefault : ""}
-                </option>
-              ))}
-              {!catalogKnown && model && <option value={model}>{model}</option>}
-            </select>
-            <span className="muted tiny">{t.settings.run.modelHint}</span>
-          </label>
-
-          {textOnlyHint && (
-            <p className="muted tiny" role="note">
-              {t.settings.run.textOnlyHint}
-            </p>
-          )}
-
-          <label className="field">
-            <span>{t.settings.run.effort}</span>
-            <select
-              aria-label={t.settings.run.effort}
-              value={effort}
-              onChange={(e) => {
-                setSaved(null);
-                setEffort(e.target.value);
-              }}
-              disabled={locked || effortDisabled}
-            >
-              <option value="">{t.settings.run.effortAuto}</option>
-              {efforts.map((value) => (
-                <option key={value} value={value}>
-                  {effortLabel(value)}
+              {(Object.keys(HARNESS_LABELS) as Harness[]).map((h) => (
+                <option key={h} value={h}>
+                  {HARNESS_LABELS[h]}
                 </option>
               ))}
             </select>
             <span className="muted tiny">
-              {currentModel?.defaultReasoningEffort
-                ? t.settings.run.effortAutoHintWithDefault(effortLabel(currentModel.defaultReasoningEffort))
-                : t.settings.run.effortAutoHint}
+              {harness === "claude-code" ? t.settings.run.harnessClaudeHint : t.settings.run.harnessCodexHint}
             </span>
           </label>
-        </div>
-
-        {error && (
-          <div className="banner error" role="alert">
-            {error}
-          </div>
-        )}
-        {saved && (
-          <div className="banner ok" role="status">
-            {saved}
-          </div>
         )}
 
-        <div className="settings-actions">
-          <button type="button" className="ghost" onClick={restoreDefaults} disabled={locked || isDefaultChoice}>
-            {t.settings.run.restoreDefaults}
-          </button>
-          <span className="spacer" />
-          <button type="button" className="primary" onClick={() => void save()} disabled={!canSave}>
-            {saving ? t.settings.run.saving : t.settings.run.save}
-          </button>
-        </div>
+        <label className="field">
+          <span>{t.settings.run.model}</span>
+          <select
+            aria-label={t.settings.run.model}
+            value={model}
+            onChange={(e) => pickModel(e.target.value)}
+            disabled={locked || !catalogKnown}
+          >
+            {/* A stored model the catalog no longer lists stays visible (and
+                  explicitly unavailable) instead of the select pretending the
+                  first catalog entry is the current choice. */}
+            {savedModelUnusable && <option value={model}>{t.settings.run.modelUnavailable(model)}</option>}
+            {harnessModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.displayName || m.id}
+                {m.id === defaultModel ? t.settings.run.modelDefault : ""}
+              </option>
+            ))}
+            {!catalogKnown && model && <option value={model}>{model}</option>}
+          </select>
+          <span className="muted tiny">{t.settings.run.modelHint}</span>
+        </label>
 
-        </section>
+        {textOnlyHint && (
+          <p className="muted tiny" role="note">
+            {t.settings.run.textOnlyHint}
+          </p>
+        )}
+
+        <label className="field">
+          <span>{t.settings.run.effort}</span>
+          <select
+            aria-label={t.settings.run.effort}
+            value={effort}
+            onChange={(e) => {
+              setSaved(null);
+              setEffort(e.target.value);
+            }}
+            disabled={locked || effortDisabled}
+          >
+            <option value="">{t.settings.run.effortAuto}</option>
+            {efforts.map((value) => (
+              <option key={value} value={value}>
+                {effortLabel(value)}
+              </option>
+            ))}
+          </select>
+          <span className="muted tiny">
+            {currentModel?.defaultReasoningEffort
+              ? t.settings.run.effortAutoHintWithDefault(effortLabel(currentModel.defaultReasoningEffort))
+              : t.settings.run.effortAutoHint}
+          </span>
+        </label>
+      </div>
+
+      {error && (
+        <div className="banner error" role="alert">
+          {error}
+        </div>
+      )}
+      {saved && (
+        <div className="banner ok" role="status">
+          {saved}
+        </div>
+      )}
+
+      <div className="settings-actions">
+        <button type="button" className="ghost" onClick={restoreDefaults} disabled={locked || isDefaultChoice}>
+          {t.settings.run.restoreDefaults}
+        </button>
+        <span className="spacer" />
+        <button type="button" className="primary" onClick={() => void save()} disabled={!canSave}>
+          {saving ? t.settings.run.saving : t.settings.run.save}
+        </button>
+      </div>
+    </section>
   );
 }

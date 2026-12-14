@@ -90,7 +90,9 @@ describe("BridgeModel configuration", () => {
     // The configured gateway model may not be claimed while the provider is off.
     expect(bridge.providerForModel("gpt-6.2-sol")).toBe(CHATGPT_PROVIDER_ID);
     // Nor is anything on by default: only the member gateway switches it on.
-    expect(new BridgeModel(testConfig("/tmp/pa-bridge-default", 1), new Logger("error", undefined, false)).enabled).toBe(false);
+    expect(
+      new BridgeModel(testConfig("/tmp/pa-bridge-default", 1), new Logger("error", undefined, false)).enabled,
+    ).toBe(false);
   });
 
   it("enables the provider and catalog entry when a permission-clean key file exists", () => {
@@ -290,7 +292,12 @@ describe("A member assigned GPT", () => {
     cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
     const file = writeSecrets(dir, `PA_MEMBER_MODEL_TOKEN=${"a".repeat(64)}\n`);
     const base = gatewayConfig(testConfig("/tmp/pa-member-gpt", 1), file);
-    const cfg = { ...base, memberRuntime: true, memberModel: "gpt-6.2-sol", agent: { ...base.agent, defaultModel: "gpt-6.2-sol" } };
+    const cfg = {
+      ...base,
+      memberRuntime: true,
+      memberModel: "gpt-6.2-sol",
+      agent: { ...base.agent, defaultModel: "gpt-6.2-sol" },
+    };
     const log = new Logger("error", undefined, false);
     const bridge = new BridgeModel(cfg, log);
     expect(bridge.providerForModel("gpt-6.2-sol")).toBe("pa_gateway");
@@ -298,15 +305,29 @@ describe("A member assigned GPT", () => {
     expect(bridge.modelEntries()[0]?.inputModalities).toEqual(["text", "image"]);
 
     const db = openDb(":memory:");
-    db.prepare("INSERT INTO owners(id,username,role,password_hash,password_salt,password_params,created_at) VALUES ('user_g','xena','member','x','x','{}',0)").run();
+    db.prepare(
+      "INSERT INTO owners(id,username,role,password_hash,password_salt,password_params,created_at) VALUES ('user_g','xena','member','x','x','{}',0)",
+    ).run();
     const codex = new FakeCodex();
     const member = new AgentManager({ cfg, db, log, codex, bridge });
     await member.init();
-    const off = new AgentManager({ cfg: { ...cfg, hostCodex: { ...cfg.hostCodex, enabled: false } }, db, log, codex: new FakeCodex(), bridge });
+    const off = new AgentManager({
+      cfg: { ...cfg, hostCodex: { ...cfg.hostCodex, enabled: false } },
+      db,
+      log,
+      codex: new FakeCodex(),
+      bridge,
+    });
     try {
       expect(member.memberSettings()).toEqual({ model: "gpt-6.2-sol", effort: "high" });
       const conv = member.createConversation({ ownerId: "user_g", title: "member" });
-      member.submitTurn({ conversationId: conv.id, text: "hi", clientMessageId: "g1", model: "gpt-6-astra", effort: "max" });
+      member.submitTurn({
+        conversationId: conv.id,
+        text: "hi",
+        clientMessageId: "g1",
+        model: "gpt-6-astra",
+        effort: "max",
+      });
       await tick();
       expect(codex.threadProviders.get(codex.startedThreads[0]!.threadId)).toBe("pa_gateway");
       expect(codex.startedTurns[0]).toMatchObject({ model: "gpt-6.2-sol", effort: "high" });

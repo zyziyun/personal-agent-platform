@@ -7,8 +7,14 @@ import { FakeCodex, testConfig } from "../helpers/harness.js";
 
 class PlanningCodex extends FakeCodex {
   async planTask(p: string) {
-    const message = JSON.parse(p.split("\n").findLast(l => l.startsWith("{"))!).message as string;
-    return JSON.stringify({ title: message, related: [], dependencies: [], resources: [], clarification: message.includes("机票") ? "哪天出发？" : null });
+    const message = JSON.parse(p.split("\n").findLast((l) => l.startsWith("{"))!).message as string;
+    return JSON.stringify({
+      title: message,
+      related: [],
+      dependencies: [],
+      resources: [],
+      clarification: message.includes("机票") ? "哪天出发？" : null,
+    });
   }
 }
 const tick = () => new Promise((r) => setTimeout(r, 30));
@@ -22,7 +28,13 @@ beforeEach(async () => {
   tasks = new TaskService(db, cfg, agent, codex);
   tasks.init();
 });
-afterEach(async () => { tasks.close(); for (const t of codex.startedTurns) codex.completeTurn(t.turnId); await tick(); agent.shutdown(); db.close(); });
+afterEach(async () => {
+  tasks.close();
+  for (const t of codex.startedTurns) codex.completeTurn(t.turnId);
+  await tick();
+  agent.shutdown();
+  db.close();
+});
 
 it("notifies completed tasks after execution without treating a dispatcher question as user input", async () => {
   const seen: Array<{ title: string; status: string }> = [];
@@ -37,10 +49,13 @@ it("notifies completed tasks after execution without treating a dispatcher quest
   tasks.submit({ text: "帮我订机票", clientMessageId: "m2" });
   await tick();
   expect(seen).toEqual([{ title: "查天气", status: "completed" }]);
-  expect(tasks.list().tasks.find(t=>t.title==="帮我订机票")?.status).toBe("running");
+  expect(tasks.list().tasks.find((t) => t.title === "帮我订机票")?.status).toBe("running");
   codex.completeTurn(codex.startedTurns[1]!.turnId);
   await tick();
-  expect(seen).toEqual([{ title: "查天气", status: "completed" }, { title: "帮我订机票", status: "completed" }]);
+  expect(seen).toEqual([
+    { title: "查天气", status: "completed" },
+    { title: "帮我订机票", status: "completed" },
+  ]);
   // Nothing dispatched any more: the cheap poll says so too.
   expect(tasks.hasRunning()).toBe(false);
   tasks.setNotifier(null);

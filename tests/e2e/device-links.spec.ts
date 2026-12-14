@@ -6,15 +6,45 @@ const result = `[公网域名](https://external.example/article)\n\n[公网 IP](
 
 async function setup(page: Page) {
   const opened: string[] = [];
-  await mockConsole(page, { conversations: [], onBrowserTab: url => opened.push(url) });
-  await page.route("**/api/main*", r => r.fulfill({ json: { mode: "tasks", tasks: [{ id: "link-task", revision: 1, title: "链接验证", text: "查看链接", conversationId: "child", status: "completed", result, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: 2000 }], nextBefore: null } }));
-  await page.context().route(url => ["external.example", "8.8.8.8", "agent-workspace.personalagent.example"].includes(url.hostname), r => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<meta charset='utf-8'><h1>设备浏览器页面</h1>" }));
+  await mockConsole(page, { conversations: [], onBrowserTab: (url) => opened.push(url) });
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({
+      json: {
+        mode: "tasks",
+        tasks: [
+          {
+            id: "link-task",
+            revision: 1,
+            title: "链接验证",
+            text: "查看链接",
+            conversationId: "child",
+            status: "completed",
+            result,
+            attachments: [],
+            relatedTaskId: null,
+            dependencies: [],
+            approvals: 0,
+            createdAt: 1000,
+            completedAt: 2000,
+          },
+        ],
+        nextBefore: null,
+      },
+    }),
+  );
+  await page.context().route(
+    (url) => ["external.example", "8.8.8.8", "agent-workspace.personalagent.example"].includes(url.hostname),
+    (r) =>
+      r.fulfill({ contentType: "text/html; charset=utf-8", body: "<meta charset='utf-8'><h1>设备浏览器页面</h1>" }),
+  );
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "主会话", exact: true })).toBeVisible();
   return opened;
 }
 
-test("public links, product actions and share buttons open device tabs; private IP stays in the sandbox", async ({ page }) => {
+test("public links, product actions and share buttons open device tabs; private IP stays in the sandbox", async ({
+  page,
+}) => {
   const opened = await setup(page);
   const targets = [
     [page.getByRole("link", { name: "公网域名", exact: true }), "https://external.example/article"],
@@ -41,9 +71,11 @@ test("public links, product actions and share buttons open device tabs; private 
 });
 
 for (const platform of ["ios", "android"] as const) {
-  test(`${platform}: native browser bridge handles taps without WebView popups or sandbox calls`, async ({ page }, info) => {
+  test(`${platform}: native browser bridge handles taps without WebView popups or sandbox calls`, async ({
+    page,
+  }, info) => {
     test.skip(!info.project.name.startsWith("mobile"));
-    await page.addInitScript(platform => {
+    await page.addInitScript((platform) => {
       const urls: string[] = [];
       const bridge = { postMessage: (url: string) => urls.push(url) };
       Object.assign(window, { nativeOpened: urls });
@@ -55,8 +87,11 @@ for (const platform of ["ios", "android"] as const) {
       page.getByRole("link", { name: "公网域名", exact: true }),
       page.getByTestId("share-card").getByRole("link", { name: "打开", exact: true }),
       page.getByRole("link", { name: "去看看", exact: true }),
-    ]) await link.tap();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { nativeOpened: string[] }).nativeOpened)).toEqual(["https://external.example/article", share, "https://external.example/product"]);
+    ])
+      await link.tap();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { nativeOpened: string[] }).nativeOpened))
+      .toEqual(["https://external.example/article", share, "https://external.example/product"]);
     expect(opened).toEqual([]);
     expect(page.context().pages()).toHaveLength(1);
     await page.getByRole("link", { name: "内网页面", exact: true }).tap();

@@ -104,8 +104,11 @@ export class BrowserRuntime implements BrowserRuntimeLike {
   #storageAssets(): { body: string; vendor: Buffer; digest: string } {
     const body = fs.readFileSync(path.join(import.meta.dirname, "scripts", STORAGE_HELPER_NAME), "utf8");
     const bundled = path.join(import.meta.dirname, "vendor", STORAGE_VENDOR_TGZ);
-    const vendor = fs.readFileSync(fs.existsSync(bundled) ? bundled :
-      path.resolve(import.meta.dirname, "../../../dist/control/browser/vendor", STORAGE_VENDOR_TGZ));
+    const vendor = fs.readFileSync(
+      fs.existsSync(bundled)
+        ? bundled
+        : path.resolve(import.meta.dirname, "../../../dist/control/browser/vendor", STORAGE_VENDOR_TGZ),
+    );
     const digest = createHash("sha256").update(body).update(vendor).digest("hex");
     return { body, vendor, digest };
   }
@@ -123,7 +126,11 @@ export class BrowserRuntime implements BrowserRuntimeLike {
       // Root must not execute scripts below sandbox-user-writable ancestors. A violation
       // exits with its own code: any other failure (a stopped container, an unreachable
       // node) says nothing about who owns the directory.
-      const secure = await this.#container.execInSandbox(["python3", "-c", `
+      const secure = await this.#container.execInSandbox(
+        [
+          "python3",
+          "-c",
+          `
 import os, pathlib, stat, sys
 p = pathlib.Path(sys.argv[1])
 if not p.is_absolute() or ".." in p.parts: sys.exit(${OWNERSHIP_VIOLATION})
@@ -134,7 +141,11 @@ for part in [p, *p.parents]:
     if not stat.S_ISDIR(s.st_mode) or s.st_uid != 0: sys.exit(${OWNERSHIP_VIOLATION})
     if s.st_mode & 0o022 and not (part != p and s.st_mode & stat.S_ISVTX): sys.exit(${OWNERSHIP_VIOLATION})
 p.mkdir(parents=True, exist_ok=True, mode=0o755)
-`, this.#cfg.browser.toolDir], { timeoutMs: 15_000, user: "root" });
+`,
+          this.#cfg.browser.toolDir,
+        ],
+        { timeoutMs: 15_000, user: "root" },
+      );
       if (secure.code === OWNERSHIP_VIOLATION) throw new Error(t().browser.runtime.toolDirOwnership);
       if (secure.code !== 0) {
         throw new Error(t().browser.runtime.toolDirUnreachable(secure.code, redact(secure.stderr || secure.stdout)));
@@ -210,7 +221,8 @@ p.mkdir(parents=True, exist_ok=True, mode=0o755)
   /** Run one helper subcommand and parse its single-line JSON result. */
   async #run(argv: string[], timeoutMs: number): Promise<HelperResult> {
     await this.ensureScripts();
-    const exec = () => this.#container.execInSandbox(["python3", this.scriptPath, ...argv], { timeoutMs, user: "root" });
+    const exec = () =>
+      this.#container.execInSandbox(["python3", this.scriptPath, ...argv], { timeoutMs, user: "root" });
     let result = await exec();
     if (result.code === 2 && /can't open file/i.test(result.stderr)) {
       // The tool directory lives in the container, not a volume: a recreated container
@@ -288,7 +300,9 @@ p.mkdir(parents=True, exist_ok=True, mode=0o755)
     };
   }
 
-  async stop(opts: { timeoutMs?: number; sourcePid?: number | null; sourceStarttime?: number | null } = {}): Promise<StopOutcome> {
+  async stop(
+    opts: { timeoutMs?: number; sourcePid?: number | null; sourceStarttime?: number | null } = {},
+  ): Promise<StopOutcome> {
     const argv = ["stop", ...this.#baseArgs()];
     // Hand the helper the identity the control plane verified, so it re-checks
     // ownership against the same process rather than trusting the pid file alone.
@@ -298,8 +312,11 @@ p.mkdir(parents=True, exist_ok=True, mode=0o755)
     // The helper's whole stop must end before the exec is abandoned, or it keeps going unseen.
     argv.push("--timeout-s", String(Math.max(5, Math.floor(timeoutMs / 1000) - 5)));
     const res = await this.#run(argv, timeoutMs);
-    return { ok: res.ok, message: typeof res.message === "string" ? redact(res.message) : null,
-      reason: typeof res.reason === "string" ? res.reason : null };
+    return {
+      ok: res.ok,
+      message: typeof res.message === "string" ? redact(res.message) : null,
+      reason: typeof res.reason === "string" ? res.reason : null,
+    };
   }
 
   async wake(opts: { timeoutMs?: number } = {}): Promise<WakeOutcome> {
@@ -307,9 +324,12 @@ p.mkdir(parents=True, exist_ok=True, mode=0o755)
     // The helper's own budget - the wait and the restore after it - must fit inside the exec timeout.
     const res = await this.#run(
       [
-        "wake", ...this.#baseArgs(),
-        "--wait-ms", String(Math.max(1_000, timeoutMs - 5_000)),
-        "--deadline-s", String(Math.max(5, Math.floor((timeoutMs - 10_000) / 1000))),
+        "wake",
+        ...this.#baseArgs(),
+        "--wait-ms",
+        String(Math.max(1_000, timeoutMs - 5_000)),
+        "--deadline-s",
+        String(Math.max(5, Math.floor((timeoutMs - 10_000) / 1000))),
       ],
       timeoutMs,
     );

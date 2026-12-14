@@ -6,11 +6,29 @@ type Row = Record<string, unknown>;
 async function setup(page: Page) {
   await mockConsole(page, { conversations: [] });
   const bodies: Row[] = [];
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }),
+  );
   await page.route("**/api/tasks", async (r) => {
     const body = r.request().postDataJSON() as Row;
     bodies.push(body);
-    const task = { id: "task-1", revision: 1, title: String(body.text), text: body.text, conversationId: "c-1", status: "planning", result: null, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: Date.now(), completedAt: null, clientMessageId: body.clientMessageId };
+    const task = {
+      id: "task-1",
+      revision: 1,
+      title: String(body.text),
+      text: body.text,
+      conversationId: "c-1",
+      status: "planning",
+      result: null,
+      error: null,
+      attachments: [],
+      relatedTaskId: null,
+      dependencies: [],
+      approvals: 0,
+      createdAt: Date.now(),
+      completedAt: null,
+      clientMessageId: body.clientMessageId,
+    };
     await r.fulfill({ status: 202, json: { task, duplicate: false } });
   });
   await page.goto("/");
@@ -33,7 +51,10 @@ test("Enter adds a line; only the platform's send chord sends", async ({ page })
   await page.waitForTimeout(300);
   expect(bodies).toHaveLength(0);
   await box(page).fill("第一行\n第二行");
-  await expect(page.getByRole("button", { name: "发送", exact: true })).toHaveAttribute("title", mac ? "发送 (⌘↵)" : "发送 (Ctrl+Enter)");
+  await expect(page.getByRole("button", { name: "发送", exact: true })).toHaveAttribute(
+    "title",
+    mac ? "发送 (⌘↵)" : "发送 (Ctrl+Enter)",
+  );
   await page.keyboard.press(mac ? "Meta+Enter" : "Control+Enter");
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].text).toBe("第一行\n第二行");

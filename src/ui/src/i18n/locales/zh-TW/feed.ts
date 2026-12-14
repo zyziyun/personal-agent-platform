@@ -1,4 +1,4 @@
-import type { feed as zh } from '../zh/feed';
+import type { feed as zh } from "../zh/feed";
 export const feed: typeof zh = {
   waiting: {
     approvals: "等你確認",
@@ -42,7 +42,9 @@ export const feed: typeof zh = {
   phoneDone: "我已在手機上操作完成，請繼續。",
   actions: {
     quote: "引用任務",
-    helpful: "有幫助", notHelpful: "沒幫助", quoteLabel: (title: string) => `引用任務：${title}`,
+    helpful: "有幫助",
+    notHelpful: "沒幫助",
+    quoteLabel: (title: string) => `引用任務：${title}`,
     retryPlanning: "重試分配",
     retry: "重試",
     retryLabel: (title: string) => `重試任務：${title}`,
@@ -70,13 +72,36 @@ export const feed: typeof zh = {
     body: "要辦的事直接告訴我，我在自己的電腦上替你辦好。",
     hint: "點一個試試，或直接說：",
     features: [
-      { icon: "sharepages", title: "Sharepages 小程式", body: "一句話做出記帳本、報名表，發連結就能用", prompt: "幫我做一個家庭記帳小程式：可以記收入和支出、按月看統計，發布成連結，我和家人都能打開記帳。" },
-      { icon: "knowledge", title: "共享知識庫", body: "和家人、團隊共用，大家的 AI 都能查能記", prompt: "幫我建一個家庭共享知識庫，記全家人的飲食偏好、過敏和常去的店，再產生一個邀請連結，我傳給家人加入。" },
-      { icon: "sun", title: "照片精修", body: "調光調色、壓住天空，人還是原來的樣子", prompt: "幫我精修一張人像照片：整體調亮、更通透，天空別過曝，皮膚稍微柔和一點，但臉和五官保持原樣，不要 AI 重畫。我這就把照片傳給你。" },
+      {
+        icon: "sharepages",
+        title: "Sharepages 小程式",
+        body: "一句話做出記帳本、報名表，發連結就能用",
+        prompt: "幫我做一個家庭記帳小程式：可以記收入和支出、按月看統計，發布成連結，我和家人都能打開記帳。",
+      },
+      {
+        icon: "knowledge",
+        title: "共享知識庫",
+        body: "和家人、團隊共用，大家的 AI 都能查能記",
+        prompt: "幫我建一個家庭共享知識庫，記全家人的飲食偏好、過敏和常去的店，再產生一個邀請連結，我傳給家人加入。",
+      },
+      {
+        icon: "sun",
+        title: "照片精修",
+        body: "調光調色、壓住天空，人還是原來的樣子",
+        prompt:
+          "幫我精修一張人像照片：整體調亮、更通透，天空別過曝，皮膚稍微柔和一點，但臉和五官保持原樣，不要 AI 重畫。我這就把照片傳給你。",
+      },
     ],
     starters: [
-      { label: "查資料做成表格", prompt: "上網查 4 款熱門降噪耳機的價格、電池續航力和降噪評價，整理成一個 Excel 表格檔案傳給我，再推薦一款最划算的。" },
-      { label: "幫我盯價格", prompt: "去 Apple 官網查一下 iPhone 17 Pro 現在的價格告訴我，之後每天早上再查一次，降價了就提醒我。" },
+      {
+        label: "查資料做成表格",
+        prompt:
+          "上網查 4 款熱門降噪耳機的價格、電池續航力和降噪評價，整理成一個 Excel 表格檔案傳給我，再推薦一款最划算的。",
+      },
+      {
+        label: "幫我盯價格",
+        prompt: "去 Apple 官網查一下 iPhone 17 Pro 現在的價格告訴我，之後每天早上再查一次，降價了就提醒我。",
+      },
     ],
   },
   report: {
@@ -86,7 +111,8 @@ export const feed: typeof zh = {
     writing: "正在回覆",
   },
   scheduleRun: (title: string, rule: string) => `排程任務「${title}」自動執行 · ${rule} · `,
-  schedulePaused: (n: number) => `這個定時任務連續 ${n} 次沒有完成，已自動暫停，不再消耗用量。可在「定時任務」頁修改要求後恢復。`,
+  schedulePaused: (n: number) =>
+    `這個定時任務連續 ${n} 次沒有完成，已自動暫停，不再消耗用量。可在「定時任務」頁修改要求後恢復。`,
   supportNote: "客服傳來的訊息 · ",
   handBackNote: "你交還了瀏覽器，任務自動繼續 · ",
   handBackSummary: "你交還了瀏覽器，任務自動繼續",
@@ -124,5 +150,9 @@ export const feed: typeof zh = {
     pickTask: "選擇要檢視的任務",
     viewTask: "檢視這個任務",
   },
-  quota: { near: (percent: number, at: string) => `今日免費用量已用 ${percent}%，將於 ${at} 重置。`, used: (at: string) => `今日免費用量已用完，將於 ${at} 恢復。`, ok: "知道了" },
+  quota: {
+    near: (percent: number, at: string) => `今日免費用量已用 ${percent}%，將於 ${at} 重置。`,
+    used: (at: string) => `今日免費用量已用完，將於 ${at} 恢復。`,
+    ok: "知道了",
+  },
 };

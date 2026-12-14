@@ -13,7 +13,14 @@ export interface VoiceRecord {
   microphone: { used: string; inputs: string[]; rate: number | null } | null;
   audio: Buffer;
   /** `idleMs`: how long the speech server had been idle before it (null: first since the control plane started). */
-  asr: { url: string; model: string | null; ms: number; idleMs?: number | null; text: string; raw: string | null } | null;
+  asr: {
+    url: string;
+    model: string | null;
+    ms: number;
+    idleMs?: number | null;
+    text: string;
+    raw: string | null;
+  } | null;
   polish: { model: string; effort: string; ms: number; polished: boolean; text: string } | null;
   error: string | null;
 }
@@ -49,7 +56,12 @@ export class VoiceLog {
       fs.writeFileSync(path.join(folder, `${id}.wav`), r.audio, { mode: 0o600 });
       const { audio, ...rest } = r;
       const bytesPerSecond = audio.readUInt32LE(28) || 32_000;
-      const meta = { id: `${day}/${id}`, at: iso, seconds: Math.round(((audio.byteLength - 44) / bytesPerSecond) * 10) / 10, ...rest };
+      const meta = {
+        id: `${day}/${id}`,
+        at: iso,
+        seconds: Math.round(((audio.byteLength - 44) / bytesPerSecond) * 10) / 10,
+        ...rest,
+      };
       fs.writeFileSync(path.join(folder, `${id}.json`), JSON.stringify(meta, null, 2) + "\n", { mode: 0o600 });
       if (day !== this.#lastPrune) this.#prune(at);
       this.#lastPrune = day;

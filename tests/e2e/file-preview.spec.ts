@@ -43,7 +43,10 @@ function sseWithMarkdown(markdown: string): string {
  * refuse to render. `/api/documents/image` sniffs the bytes and answers a real
  * image content type, so that is what the console fetches.
  */
-async function mockImage(page: Page, { status = 200, body = TINY_PNG }: { status?: number; body?: Buffer } = {}): Promise<void> {
+async function mockImage(
+  page: Page,
+  { status = 200, body = TINY_PNG }: { status?: number; body?: Buffer } = {},
+): Promise<void> {
   await page.route("**/api/documents/image**", (route) =>
     route.fulfill({
       status,
@@ -58,7 +61,10 @@ async function mockImage(page: Page, { status = 200, body = TINY_PNG }: { status
  * stays a real download in the test: clicking 下载 must still transfer the
  * original file, not the preview raster.
  */
-async function mockDownload(page: Page, { status = 200, body = TINY_PNG }: { status?: number; body?: Buffer } = {}): Promise<void> {
+async function mockDownload(
+  page: Page,
+  { status = 200, body = TINY_PNG }: { status?: number; body?: Buffer } = {},
+): Promise<void> {
   await page.route("**/api/files/download**", (route) =>
     route.fulfill({
       status,
@@ -83,7 +89,9 @@ async function openConversation(page: Page, id: string, markdown: string, linkTe
 const fileLink = (page: Page, text: string) => page.locator(".markdown a[data-sandbox-file]", { hasText: text });
 
 test.describe("workspace file links", () => {
-  test("an image link opens an in-conversation preview and the 下载 button performs a real download", async ({ page }) => {
+  test("an image link opens an in-conversation preview and the 下载 button performs a real download", async ({
+    page,
+  }) => {
     const id = "conv_e2e_file_preview";
     await mockImage(page);
     await mockDownload(page);
@@ -114,7 +122,9 @@ test.describe("workspace file links", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("the file control is keyboard operable after sanitisation (role button, Enter/Space, Escape)", async ({ page }) => {
+  test("the file control is keyboard operable after sanitisation (role button, Enter/Space, Escape)", async ({
+    page,
+  }) => {
     const id = "conv_e2e_file_preview_keyboard";
     await mockImage(page);
     await mockDownload(page);
@@ -181,7 +191,12 @@ test.describe("workspace file links", () => {
       route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ path: "/home/gem/workspace/report.txt", text: "hello 世界", size: 12, truncated: false }),
+        body: JSON.stringify({
+          path: "/home/gem/workspace/report.txt",
+          text: "hello 世界",
+          size: 12,
+          truncated: false,
+        }),
       }),
     );
     await openConversation(page, id, "[下载文本](/home/gem/workspace/report.txt)", "下载文本");

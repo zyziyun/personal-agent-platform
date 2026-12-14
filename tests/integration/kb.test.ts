@@ -58,9 +58,14 @@ it("offers the knowledge base to the owner and the listed members only, keeping 
     expect(codexRequirementsToml(other)).not.toContain("pa_kb");
     expect(codexRequirementsToml(other)).toContain("[mcp_servers.pa_tabs.identity]");
 
-    const local = (url: string) => url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
+    const local = (url: string) =>
+      url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
     const rpc = (url: string, body: unknown, method = "POST") =>
-      fetch(local(url), { method, headers: { "content-type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
+      fetch(local(url), {
+        method,
+        headers: { "content-type": "application/json" },
+        ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
+      });
     const call = { jsonrpc: "2.0", id: 7, method: "tools/list" };
     expect((await rpc(granted.kb!.url.replace(/[a-f0-9]{64}/, "f".repeat(64)), call)).status).toBe(403);
     expect((await rpc(granted.kb!.url, call, "GET")).status).toBe(405);
@@ -71,7 +76,10 @@ it("offers the knowledge base to the owner and the listed members only, keeping 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ jsonrpc: "2.0", id: 7, result: { echoed: "tools/list" } });
     await rpc(owner.kb!.url, call);
-    expect(seen.map((s) => [s.auth, s.user])).toEqual([["Bearer host-kb-secret", "cora"], ["Bearer host-kb-secret", "owner"]]);
+    expect(seen.map((s) => [s.auth, s.user])).toEqual([
+      ["Bearer host-kb-secret", "cora"],
+      ["Bearer host-kb-secret", "owner"],
+    ]);
     expect(seen[0]!.body).toEqual(call);
 
     // A token the backend rejects, or a backend that is down, is this side's fault: 502, never 401.
@@ -126,24 +134,51 @@ it("saves a cited original into the asking account's workspace with kb_file, nev
     seen.push({ url: req.url!, auth: req.headers.authorization, user: req.headers["x-pa-user"] });
     if (req.url!.startsWith("/file?")) {
       const q = new URL(req.url!, "http://kb").searchParams;
-      if (q.get("id") !== "t0/ada-birth" || q.get("n") !== "2") return res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ error: "t0/ada-birth 没有第 9 条出处" }));
-      return res.writeHead(200, { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent("IMG_0947.HEIC"), "x-source": encodeURIComponent("source/raw/家庭/IMG_0947.HEIC") }).end(original);
+      if (q.get("id") !== "t0/ada-birth" || q.get("n") !== "2")
+        return res
+          .writeHead(404, { "content-type": "application/json" })
+          .end(JSON.stringify({ error: "t0/ada-birth 没有第 9 条出处" }));
+      return res
+        .writeHead(200, {
+          "content-type": "application/octet-stream",
+          "x-file-name": encodeURIComponent("IMG_0947.HEIC"),
+          "x-source": encodeURIComponent("source/raw/家庭/IMG_0947.HEIC"),
+        })
+        .end(original);
     }
     const body = JSON.parse(data);
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: body.method === "tools/list" ? { tools: [{ name: "kb_source" }] } : { echoed: body.params?.name } }));
+    res.end(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: body.method === "tools/list" ? { tools: [{ name: "kb_source" }] } : { echoed: body.params?.name },
+      }),
+    );
   });
   await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
   const keyFile = path.join(h.dataDir, "kb-mcp.env");
   fs.writeFileSync(keyFile, "KB_MCP_TOKEN=host-kb-secret\n", { mode: 0o600 });
   const saved = process.env.KB_MCP_TOKEN;
   delete process.env.KB_MCP_TOKEN;
-  const cfg = { ...h.ctx.cfg, memberModelPort: 0, kbMcp: { backendUrl: `http://127.0.0.1:${(backend.address() as any).port}/mcp`, secretsFile: keyFile, members: ["cora"] } };
+  const cfg = {
+    ...h.ctx.cfg,
+    memberModelPort: 0,
+    kbMcp: {
+      backendUrl: `http://127.0.0.1:${(backend.address() as any).port}/mcp`,
+      secretsFile: keyFile,
+      members: ["cora"],
+    },
+  };
   const written = new Map<string, Map<string, Buffer>>();
   const files = async (username: string) => {
     const mine = written.get(username) ?? new Map<string, Buffer>();
     written.set(username, mine);
-    return { write: async (file: string, bytes: Buffer) => { mine.set(file, bytes); } };
+    return {
+      write: async (file: string, bytes: Buffer) => {
+        mine.set(file, bytes);
+      },
+    };
   };
   const kb = new KbGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null, files });
   const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, kb);
@@ -154,32 +189,56 @@ it("saves a cited original into the asking account's workspace with kb_file, nev
     const granted = memberConfig(cfg, "user_granted", 18091);
     gateway.provision(granted);
     const url = granted.kb!.url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
-    const rpc = async (body: unknown) => (await (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json()) as any;
-    const fileCall = (args: Record<string, unknown>) => rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kb_file", arguments: args } });
+    const rpc = async (body: unknown) =>
+      (await (
+        await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).json()) as any;
+    const fileCall = (args: Record<string, unknown>) =>
+      rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kb_file", arguments: args } });
 
     // The backend's tools, plus kb_file; other calls still go to the backend as they are.
-    expect((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((t: { name: string }) => t.name)).toEqual(["kb_source", "kb_file"]);
-    expect((await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "kb_source", arguments: {} } })).result).toEqual({ echoed: "kb_source" });
+    expect(
+      (await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((t: { name: string }) => t.name),
+    ).toEqual(["kb_source", "kb_file"]);
+    expect(
+      (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "kb_source", arguments: {} } })).result,
+    ).toEqual({ echoed: "kb_source" });
 
     // The original lands in the account's own workspace under its own name; the reply carries only the path.
     const got = await fileCall({ id: "t0/ada-birth", n: 2 });
     expect(got.result.isError).toBeUndefined();
-    expect(got.result.content[0].text).toContain("Original saved: /home/gem/workspace/kb-files/IMG_0947.HEIC (12 bytes, from source/raw/家庭/IMG_0947.HEIC)");
+    expect(got.result.content[0].text).toContain(
+      "Original saved: /home/gem/workspace/kb-files/IMG_0947.HEIC (12 bytes, from source/raw/家庭/IMG_0947.HEIC)",
+    );
     expect(written.get("cora")!.get("/home/gem/workspace/kb-files/IMG_0947.HEIC")).toEqual(original);
     expect(written.has("owner")).toBe(false);
-    expect(seen.find((s) => s.url.startsWith("/file?"))).toMatchObject({ url: "/file?id=t0%2Fada-birth&n=2", auth: "Bearer host-kb-secret", user: "cora" });
+    expect(seen.find((s) => s.url.startsWith("/file?"))).toMatchObject({
+      url: "/file?id=t0%2Fada-birth&n=2",
+      auth: "Bearer host-kb-secret",
+      user: "cora",
+    });
     // A named path inside the task's folder; never outside the workspace; a missing source is said plainly.
-    expect((await fileCall({ id: "t0/ada-birth", n: 2, path: "/home/gem/workspace/tasks/t1/birth.heic" })).result.isError).toBeUndefined();
+    expect(
+      (await fileCall({ id: "t0/ada-birth", n: 2, path: "/home/gem/workspace/tasks/t1/birth.heic" })).result.isError,
+    ).toBeUndefined();
     expect(written.get("cora")!.has("/home/gem/workspace/tasks/t1/birth.heic")).toBe(true);
     expect((await fileCall({ id: "t0/ada-birth", n: 2, path: "/etc/passwd" })).result.isError).toBe(true);
     const missing = await fileCall({ id: "t0/ada-birth", n: 9 });
-    expect(missing.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("没有第 9 条出处") }] });
+    expect(missing.result).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("没有第 9 条出处") }],
+    });
     expect((await fileCall({ id: "t0/ada-birth" })).result.isError).toBe(true);
   } finally {
     gateway.close();
     backend.closeAllConnections();
     await new Promise<void>((r) => backend.close(() => r()));
-    if (saved === undefined) delete process.env.KB_MCP_TOKEN; else process.env.KB_MCP_TOKEN = saved;
+    if (saved === undefined) delete process.env.KB_MCP_TOKEN;
+    else process.env.KB_MCP_TOKEN = saved;
     await h.shutdown();
   }
 });

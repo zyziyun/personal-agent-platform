@@ -64,9 +64,20 @@ export const http: typeof zh = {
   },
   /** The emails with those codes, and the notice to an address that already belongs to another account (no code then). */
   accountMail: {
-    password: { subject: (code: string) => `Personal Agent 驗證碼：${code}`, intro: "你正在修改 Personal Agent 的登入密碼，電子郵件驗證碼是：", ignore: "如果不是你本人操作，請忽略這封郵件，密碼不會改變。" },
-    bind: { subject: (code: string) => `Personal Agent 驗證碼：${code}`, intro: "你正在為 Personal Agent 帳號綁定這個電子郵件並修改登入密碼，電子郵件驗證碼是：", ignore: "如果不是你本人操作，忽略這封郵件即可。" },
-    bindTaken: { subject: "Personal Agent：這個電子郵件已有帳號", body: "有人想把這個電子郵件綁定到 Personal Agent 帳號，但它已經是另一個帳號的電子郵件，所以沒有綁定。" },
+    password: {
+      subject: (code: string) => `Personal Agent 驗證碼：${code}`,
+      intro: "你正在修改 Personal Agent 的登入密碼，電子郵件驗證碼是：",
+      ignore: "如果不是你本人操作，請忽略這封郵件，密碼不會改變。",
+    },
+    bind: {
+      subject: (code: string) => `Personal Agent 驗證碼：${code}`,
+      intro: "你正在為 Personal Agent 帳號綁定這個電子郵件並修改登入密碼，電子郵件驗證碼是：",
+      ignore: "如果不是你本人操作，忽略這封郵件即可。",
+    },
+    bindTaken: {
+      subject: "Personal Agent：這個電子郵件已有帳號",
+      body: "有人想把這個電子郵件綁定到 Personal Agent 帳號，但它已經是另一個帳號的電子郵件，所以沒有綁定。",
+    },
   },
   session: {
     expired: "工作階段已過期",
@@ -122,7 +133,8 @@ export const http: typeof zh = {
     envAway: "任務在等你回到 Personal Agent",
     envAwayBody: (name: string) => `AI 正在使用 ${name}，回到 App 後會自動繼續。`,
     inkLow: "印表機墨水不多了",
-    inkLevel: (name: string, level: number) => `${({"black":"黑色","cyan":"青色","magenta":"洋紅","yellow":"黃色"} as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
+    inkLevel: (name: string, level: number) =>
+      `${({ black: "黑色", cyan: "青色", magenta: "洋紅", yellow: "黃色" } as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
     inkLowBody: (inks: string[], threshold: number) => `${inks.join("、")}，已到你設定的 ${threshold}% 提醒線。`,
   },
   tasks: {
@@ -266,7 +278,15 @@ export const http: typeof zh = {
     invalid: "資料格式不對",
     tooLong: (field: string, max: number) => `${field}最多 ${max} 個字`,
     sensitive: "資料裡像是有密碼、驗證碼、證件號碼或卡號，請刪掉後再儲存",
-    fields: { nickname: "暱稱", preferredName: "稱呼", location: "所在地或時區", language: "常用語言", occupation: "職業或身分", interests: "興趣", notes: "想讓助理注意的事" } as Record<string, string>,
+    fields: {
+      nickname: "暱稱",
+      preferredName: "稱呼",
+      location: "所在地或時區",
+      language: "常用語言",
+      occupation: "職業或身分",
+      interests: "興趣",
+      notes: "想讓助理注意的事",
+    } as Record<string, string>,
     anonymous: (code: string) => `Personal Agent 使用者 ${code}`,
     memory: {
       title: (who: string) => `${who} 的個人資料`,

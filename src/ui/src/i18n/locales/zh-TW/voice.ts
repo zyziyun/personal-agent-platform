@@ -1,4 +1,4 @@
-import type { voice as zh } from '../zh/voice';
+import type { voice as zh } from "../zh/voice";
 export const voice: typeof zh = {
   micErrors: {
     denied: "沒有麥克風權限，請在瀏覽器設定裡允許本站使用麥克風",

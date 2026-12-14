@@ -30,9 +30,9 @@ export interface RecallHit {
 }
 
 /** Bigrams too common to say anything about which task a message means. */
-const STOP = new Set(
-  "帮我 一下 我们 你们 他们 这个 那个 一个 可以 什么 怎么 需要 现在 然后 还是 就是 没有 不是 因为 所以 如果 或者 已经 请你 给我 看看 一些 这些 那些 时候 的话 之后 之前 以后 以前 继续 刚才 上次".split(" "), // i18n-exempt: Chinese words in messages people typed
-);
+const STOP_WORDS =
+  "帮我 一下 我们 你们 他们 这个 那个 一个 可以 什么 怎么 需要 现在 然后 还是 就是 没有 不是 因为 所以 如果 或者 已经 请你 给我 看看 一些 这些 那些 时候 的话 之后 之前 以后 以前 继续 刚才 上次"; // i18n-exempt: Chinese words in messages people typed
+const STOP = new Set(STOP_WORDS.split(" "));
 
 export function tokenize(text: string): string[] {
   const out: string[] = [];
@@ -69,10 +69,19 @@ export class TaskRecall {
 
   /** Bring the index up to date with the given tasks; unchanged ones are skipped by content hash. */
   sync(docs: RecallDoc[]): void {
-    const known = new Map((this.#db.prepare("SELECT task_id, hash FROM task_search_state").all() as Array<{ task_id: string; hash: string }>).map((r) => [r.task_id, r.hash]));
+    const known = new Map(
+      (
+        this.#db.prepare("SELECT task_id, hash FROM task_search_state").all() as Array<{
+          task_id: string;
+          hash: string;
+        }>
+      ).map((r) => [r.task_id, r.hash]),
+    );
     const remove = this.#db.prepare("DELETE FROM task_search WHERE task_id=?");
     const insert = this.#db.prepare("INSERT INTO task_search (task_id, owner_id, title, body) VALUES (?,?,?,?)");
-    const mark = this.#db.prepare("INSERT INTO task_search_state (task_id, hash) VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET hash=excluded.hash");
+    const mark = this.#db.prepare(
+      "INSERT INTO task_search_state (task_id, hash) VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET hash=excluded.hash",
+    );
     for (const doc of docs) {
       const latest = doc.latestMessage && doc.latestMessage !== doc.result ? doc.latestMessage : "";
       const body = `${doc.body.slice(0, DOC_BODY_CHARS)}\n${(doc.result ?? "").slice(0, DOC_RESULT_CHARS)}\n${latest.slice(0, DOC_RESULT_CHARS)}`;
@@ -100,7 +109,9 @@ export class TaskRecall {
     if (!terms.length) return [];
     const match = terms.map((t) => `"${t}"`).join(" OR ");
     const rows = this.#db
-      .prepare("SELECT task_id AS id, -bm25(task_search, 0, 0, 2.0, 1.0) AS score FROM task_search WHERE task_search MATCH ? AND owner_id=? ORDER BY score DESC LIMIT ?")
+      .prepare(
+        "SELECT task_id AS id, -bm25(task_search, 0, 0, 2.0, 1.0) AS score FROM task_search WHERE task_search MATCH ? AND owner_id=? ORDER BY score DESC LIMIT ?",
+      )
       .all(match, ownerId, limit) as Array<{ id: string; score: number }>;
     return rows.map((r, i) => ({ id: r.id, score: r.score, rank: i + 1 }));
   }
@@ -138,14 +149,39 @@ export interface RecallEvent {
   failReason?: string | null;
   repairs?: string[];
   /** Jev's second opinion and how long it took, or why it was unavailable. */
-  jev?: { choice: string; probability: number; confident: boolean; latencyMs: number; scores?: Record<string, number>; suggestion?: { kind: string; taskId: string | null; probability: number }; answers?: Record<string, import("../jev.js").JevAnswer> } | { error: string } | null;
+  jev?:
+    | {
+        choice: string;
+        probability: number;
+        confident: boolean;
+        latencyMs: number;
+        scores?: Record<string, number>;
+        suggestion?: { kind: string; taskId: string | null; probability: number };
+        answers?: Record<string, import("../jev.js").JevAnswer>;
+      }
+    | { error: string }
+    | null;
   /** The dispatch step by step (owner debug log): what each party was asked and answered. */
   steps?: DispatchStep[];
 }
 
 export type DispatchStep =
   | { kind: "context"; at: number; timeline: string; candidates: number }
-  | { kind: "jev"; at: number; criteria: Record<string, string>; result?: { choice: string; probabilities: Record<string, number>; confident: boolean; latencyMs: number; scores?: Record<string, number>; suggestion?: { kind: string; taskId: string | null; probability: number }; answers?: Record<string, import("../jev.js").JevAnswer> }; error?: string }
+  | {
+      kind: "jev";
+      at: number;
+      criteria: Record<string, string>;
+      result?: {
+        choice: string;
+        probabilities: Record<string, number>;
+        confident: boolean;
+        latencyMs: number;
+        scores?: Record<string, number>;
+        suggestion?: { kind: string; taskId: string | null; probability: number };
+        answers?: Record<string, import("../jev.js").JevAnswer>;
+      };
+      error?: string;
+    }
   | { kind: "timing"; at: number; round: number; timing: import("../codex/dispatchTiming.js").DispatchTiming }
   | { kind: "ask"; at: number; round: number; prompt: string; answer: string | null; correction?: string }
   | { kind: "plan"; at: number; plan: unknown; repairs: string[] }
@@ -162,8 +198,28 @@ export const STEP_RETENTION_MS = 14 * 86_400_000;
 export function recordRecall(db: Db, e: RecallEvent): void {
   db.prepare(
     "INSERT INTO recall_events (task_id, owner_id, created_at, candidates_json, searches_json, rounds, chosen_json, gold_task_id, gold_rank, gold_in_window, latency_ms, prompt_chars, failed, fail_reason, repairs_json, jev_json, steps_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-  ).run(e.taskId, e.ownerId, Date.now(), JSON.stringify(e.candidates), JSON.stringify(e.searches), e.rounds, JSON.stringify(e.chosen), e.gold?.id ?? null, e.gold?.rank ?? null, e.gold ? (e.gold.inWindow ? 1 : 0) : null, e.latencyMs, e.promptChars, e.failed ? 1 : 0, e.failReason ?? null, JSON.stringify(e.repairs ?? []), e.jev ? JSON.stringify(e.jev) : null, e.steps?.length ? JSON.stringify(e.steps) : null);
-  db.prepare("UPDATE recall_events SET steps_json = NULL WHERE created_at < ? AND steps_json IS NOT NULL").run(Date.now() - STEP_RETENTION_MS);
+  ).run(
+    e.taskId,
+    e.ownerId,
+    Date.now(),
+    JSON.stringify(e.candidates),
+    JSON.stringify(e.searches),
+    e.rounds,
+    JSON.stringify(e.chosen),
+    e.gold?.id ?? null,
+    e.gold?.rank ?? null,
+    e.gold ? (e.gold.inWindow ? 1 : 0) : null,
+    e.latencyMs,
+    e.promptChars,
+    e.failed ? 1 : 0,
+    e.failReason ?? null,
+    JSON.stringify(e.repairs ?? []),
+    e.jev ? JSON.stringify(e.jev) : null,
+    e.steps?.length ? JSON.stringify(e.steps) : null,
+  );
+  db.prepare("UPDATE recall_events SET steps_json = NULL WHERE created_at < ? AND steps_json IS NOT NULL").run(
+    Date.now() - STEP_RETENTION_MS,
+  );
 }
 
 export interface RecallStats {
@@ -192,10 +248,27 @@ export interface RecallStats {
 
 export function recallStats(db: Db, ownerId: string, days: number, cap = RECALL_CAP): RecallStats {
   const since = Date.now() - days * 86_400_000;
-  const rows = db.prepare("SELECT * FROM recall_events WHERE owner_id=? AND created_at >= ? ORDER BY created_at").all(ownerId, since) as Array<{
-    candidates_json: string; searches_json: string; rounds: number; chosen_json: string; gold_rank: number | null; gold_in_window: number | null; latency_ms: number; prompt_chars: number; failed: number; repairs_json: string;
+  const rows = db
+    .prepare("SELECT * FROM recall_events WHERE owner_id=? AND created_at >= ? ORDER BY created_at")
+    .all(ownerId, since) as Array<{
+    candidates_json: string;
+    searches_json: string;
+    rounds: number;
+    chosen_json: string;
+    gold_rank: number | null;
+    gold_in_window: number | null;
+    latency_ms: number;
+    prompt_chars: number;
+    failed: number;
+    repairs_json: string;
   }>;
-  let withRecall = 0, recalled = 0, searched = 0, rounds = 0, chosen = 0, fromRecall = 0, latency = 0;
+  let withRecall = 0,
+    recalled = 0,
+    searched = 0,
+    rounds = 0,
+    chosen = 0,
+    fromRecall = 0,
+    latency = 0;
   const labelled: Array<number | null> = [];
   for (const r of rows) {
     const candidates = JSON.parse(r.candidates_json) as RecallEvent["candidates"];
@@ -228,8 +301,12 @@ export function recallStats(db: Db, ownerId: string, days: number, cap = RECALL_
     chosen,
     chosenFromRecall: fromRecall,
     labelled: labelled.length,
-    recallAtCap: labelled.length ? round(labelled.filter((r) => r !== null && r <= cap).length / labelled.length) : null,
-    mrr: labelled.length ? round(labelled.reduce<number>((sum, r) => sum + (r ? 1 / r : 0), 0) / labelled.length) : null,
+    recallAtCap: labelled.length
+      ? round(labelled.filter((r) => r !== null && r <= cap).length / labelled.length)
+      : null,
+    mrr: labelled.length
+      ? round(labelled.reduce<number>((sum, r) => sum + (r ? 1 / r : 0), 0) / labelled.length)
+      : null,
     cap,
     avgLatencyMs: Math.round(latency / n),
     p90PromptChars: prompts.length ? prompts[Math.min(prompts.length - 1, Math.ceil(prompts.length * 0.9) - 1)]! : 0,
@@ -257,9 +334,15 @@ export interface DispatchLogEntry {
 
 /** Every dispatch of one task, newest first, with the titles of the tasks it mentions. */
 export function dispatchLog(db: Db, ownerId: string, taskId: string): DispatchLogEntry[] {
-  const rows = db.prepare("SELECT * FROM recall_events WHERE task_id=? AND owner_id=? ORDER BY id DESC LIMIT 20").all(taskId, ownerId) as Array<Record<string, unknown>>;
+  const rows = db
+    .prepare("SELECT * FROM recall_events WHERE task_id=? AND owner_id=? ORDER BY id DESC LIMIT 20")
+    .all(taskId, ownerId) as Array<Record<string, unknown>>;
   const parse = <T>(value: unknown, fallback: T): T => {
-    try { return value ? (JSON.parse(String(value)) as T) : fallback; } catch { return fallback; }
+    try {
+      return value ? (JSON.parse(String(value)) as T) : fallback;
+    } catch {
+      return fallback;
+    }
   };
   const entries = rows.map((r) => ({
     at: Number(r.created_at),
@@ -269,7 +352,10 @@ export function dispatchLog(db: Db, ownerId: string, taskId: string): DispatchLo
     failed: Number(r.failed) === 1,
     failReason: (r.fail_reason as string | null) ?? null,
     repairs: parse<string[]>(r.repairs_json, []),
-    candidates: parse<RecallEvent["candidates"]>(r.candidates_json, []).map((c) => ({ ...c, title: null as string | null })),
+    candidates: parse<RecallEvent["candidates"]>(r.candidates_json, []).map((c) => ({
+      ...c,
+      title: null as string | null,
+    })),
     searches: parse<string[]>(r.searches_json, []),
     chosen: parse<RecallEvent["chosen"]>(r.chosen_json, { related: [], appendTo: null }),
     jev: parse<RecallEvent["jev"]>(r.jev_json, null),
@@ -277,7 +363,14 @@ export function dispatchLog(db: Db, ownerId: string, taskId: string): DispatchLo
   }));
   const ids = [...new Set(entries.flatMap((e) => e.candidates.map((c) => c.id)))];
   if (ids.length) {
-    const titles = new Map((db.prepare(`SELECT id,title FROM tasks WHERE id IN (${ids.map(() => "?").join(",")})`).all(...ids) as Array<{ id: string; title: string }>).map((t) => [t.id, t.title]));
+    const titles = new Map(
+      (
+        db.prepare(`SELECT id,title FROM tasks WHERE id IN (${ids.map(() => "?").join(",")})`).all(...ids) as Array<{
+          id: string;
+          title: string;
+        }>
+      ).map((t) => [t.id, t.title]),
+    );
     for (const e of entries) for (const c of e.candidates) c.title = titles.get(c.id) ?? null;
   }
   return entries;

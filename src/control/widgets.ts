@@ -25,9 +25,28 @@ export const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const WIDGET_LIMITS = { files: 50, bytes: 5 * 1024 * 1024, widgets: 100, example: 64 * 1024, description: 2000 };
 const META = ".widget.json";
 
-interface WidgetMeta { title: string; description: string; example: unknown; files: number; bytes: number; updatedAt: number }
-export interface Widget { name: string; title: string; description: string; files: number; bytes: number; updatedAt: number }
-export interface WidgetPublish { title?: unknown; description?: unknown; example?: unknown; files?: unknown }
+interface WidgetMeta {
+  title: string;
+  description: string;
+  example: unknown;
+  files: number;
+  bytes: number;
+  updatedAt: number;
+}
+export interface Widget {
+  name: string;
+  title: string;
+  description: string;
+  files: number;
+  bytes: number;
+  updatedAt: number;
+}
+export interface WidgetPublish {
+  title?: unknown;
+  description?: unknown;
+  example?: unknown;
+  files?: unknown;
+}
 
 /** Script, styles and media from anywhere; framed only by the console. */
 function widgetCsp(cfg: Config): string {
@@ -36,12 +55,20 @@ function widgetCsp(cfg: Config): string {
 
 /** One line, at most `max` characters. */
 function line(value: unknown, max: number): string {
-  return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, max) : "";
+  return typeof value === "string"
+    ? value
+        .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
+        .trim()
+        .slice(0, max)
+    : "";
 }
 
 /** JSON that is safe inside an inline script. */
 function scriptJson(value: unknown): string {
-  return JSON.stringify(value ?? null).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  return JSON.stringify(value ?? null)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 /** The runtime goes first in <head>, so the page's own scripts find `window.pa`; its example data lets the page open on its own. */
@@ -86,44 +113,75 @@ export class WidgetStore {
     const out: Widget[] = [];
     for (const name of names) {
       const meta = this.#meta(userId, name);
-      if (meta) out.push({ name, title: meta.title, description: meta.description, files: meta.files, bytes: meta.bytes, updatedAt: meta.updatedAt });
+      if (meta)
+        out.push({
+          name,
+          title: meta.title,
+          description: meta.description,
+          files: meta.files,
+          bytes: meta.bytes,
+          updatedAt: meta.updatedAt,
+        });
     }
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   get(userId: string, name: string): (Widget & { example: unknown }) | null {
     const meta = WIDGET_NAME.test(name) ? this.#meta(userId, name) : null;
-    return meta && { name, title: meta.title, description: meta.description, files: meta.files, bytes: meta.bytes, updatedAt: meta.updatedAt, example: meta.example };
+    return (
+      meta && {
+        name,
+        title: meta.title,
+        description: meta.description,
+        files: meta.files,
+        bytes: meta.bytes,
+        updatedAt: meta.updatedAt,
+        example: meta.example,
+      }
+    );
   }
 
   publish(userId: string, name: string, input: WidgetPublish): Widget {
-    if (!WIDGET_NAME.test(name)) throw new ShareError(400, "The widget name can only use lowercase letters, digits, and hyphens (at most 63 characters)");
+    if (!WIDGET_NAME.test(name))
+      throw new ShareError(
+        400,
+        "The widget name can only use lowercase letters, digits, and hyphens (at most 63 characters)",
+      );
     if (!Array.isArray(input.files) || input.files.length === 0) throw new ShareError(400, "No files");
-    if (input.files.length > WIDGET_LIMITS.files) throw new ShareError(413, `The number of files exceeds the limit of ${WIDGET_LIMITS.files}`);
+    if (input.files.length > WIDGET_LIMITS.files)
+      throw new ShareError(413, `The number of files exceeds the limit of ${WIDGET_LIMITS.files}`);
     const files: Array<{ segments: string[]; data: Buffer }> = [];
     const seen = new Set<string>();
     let bytes = 0;
     for (const f of input.files as ShareFile[]) {
       const segments = typeof f?.path === "string" ? safeSegments(f.path) : null;
-      if (!segments || typeof f.data !== "string") throw new ShareError(400, `Invalid file path: ${String(f?.path).slice(0, 100)}`);
+      if (!segments || typeof f.data !== "string")
+        throw new ShareError(400, `Invalid file path: ${String(f?.path).slice(0, 100)}`);
       const key = segments.join("/");
       if (seen.has(key)) throw new ShareError(400, `Duplicate file: ${key}`);
       seen.add(key);
       const data = Buffer.from(f.data, "base64");
       bytes += data.byteLength;
-      if (bytes > WIDGET_LIMITS.bytes) throw new ShareError(413, `The widget's files exceed the limit of ${WIDGET_LIMITS.bytes / 1024 / 1024} MB`);
+      if (bytes > WIDGET_LIMITS.bytes)
+        throw new ShareError(413, `The widget's files exceed the limit of ${WIDGET_LIMITS.bytes / 1024 / 1024} MB`);
       files.push({ segments, data });
     }
     if (!seen.has("index.html")) throw new ShareError(400, "The widget folder must contain index.html");
     const before = this.#meta(userId, name);
-    const description = typeof input.description === "string" ? input.description.trim().slice(0, WIDGET_LIMITS.description) : "";
-    if (!description && !before?.description) throw new ShareError(400, "Describe the widget: what it shows and the data it takes");
-    const example = input.example === undefined ? before?.example ?? null : input.example;
-    if (JSON.stringify(example ?? null).length > WIDGET_LIMITS.example) throw new ShareError(413, `The example data exceeds ${WIDGET_LIMITS.example / 1024} KB`);
+    const description =
+      typeof input.description === "string" ? input.description.trim().slice(0, WIDGET_LIMITS.description) : "";
+    if (!description && !before?.description)
+      throw new ShareError(400, "Describe the widget: what it shows and the data it takes");
+    const example = input.example === undefined ? (before?.example ?? null) : input.example;
+    if (JSON.stringify(example ?? null).length > WIDGET_LIMITS.example)
+      throw new ShareError(413, `The example data exceeds ${WIDGET_LIMITS.example / 1024} KB`);
     const userDir = this.#dir(userId);
     fs.mkdirSync(userDir, { recursive: true, mode: 0o700 });
     if (!before && this.list(userId).length >= WIDGET_LIMITS.widgets) {
-      throw new ShareError(409, `The account has reached the limit of ${WIDGET_LIMITS.widgets} widgets; delete widgets that are no longer used first`);
+      throw new ShareError(
+        409,
+        `The account has reached the limit of ${WIDGET_LIMITS.widgets} widgets; delete widgets that are no longer used first`,
+      );
     }
     const meta: WidgetMeta = {
       title: line(input.title, 200) || before?.title || name,
@@ -150,7 +208,14 @@ export class WidgetStore {
       fs.rmSync(staging, { recursive: true, force: true });
       fs.rmSync(retired, { recursive: true, force: true });
     }
-    return { name, title: meta.title, description: meta.description, files: meta.files, bytes: meta.bytes, updatedAt: meta.updatedAt };
+    return {
+      name,
+      title: meta.title,
+      description: meta.description,
+      files: meta.files,
+      bytes: meta.bytes,
+      updatedAt: meta.updatedAt,
+    };
   }
 
   /** The published files, for the sandbox to pull and change. */
@@ -163,7 +228,11 @@ export class WidgetStore {
         if (entry.name.startsWith(".")) continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
-        else if (entry.isFile()) out.push({ path: path.relative(root, full).split(path.sep).join("/"), data: fs.readFileSync(full).toString("base64") });
+        else if (entry.isFile())
+          out.push({
+            path: path.relative(root, full).split(path.sep).join("/"),
+            data: fs.readFileSync(full).toString("base64"),
+          });
       }
     };
     walk(root);
@@ -198,16 +267,27 @@ export class WidgetStore {
       const m = /^\/widgets\/([^/?]*)(\/[^?]*)?(?:\?.*)?$/.exec(req.url);
       if (!m) return next();
       if (req.method !== "GET" && req.method !== "HEAD") return void res.status(405).end();
-      const notFound = () => void res.status(404).set({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).send("Not Found");
+      const notFound = () =>
+        void res
+          .status(404)
+          .set({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })
+          .send("Not Found");
       const userId = rec.workspaceUserId ?? rec.session?.ownerId;
       if (!rec.session || !userId || rec.session.ownerId !== userId) {
-        res.status(401).set({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).send("Unauthorized");
+        res
+          .status(401)
+          .set({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })
+          .send("Unauthorized");
         return;
       }
       const [, name, rest] = m;
       if (!WIDGET_NAME.test(name!)) return notFound();
       // Relative links inside the widget need the trailing slash; a member's address keeps its `/u/<username>`.
-      if (rest === undefined) return res.redirect(301, `${req.originalUrl.slice(0, req.originalUrl.length - req.url.length)}/widgets/${name}/`);
+      if (rest === undefined)
+        return res.redirect(
+          301,
+          `${req.originalUrl.slice(0, req.originalUrl.length - req.url.length)}/widgets/${name}/`,
+        );
       const meta = this.#meta(userId, name!);
       if (!meta) return notFound();
       let rel: string;

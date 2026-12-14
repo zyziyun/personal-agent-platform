@@ -76,7 +76,11 @@ export class SessionStore {
         meta.userAgent ?? null,
         meta.ip ?? null,
       );
-    return { session: { id, ownerId, kind, createdAt: now, lastSeenAt: now, expiresAt: now + this.#ttlMs }, token, csrfToken };
+    return {
+      session: { id, ownerId, kind, createdAt: now, lastSeenAt: now, expiresAt: now + this.#ttlMs },
+      token,
+      csrfToken,
+    };
   }
 
   /** Resolve a raw cookie token to a live session, applying sliding expiry. */
@@ -84,9 +88,8 @@ export class SessionStore {
     if (!token) return null;
     const now = Date.now();
     const tokenHash = sha256Hex(token);
-    const row = this.#db
-      .prepare("SELECT * FROM sessions WHERE kind = ? AND token_hash = ?")
-      .get(kind, tokenHash) as SessionRow | undefined;
+    const row = this.#db.prepare("SELECT * FROM sessions WHERE kind = ? AND token_hash = ?").get(kind, tokenHash) as
+      SessionRow | undefined;
     if (!row) return null;
     if (row.revoked_at !== null) return null;
     if (row.expires_at <= now) return null;
@@ -112,8 +115,7 @@ export class SessionStore {
   verifyCsrf(session: Session, csrfToken: string | undefined): boolean {
     if (!csrfToken) return false;
     const row = this.#db.prepare("SELECT csrf_hash FROM sessions WHERE id = ?").get(session.id) as
-      | { csrf_hash: string }
-      | undefined;
+      { csrf_hash: string } | undefined;
     if (!row) return false;
     return safeEqual(row.csrf_hash, sha256Hex(csrfToken));
   }
@@ -127,13 +129,19 @@ export class SessionStore {
    */
   /** When the account last used the console on any device (to the hour), or null if it never signed in. */
   static lastSeen(db: Db, ownerId: string): number | null {
-    return (db.prepare("SELECT MAX(last_seen_at) AS at FROM sessions WHERE owner_id = ?").get(ownerId) as { at: number | null }).at;
+    return (
+      db.prepare("SELECT MAX(last_seen_at) AS at FROM sessions WHERE owner_id = ?").get(ownerId) as {
+        at: number | null;
+      }
+    ).at;
   }
 
   heartbeat(session: Session, now = Date.now()): { expiresAt: number } | null {
     const expiresAt = now + this.#ttlMs;
     const res = this.#db
-      .prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL AND expires_at > ?")
+      .prepare(
+        "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL AND expires_at > ?",
+      )
       .run(now, expiresAt, session.id, now);
     if (res.changes === 0) return null;
     session.lastSeenAt = now;
@@ -158,7 +166,10 @@ export class SessionStore {
 
   /** Every other login of the account ends; `keepId` and the workspace sessions under it stay. */
   revokeOthersForOwner(ownerId: string, keepId: string, reason = "password-changed"): number {
-    const rows = this.#db.prepare("SELECT id FROM sessions WHERE owner_id = ? AND revoked_at IS NULL AND id <> ? AND (parent_session_id IS NULL OR parent_session_id <> ?)")
+    const rows = this.#db
+      .prepare(
+        "SELECT id FROM sessions WHERE owner_id = ? AND revoked_at IS NULL AND id <> ? AND (parent_session_id IS NULL OR parent_session_id <> ?)",
+      )
       .all(ownerId, keepId, keepId) as { id: string }[];
     for (const r of rows) this.revoke(r.id, reason);
     return rows.length;
@@ -167,8 +178,7 @@ export class SessionStore {
   /** A session is live only while it is neither revoked nor expired. */
   isLive(sessionId: string, now = Date.now()): boolean {
     const row = this.#db.prepare("SELECT revoked_at, expires_at FROM sessions WHERE id = ?").get(sessionId) as
-      | { revoked_at: number | null; expires_at: number }
-      | undefined;
+      { revoked_at: number | null; expires_at: number } | undefined;
     if (!row) return false;
     return row.revoked_at === null && row.expires_at > now;
   }
@@ -193,13 +203,21 @@ export class SessionStore {
 
   /** Drop sessions whose expiry has passed, returning the affected ids. */
   collectExpiredIds(now = Date.now()): string[] {
-    const rows = this.#db
-      .prepare("SELECT id FROM sessions WHERE expires_at <= ? AND revoked_at IS NULL")
-      .all(now) as { id: string }[];
+    const rows = this.#db.prepare("SELECT id FROM sessions WHERE expires_at <= ? AND revoked_at IS NULL").all(now) as {
+      id: string;
+    }[];
     return rows.map((r) => r.id);
   }
 
-  list(ownerId: string): Array<{ id: string; kind: string; createdAt: number; lastSeenAt: number; expiresAt: number; userAgent: string | null; ip: string | null }> {
+  list(ownerId: string): Array<{
+    id: string;
+    kind: string;
+    createdAt: number;
+    lastSeenAt: number;
+    expiresAt: number;
+    userAgent: string | null;
+    ip: string | null;
+  }> {
     return this.#db
       .prepare(
         "SELECT id, kind, created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, user_agent AS userAgent, ip FROM sessions WHERE owner_id = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC",
@@ -208,10 +226,9 @@ export class SessionStore {
   }
 
   purgeExpired(now = Date.now()): void {
-    this.#db.prepare("DELETE FROM sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)").run(
-      now,
-      now - 86400_000,
-    );
+    this.#db
+      .prepare("DELETE FROM sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)")
+      .run(now, now - 86400_000);
   }
 }
 
@@ -263,9 +280,23 @@ export function sessionCookies(
   const names = COOKIE_NAMES[kind];
   const maxAgeSeconds = Math.floor(opts.ttlMs / 1000);
   return [
-    serializeCookie({ name: names.session, value: token, httpOnly: true, secure: opts.secure, sameSite: "Lax", maxAgeSeconds }),
+    serializeCookie({
+      name: names.session,
+      value: token,
+      httpOnly: true,
+      secure: opts.secure,
+      sameSite: "Lax",
+      maxAgeSeconds,
+    }),
     // CSRF cookie is intentionally readable by the SPA (double-submit pattern); it is not a credential by itself.
-    serializeCookie({ name: names.csrf, value: csrfToken, httpOnly: false, secure: opts.secure, sameSite: "Lax", maxAgeSeconds }),
+    serializeCookie({
+      name: names.csrf,
+      value: csrfToken,
+      httpOnly: false,
+      secure: opts.secure,
+      sameSite: "Lax",
+      maxAgeSeconds,
+    }),
   ];
 }
 

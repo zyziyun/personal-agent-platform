@@ -4,7 +4,8 @@ export const time = {
   today: (clock: string) => `今天 ${clock}`,
   yesterday: (clock: string) => `昨天 ${clock}`,
   /** `year` is null within the current year. */
-  date: (year: number | null, month: number, day: number, clock: string) => `${year === null ? "" : `${year}年`}${month}月${day}日 ${clock}`,
+  date: (year: number | null, month: number, day: number, clock: string) =>
+    `${year === null ? "" : `${year}年`}${month}月${day}日 ${clock}`,
   seconds: (s: number) => `${s} 秒`,
   minutesSeconds: (m: number, s: number) => `${m} 分 ${s} 秒`,
   hoursMinutes: (h: number, m: number) => `${h} 小时 ${m} 分`,
@@ -15,7 +16,8 @@ export const time = {
     today: "今天",
     yesterday: "昨天",
     /** `weekday` is 0 (Sunday) to 6. */
-    weekday: (weekday: number, month: number, day: number) => `${["周日", "周一", "周二", "周三", "周四", "周五", "周六"][weekday]} · ${month}月${day}日`,
+    weekday: (weekday: number, month: number, day: number) =>
+      `${["周日", "周一", "周二", "周三", "周四", "周五", "周六"][weekday]} · ${month}月${day}日`,
     month: (month: number) => `${month}月`,
     yearMonth: (year: number, month: number) => `${year}年${month}月`,
   },

@@ -62,7 +62,8 @@ function columns(db: Db, table: string): string[] {
   return (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name);
 }
 
-const rowJson = (prefix: "NEW" | "OLD", cols: string[]) => `json_object(${cols.map((c) => `'${c}', ${prefix}.${c}`).join(", ")})`;
+const rowJson = (prefix: "NEW" | "OLD", cols: string[]) =>
+  `json_object(${cols.map((c) => `'${c}', ${prefix}.${c}`).join(", ")})`;
 const pkJson = (prefix: "NEW" | "OLD", pk: string[]) => `json_array(${pk.map((c) => `${prefix}.${c}`).join(", ")})`;
 
 /** Open (creating when new) a library's file with its tables and recording triggers. */
@@ -88,11 +89,20 @@ END;`);
 }
 
 export type ChangeKind = "maintainer" | "edit" | "undo" | "restore";
-export interface ChangeMeta { by: string; kind: ChangeKind; summary: string; undoes?: number | null }
+export interface ChangeMeta {
+  by: string;
+  kind: ChangeKind;
+  summary: string;
+  undoes?: number | null;
+}
 
 /** Open a change inside the current transaction; every tracked write until `endChange` belongs to it. */
 export function beginChange(db: Db, meta: ChangeMeta, now = Date.now()): number {
-  const id = Number(db.prepare("INSERT INTO kb_changes (by, kind, summary, undoes, at) VALUES (?,?,?,?,?)").run(meta.by, meta.kind, meta.summary.slice(0, 300), meta.undoes ?? null, now).lastInsertRowid);
+  const id = Number(
+    db
+      .prepare("INSERT INTO kb_changes (by, kind, summary, undoes, at) VALUES (?,?,?,?,?)")
+      .run(meta.by, meta.kind, meta.summary.slice(0, 300), meta.undoes ?? null, now).lastInsertRowid,
+  );
   db.prepare("UPDATE kb_change_cursor SET change_id=? WHERE one=1").run(id);
   return id;
 }
@@ -120,47 +130,73 @@ export function tracked<T>(db: Db, meta: ChangeMeta, write: () => T): { change: 
   }
 }
 
-interface ChangeRow { seq: number; change_id: number; tbl: string; pk: string; before_json: string | null; after_json: string | null }
+interface ChangeRow {
+  seq: number;
+  change_id: number;
+  tbl: string;
+  pk: string;
+  before_json: string | null;
+  after_json: string | null;
+}
 
 function currentRow(db: Db, tbl: string, pk: string): string | null {
   const keys = TRACKED[tbl]!;
   const values = JSON.parse(pk) as unknown[];
   const cols = columns(db, tbl);
-  const row = db.prepare(`SELECT ${`json_object(${cols.map((c) => `'${c}', ${c}`).join(", ")})`} AS j FROM ${tbl} WHERE ${keys.map((k) => `${k}=?`).join(" AND ")}`)
+  const row = db
+    .prepare(
+      `SELECT ${`json_object(${cols.map((c) => `'${c}', ${c}`).join(", ")})`} AS j FROM ${tbl} WHERE ${keys.map((k) => `${k}=?`).join(" AND ")}`,
+    )
     .get(...(values as Array<string | number | null>)) as { j: string } | undefined;
   return row ? row.j : null;
 }
 
 /** A row as a change left it; a node's read counters move on every kb_get, outside any change, and do not count. */
-const comparable = (state: string) => { const { reads: _reads, last_read_at: _lastRead, ...row } = JSON.parse(state) as Record<string, unknown>; return JSON.stringify(row); };
-const same = (a: string | null, b: string | null) => (a === null || b === null ? a === b : comparable(a) === comparable(b));
+const comparable = (state: string) => {
+  const { reads: _reads, last_read_at: _lastRead, ...row } = JSON.parse(state) as Record<string, unknown>;
+  return JSON.stringify(row);
+};
+const same = (a: string | null, b: string | null) =>
+  a === null || b === null ? a === b : comparable(a) === comparable(b);
 
 /** Put one row back to `state` (null: it did not exist). */
 function putRow(db: Db, tbl: string, pk: string, state: string | null): void {
   const keys = TRACKED[tbl]!;
   const values = JSON.parse(pk) as Array<string | number | null>;
   const where = keys.map((k) => `${k}=?`).join(" AND ");
-  if (state === null) { db.prepare(`DELETE FROM ${tbl} WHERE ${where}`).run(...values); return; }
+  if (state === null) {
+    db.prepare(`DELETE FROM ${tbl} WHERE ${where}`).run(...values);
+    return;
+  }
   const row = JSON.parse(state) as Record<string, string | number | null>;
   const cols = Object.keys(row).filter((c) => columns(db, tbl).includes(c));
   // Updated in place, never deleted and inserted again: deleting a node would cascade to its claims.
   if (db.prepare(`SELECT 1 FROM ${tbl} WHERE ${where}`).get(...values)) {
-    db.prepare(`UPDATE ${tbl} SET ${cols.map((c) => `${c}=?`).join(", ")} WHERE ${where}`).run(...cols.map((c) => row[c] ?? null), ...values);
+    db.prepare(`UPDATE ${tbl} SET ${cols.map((c) => `${c}=?`).join(", ")} WHERE ${where}`).run(
+      ...cols.map((c) => row[c] ?? null),
+      ...values,
+    );
   } else {
-    db.prepare(`INSERT INTO ${tbl} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).run(...cols.map((c) => row[c] ?? null));
+    db.prepare(`INSERT INTO ${tbl} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).run(
+      ...cols.map((c) => row[c] ?? null),
+    );
   }
 }
 
 /** The nodes a set of recorded rows belongs to, for the search index. */
 function nodesOf(rows: ChangeRow[]): Set<string> {
   const out = new Set<string>();
-  for (const r of rows) for (const state of [r.before_json, r.after_json]) {
-    if (!state) continue;
-    const row = JSON.parse(state) as Record<string, unknown>;
-    if (r.tbl === "kb_nodes") out.add(String(row.id));
-    if (r.tbl === "kb_claims") out.add(String(row.node_id));
-    if (r.tbl === "kb_edges") { out.add(String(row.src)); out.add(String(row.dst)); }
-  }
+  for (const r of rows)
+    for (const state of [r.before_json, r.after_json]) {
+      if (!state) continue;
+      const row = JSON.parse(state) as Record<string, unknown>;
+      if (r.tbl === "kb_nodes") out.add(String(row.id));
+      if (r.tbl === "kb_claims") out.add(String(row.node_id));
+      if (r.tbl === "kb_edges") {
+        out.add(String(row.src));
+        out.add(String(row.dst));
+      }
+    }
   return out;
 }
 
@@ -169,7 +205,11 @@ function nodesOf(rows: ChangeRow[]): Set<string> {
  * still be as the change left it; a row changed again since is a conflict, and nothing
  * is written.
  */
-function revert(db: Db, rows: ChangeRow[], meta: ChangeMeta): { ok: true; change: number | null } | { ok: false; conflicts: string[] } {
+function revert(
+  db: Db,
+  rows: ChangeRow[],
+  meta: ChangeMeta,
+): { ok: true; change: number | null } | { ok: false; conflicts: string[] } {
   // A row a later revert step expects is the one an earlier step restores: check against a running view.
   const expected = new Map<string, string | null>();
   const conflicts: string[] = [];
@@ -191,48 +231,97 @@ function revert(db: Db, rows: ChangeRow[], meta: ChangeMeta): { ok: true; change
 }
 
 /** Undo one change (docs/SHARED-KB.md §4). */
-export function undoChange(db: Db, changeId: number, by: string): { ok: true; change: number | null } | { ok: false; conflicts: string[] } | null {
-  const change = db.prepare("SELECT id, summary FROM kb_changes WHERE id=?").get(changeId) as { id: number; summary: string } | undefined;
+export function undoChange(
+  db: Db,
+  changeId: number,
+  by: string,
+): { ok: true; change: number | null } | { ok: false; conflicts: string[] } | null {
+  const change = db.prepare("SELECT id, summary FROM kb_changes WHERE id=?").get(changeId) as
+    { id: number; summary: string } | undefined;
   if (!change) return null;
-  const rows = db.prepare("SELECT * FROM kb_change_rows WHERE change_id=? ORDER BY seq").all(changeId) as unknown as ChangeRow[];
+  const rows = db
+    .prepare("SELECT * FROM kb_change_rows WHERE change_id=? ORDER BY seq")
+    .all(changeId) as unknown as ChangeRow[];
   return revert(db, rows, { by, kind: "undo", summary: change.summary, undoes: changeId });
 }
 
 /** The recorded rows that belong to one node: the node, its claims, its links, and their citations. */
 function nodeRows(db: Db, nodeId: string, after: number): ChangeRow[] {
-  const rows = db.prepare("SELECT * FROM kb_change_rows WHERE change_id>? ORDER BY seq").all(after) as unknown as ChangeRow[];
+  const rows = db
+    .prepare("SELECT * FROM kb_change_rows WHERE change_id>? ORDER BY seq")
+    .all(after) as unknown as ChangeRow[];
   const items = new Set<string>([nodeId]);
-  const mine = (r: ChangeRow) => [r.before_json, r.after_json].some((state) => {
-    if (!state) return false;
-    const row = JSON.parse(state) as Record<string, unknown>;
-    if (r.tbl === "kb_nodes") return row.id === nodeId;
-    if (r.tbl === "kb_claims") return row.node_id === nodeId;
-    if (r.tbl === "kb_edges") return row.src === nodeId || row.dst === nodeId;
-    return false;
-  });
+  const mine = (r: ChangeRow) =>
+    [r.before_json, r.after_json].some((state) => {
+      if (!state) return false;
+      const row = JSON.parse(state) as Record<string, unknown>;
+      if (r.tbl === "kb_nodes") return row.id === nodeId;
+      if (r.tbl === "kb_claims") return row.node_id === nodeId;
+      if (r.tbl === "kb_edges") return row.src === nodeId || row.dst === nodeId;
+      return false;
+    });
   const out = rows.filter(mine);
   for (const r of out) if (r.tbl !== "kb_nodes") items.add((JSON.parse(r.pk) as string[])[0]!);
   return [...out, ...rows.filter((r) => r.tbl === "kb_cites" && items.has(String((JSON.parse(r.pk) as unknown[])[0])))];
 }
 
 /** Put one node back as it was right after change `afterChange` (0: before it existed). */
-export function restoreNode(db: Db, nodeId: string, afterChange: number, by: string): { ok: true; change: number | null } | { ok: false; conflicts: string[] } {
-  const title = (db.prepare("SELECT title FROM kb_nodes WHERE id=?").get(nodeId) as { title: string } | undefined)?.title ?? nodeId;
+export function restoreNode(
+  db: Db,
+  nodeId: string,
+  afterChange: number,
+  by: string,
+): { ok: true; change: number | null } | { ok: false; conflicts: string[] } {
+  const title =
+    (db.prepare("SELECT title FROM kb_nodes WHERE id=?").get(nodeId) as { title: string } | undefined)?.title ?? nodeId;
   return revert(db, nodeRows(db, nodeId, afterChange), { by, kind: "restore", summary: title });
 }
 
 /** The changes that touched one node, newest first. */
-export function nodeChanges(db: Db, nodeId: string): Array<{ id: number; by: string; kind: string; summary: string; at: number }> {
+export function nodeChanges(
+  db: Db,
+  nodeId: string,
+): Array<{ id: number; by: string; kind: string; summary: string; at: number }> {
   const ids = new Set(nodeRows(db, nodeId, 0).map((r) => r.change_id));
   if (!ids.size) return [];
-  return db.prepare(`SELECT id, by, kind, summary, at FROM kb_changes WHERE id IN (${[...ids].map(() => "?").join(",")}) ORDER BY id DESC`).all(...ids) as Array<{ id: number; by: string; kind: string; summary: string; at: number }>;
+  return db
+    .prepare(
+      `SELECT id, by, kind, summary, at FROM kb_changes WHERE id IN (${[...ids].map(() => "?").join(",")}) ORDER BY id DESC`,
+    )
+    .all(...ids) as Array<{ id: number; by: string; kind: string; summary: string; at: number }>;
 }
 
 /** The library's changes, newest first, with how many rows each touched. */
-export function listChanges(db: Db, opts: { before?: number; limit?: number } = {}): Array<{ id: number; by: string; kind: string; summary: string; undoes: number | null; at: number; rows: number; undone: boolean }> {
+export function listChanges(
+  db: Db,
+  opts: { before?: number; limit?: number } = {},
+): Array<{
+  id: number;
+  by: string;
+  kind: string;
+  summary: string;
+  undoes: number | null;
+  at: number;
+  rows: number;
+  undone: boolean;
+}> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-  return (db.prepare(`SELECT c.id, c.by, c.kind, c.summary, c.undoes, c.at, (SELECT count(*) FROM kb_change_rows r WHERE r.change_id=c.id) AS rows,
+  return (
+    db
+      .prepare(
+        `SELECT c.id, c.by, c.kind, c.summary, c.undoes, c.at, (SELECT count(*) FROM kb_change_rows r WHERE r.change_id=c.id) AS rows,
       EXISTS (SELECT 1 FROM kb_changes u WHERE u.undoes=c.id) AS undone
-    FROM kb_changes c WHERE c.id < ? ORDER BY c.id DESC LIMIT ?`).all(opts.before ?? Number.MAX_SAFE_INTEGER, limit) as Array<{ id: number; by: string; kind: string; summary: string; undoes: number | null; at: number; rows: number; undone: number }>)
-    .map((c) => ({ ...c, undone: !!c.undone }));
+    FROM kb_changes c WHERE c.id < ? ORDER BY c.id DESC LIMIT ?`,
+      )
+      .all(opts.before ?? Number.MAX_SAFE_INTEGER, limit) as Array<{
+      id: number;
+      by: string;
+      kind: string;
+      summary: string;
+      undoes: number | null;
+      at: number;
+      rows: number;
+      undone: number;
+    }>
+  ).map((c) => ({ ...c, undone: !!c.undone }));
 }

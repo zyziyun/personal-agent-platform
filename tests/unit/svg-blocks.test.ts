@@ -8,7 +8,11 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle
 describe("looksLikeSvg", () => {
   it("accepts an SVG root after a BOM, XML declaration, comments and doctype", () => {
     expect(looksLikeSvg(SVG)).toBe(true);
-    expect(looksLikeSvg(`﻿<?xml version="1.0" encoding="UTF-8"?>\n<!-- made by hand -->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n${SVG}`)).toBe(true);
+    expect(
+      looksLikeSvg(
+        `﻿<?xml version="1.0" encoding="UTF-8"?>\n<!-- made by hand -->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n${SVG}`,
+      ),
+    ).toBe(true);
     expect(looksLikeSvg("  <SVG width='1'/>")).toBe(true);
   });
 
@@ -42,7 +46,11 @@ describe("splitSvgBlocks", () => {
 
 it("gives the message width to an SVG with no absolute width of its own", () => {
   // Only a viewBox (what agents usually write), or a relative width: no size as an image.
-  expect(svgIsFluid('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" font-family="sans-serif"><rect stroke-width="2"/></svg>')).toBe(true);
+  expect(
+    svgIsFluid(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" font-family="sans-serif"><rect stroke-width="2"/></svg>',
+    ),
+  ).toBe(true);
   expect(svgIsFluid('<svg width="100%" viewBox="0 0 10 10"></svg>')).toBe(true);
   expect(svgIsFluid("<svg width='auto'></svg>")).toBe(true);
   // An absolute width is the author's size: kept (and capped to the message).

@@ -8,13 +8,18 @@
  * prompt in src/control/tasks/service.ts), and anything else is shown in full.
  */
 // The English prompts (under the Personal Agent name, and the Personal Agent one before it) and the Chinese ones written before them.
-const DISPATCH_HEADS = ["You are a sub-agent delegated by Personal Agent's main session", "You are a sub-agent delegated by Personal Agent's main session", "你是 Personal Agent 主会话委派的子 agent"]; // i18n-exempt: matches the control plane's dispatch prompt
+const DISPATCH_HEADS = [
+  "You are a sub-agent delegated by Personal Agent's main session",
+  "You are a sub-agent delegated by Personal Agent's main session",
+  "你是 Personal Agent 主会话委派的子 agent", // i18n-exempt: matches the control plane's dispatch prompt
+];
 const TASK_MARKERS = ["\n\nThe user's task this time:\n\n", "\n\n本次用户任务：\n\n"]; // i18n-exempt: matches the control plane's dispatch prompt
 // The account's language line closes a prompt, after the person's words.
 const LANGUAGE_LINE = "\n\nLanguage: write everything the user will see"; // i18n-exempt: matches the control plane's language line (src/control/locale.ts)
 
 // A supplement steered into a running turn: an optional note that the browser was handed back, then this head.
-const SUPPLEMENT_HEAD = /^(?:(?:When the user sent this supplement|用户发这条补充时)[^\n]*\n\n)?(?:This is the user's supplement to the current task, sent at \d{1,2}:\d{2}|这是用户在 \d{1,2}:\d{2} 对当前任务的补充)/; // i18n-exempt: matches the control plane's steer prompt
+const SUPPLEMENT_HEAD =
+  /^(?:(?:When the user sent this supplement|用户发这条补充时)[^\n]*\n\n)?(?:This is the user's supplement to the current task, sent at \d{1,2}:\d{2}|这是用户在 \d{1,2}:\d{2} 对当前任务的补充)/; // i18n-exempt: matches the control plane's steer prompt
 const SUPPLEMENT_MARKERS = ["\n\nThe user's supplement:\n\n", "\n\n本次用户补充：\n\n"]; // i18n-exempt: matches the control plane's steer prompt
 // Written before the marker existed: the person's words follow the dispatcher's judgment line.
 const LEGACY_JUDGMENT = "\n\n派单器的判断（仅作背景）："; // i18n-exempt: matches the control plane's steer prompt
@@ -48,6 +53,6 @@ export function dispatchedSupplement(message: string): string | null {
 }
 
 export function dispatchedTask(message: string): string | null {
-  if (!DISPATCH_HEADS.some(head => message.startsWith(head))) return null;
+  if (!DISPATCH_HEADS.some((head) => message.startsWith(head))) return null;
   return after(message, TASK_MARKERS);
 }

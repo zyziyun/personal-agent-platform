@@ -95,7 +95,11 @@ function vaultMethod(input: unknown): VaultMethod {
 }
 
 export class VaultError extends Error {
-  constructor(readonly code: string, message: string, readonly status = 400) {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status = 400,
+  ) {
     super(message);
   }
 }
@@ -152,16 +156,32 @@ export class Vault {
   }
 
   #view(row: Row): VaultEntry {
-    return { id: row.id, site: row.site, method: row.method, username: row.username, createdAt: row.created_at, updatedAt: row.updated_at, lastUsedAt: row.last_used_at };
+    return {
+      id: row.id,
+      site: row.site,
+      method: row.method,
+      username: row.username,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      lastUsedAt: row.last_used_at,
+    };
   }
 
   #row(id: string): Row | null {
-    return (this.#db.prepare("SELECT * FROM vault_entries WHERE id = ? AND owner_id = ?").get(id, this.#ownerId) as unknown as Row | undefined) ?? null;
+    return (
+      (this.#db
+        .prepare("SELECT * FROM vault_entries WHERE id = ? AND owner_id = ?")
+        .get(id, this.#ownerId) as unknown as Row | undefined) ?? null
+    );
   }
 
   /** Every saved account, without its password. */
   list(): VaultEntry[] {
-    return (this.#db.prepare("SELECT * FROM vault_entries WHERE owner_id = ? ORDER BY site, username").all(this.#ownerId) as unknown as Row[]).map((r) => this.#view(r));
+    return (
+      this.#db
+        .prepare("SELECT * FROM vault_entries WHERE owner_id = ? ORDER BY site, username")
+        .all(this.#ownerId) as unknown as Row[]
+    ).map((r) => this.#view(r));
   }
 
   /** The accounts saved for the site a page is on. */
@@ -180,7 +200,11 @@ export class Vault {
     return row && row.method === "password" ? this.#open(row.id, row.secret) : null;
   }
 
-  #checked(input: { site?: unknown; username?: unknown; password?: unknown }, required: boolean, method: VaultMethod = "password"): { site?: string; username?: string; password?: string } {
+  #checked(
+    input: { site?: unknown; username?: unknown; password?: unknown },
+    required: boolean,
+    method: VaultMethod = "password",
+  ): { site?: string; username?: string; password?: string } {
     const out: { site?: string; username?: string; password?: string } = {};
     if (input.site !== undefined || required) {
       const site = normalizeSite(input.site);
@@ -188,12 +212,14 @@ export class Vault {
       out.site = site;
     }
     if (input.username !== undefined || required) {
-      if (typeof input.username !== "string" || input.username.length > MAX_USERNAME) throw new VaultError("bad_username", t().http.vault.usernameTooLong(MAX_USERNAME));
+      if (typeof input.username !== "string" || input.username.length > MAX_USERNAME)
+        throw new VaultError("bad_username", t().http.vault.usernameTooLong(MAX_USERNAME));
       out.username = input.username.trim();
     }
     if (method === "google") return out;
     if (input.password !== undefined || required) {
-      if (typeof input.password !== "string" || !input.password || input.password.length > MAX_PASSWORD) throw new VaultError("bad_password", t().http.vault.badPassword(MAX_PASSWORD));
+      if (typeof input.password !== "string" || !input.password || input.password.length > MAX_PASSWORD)
+        throw new VaultError("bad_password", t().http.vault.badPassword(MAX_PASSWORD));
       out.password = input.password;
     }
     return out;
@@ -202,71 +228,138 @@ export class Vault {
   create(input: { site: unknown; username: unknown; password?: unknown; method?: unknown }): VaultEntry {
     const method = vaultMethod(input.method);
     const v = this.#checked({ ...input, username: input.username ?? "" }, true, method);
-    const count = (this.#db.prepare("SELECT COUNT(*) AS n FROM vault_entries WHERE owner_id = ?").get(this.#ownerId) as { n: number }).n;
+    const count = (
+      this.#db.prepare("SELECT COUNT(*) AS n FROM vault_entries WHERE owner_id = ?").get(this.#ownerId) as { n: number }
+    ).n;
     if (count >= VAULT_MAX_ENTRIES) throw new VaultError("full", t().http.vault.full(VAULT_MAX_ENTRIES), 409);
     const id = randomId("vault");
     const now = Date.now();
     this.#db
-      .prepare("INSERT INTO vault_entries (id, owner_id, site, method, username, secret, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
-      .run(id, this.#ownerId, v.site!, method, v.username!, method === "google" ? "" : this.#seal(id, v.password!), now, now);
+      .prepare(
+        "INSERT INTO vault_entries (id, owner_id, site, method, username, secret, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        id,
+        this.#ownerId,
+        v.site!,
+        method,
+        v.username!,
+        method === "google" ? "" : this.#seal(id, v.password!),
+        now,
+        now,
+      );
     return this.get(id)!;
   }
 
-  update(id: string, input: { site?: unknown; username?: unknown; password?: unknown; method?: unknown }): VaultEntry | null {
+  update(
+    id: string,
+    input: { site?: unknown; username?: unknown; password?: unknown; method?: unknown },
+  ): VaultEntry | null {
     const row = this.#row(id);
     if (!row) return null;
     const method = input.method === undefined ? row.method : vaultMethod(input.method);
     // Turning a Google sign-in into a password one needs the password.
     const v = this.#checked(input, false, method);
-    if (method === "password" && row.method !== "password" && v.password === undefined) throw new VaultError("bad_password", t().http.vault.passwordNeeded);
+    if (method === "password" && row.method !== "password" && v.password === undefined)
+      throw new VaultError("bad_password", t().http.vault.passwordNeeded);
     const secret = method === "google" ? "" : v.password === undefined ? row.secret : this.#seal(id, v.password);
     this.#db
-      .prepare("UPDATE vault_entries SET site = ?, method = ?, username = ?, secret = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+      .prepare(
+        "UPDATE vault_entries SET site = ?, method = ?, username = ?, secret = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+      )
       .run(v.site ?? row.site, method, v.username ?? row.username, secret, Date.now(), id, this.#ownerId);
     return this.get(id);
   }
 
   remove(id: string): boolean {
-    return Number(this.#db.prepare("DELETE FROM vault_entries WHERE id = ? AND owner_id = ?").run(id, this.#ownerId).changes) > 0;
+    return (
+      Number(
+        this.#db.prepare("DELETE FROM vault_entries WHERE id = ? AND owner_id = ?").run(id, this.#ownerId).changes,
+      ) > 0
+    );
   }
 
   /** The steps kept for the site a page is on (its own host first, then a parent domain). */
   script(host: string): VaultScript | null {
-    const rows = this.#db.prepare("SELECT * FROM vault_scripts WHERE owner_id = ?").all(this.#ownerId) as unknown as Array<{ site: string; steps_json: string; start_url: string; successes: number; failures: number; last_note: string | null; updated_at: number }>;
+    const rows = this.#db
+      .prepare("SELECT * FROM vault_scripts WHERE owner_id = ?")
+      .all(this.#ownerId) as unknown as Array<{
+      site: string;
+      steps_json: string;
+      start_url: string;
+      successes: number;
+      failures: number;
+      last_note: string | null;
+      updated_at: number;
+    }>;
     const row = rows.filter((r) => siteCovers(r.site, host)).sort((a, b) => b.site.length - a.site.length)[0];
-    return row ? { site: row.site, steps: JSON.parse(row.steps_json) as LoginStep[], startUrl: row.start_url, successes: row.successes, failures: row.failures, lastNote: row.last_note, updatedAt: row.updated_at } : null;
+    return row
+      ? {
+          site: row.site,
+          steps: JSON.parse(row.steps_json) as LoginStep[],
+          startUrl: row.start_url,
+          successes: row.successes,
+          failures: row.failures,
+          lastNote: row.last_note,
+          updatedAt: row.updated_at,
+        }
+      : null;
   }
 
   scripts(): VaultScript[] {
-    const rows = this.#db.prepare("SELECT site FROM vault_scripts WHERE owner_id = ? ORDER BY site").all(this.#ownerId) as Array<{ site: string }>;
+    const rows = this.#db
+      .prepare("SELECT site FROM vault_scripts WHERE owner_id = ? ORDER BY site")
+      .all(this.#ownerId) as Array<{ site: string }>;
     return rows.map((r) => this.script(r.site)!);
   }
 
   /** The agent said a sign-in worked or not. Steps that worked become the site's; a failure is noted on what it used. */
   noteLogin(report: { site: string; steps: LoginStep[] | null; startUrl: string; ok: boolean; note: string }): void {
     const now = Date.now();
-    const kept = this.#db.prepare("SELECT steps_json FROM vault_scripts WHERE owner_id = ? AND site = ?").get(this.#ownerId, report.site) as { steps_json: string } | undefined;
+    const kept = this.#db
+      .prepare("SELECT steps_json FROM vault_scripts WHERE owner_id = ? AND site = ?")
+      .get(this.#ownerId, report.site) as { steps_json: string } | undefined;
     const same = kept && report.steps && kept.steps_json === JSON.stringify(report.steps);
     if (report.ok && report.steps) {
-      if (same) this.#db.prepare("UPDATE vault_scripts SET successes = successes + 1, start_url = ?, last_note = NULL, updated_at = ? WHERE owner_id = ? AND site = ?").run(report.startUrl, now, this.#ownerId, report.site);
-      else this.#db.prepare("INSERT INTO vault_scripts (owner_id, site, steps_json, start_url, successes, failures, updated_at) VALUES (?,?,?,?,1,0,?) ON CONFLICT(owner_id, site) DO UPDATE SET steps_json = excluded.steps_json, start_url = excluded.start_url, successes = 1, failures = 0, last_note = NULL, updated_at = excluded.updated_at")
-        .run(this.#ownerId, report.site, JSON.stringify(report.steps), report.startUrl, now);
+      if (same)
+        this.#db
+          .prepare(
+            "UPDATE vault_scripts SET successes = successes + 1, start_url = ?, last_note = NULL, updated_at = ? WHERE owner_id = ? AND site = ?",
+          )
+          .run(report.startUrl, now, this.#ownerId, report.site);
+      else
+        this.#db
+          .prepare(
+            "INSERT INTO vault_scripts (owner_id, site, steps_json, start_url, successes, failures, updated_at) VALUES (?,?,?,?,1,0,?) ON CONFLICT(owner_id, site) DO UPDATE SET steps_json = excluded.steps_json, start_url = excluded.start_url, successes = 1, failures = 0, last_note = NULL, updated_at = excluded.updated_at",
+          )
+          .run(this.#ownerId, report.site, JSON.stringify(report.steps), report.startUrl, now);
     } else if (!report.ok && (same || !report.steps)) {
-      this.#db.prepare("UPDATE vault_scripts SET failures = failures + 1, last_note = ?, updated_at = ? WHERE owner_id = ? AND site = ?").run(report.note.slice(0, 300) || null, now, this.#ownerId, report.site);
+      this.#db
+        .prepare(
+          "UPDATE vault_scripts SET failures = failures + 1, last_note = ?, updated_at = ? WHERE owner_id = ? AND site = ?",
+        )
+        .run(report.note.slice(0, 300) || null, now, this.#ownerId, report.site);
     }
   }
 
   forgetScript(site: string): boolean {
-    return Number(this.#db.prepare("DELETE FROM vault_scripts WHERE owner_id = ? AND site = ?").run(this.#ownerId, site).changes) > 0;
+    return (
+      Number(
+        this.#db.prepare("DELETE FROM vault_scripts WHERE owner_id = ? AND site = ?").run(this.#ownerId, site).changes,
+      ) > 0
+    );
   }
 
   used(id: string): void {
-    this.#db.prepare("UPDATE vault_entries SET last_used_at = ? WHERE id = ? AND owner_id = ?").run(Date.now(), id, this.#ownerId);
+    this.#db
+      .prepare("UPDATE vault_entries SET last_used_at = ? WHERE id = ? AND owner_id = ?")
+      .run(Date.now(), id, this.#ownerId);
   }
 }
 
 /** What a sign-in attempt came to; never the account or the password. */
-export type VaultLoginResult = { ok: true; result: string; error?: string } | { ok: false; status: number; error: string; message: string };
+export type VaultLoginResult =
+  { ok: true; result: string; error?: string } | { ok: false; status: number; error: string; message: string };
 
 /** Sign in on a tab whose agent asked, with a saved account or with one the person just typed. */
 export async function vaultLogin(
@@ -274,10 +367,16 @@ export async function vaultLogin(
   tab: TabRecord,
   input: { entryId?: unknown; username?: unknown; password?: unknown; save?: unknown; method?: unknown },
 ): Promise<VaultLoginResult> {
-  const fail = (status: number, error: string, message: string): VaultLoginResult => ({ ok: false, status, error, message });
+  const fail = (status: number, error: string, message: string): VaultLoginResult => ({
+    ok: false,
+    status,
+    error,
+    message,
+  });
   if (!ctx.tabs || !ctx.vault) return fail(404, "not_found", t().http.vault.unavailable);
   const host = siteOfUrl(tab.url);
-  if (tab.request?.kind !== "login" || tab.holder !== "ai" || !host) return fail(409, "no_request", t().http.vault.noRequest);
+  if (tab.request?.kind !== "login" || tab.holder !== "ai" || !host)
+    return fail(409, "no_request", t().http.vault.noRequest);
   let username: string;
   let password = "";
   let method: VaultMethod = "password";
@@ -300,23 +399,39 @@ export async function vaultLogin(
     username = typeof input.username === "string" ? input.username.trim().slice(0, 200) : "";
     if (input.save !== false) {
       const same = ctx.vault.matching(host).find((e) => e.method === "google" && e.site === host);
-      entryId = same ? ctx.vault.update(same.id, { username })!.id : ctx.vault.create({ site: host, method, username }).id;
+      entryId = same
+        ? ctx.vault.update(same.id, { username })!.id
+        : ctx.vault.create({ site: host, method, username }).id;
     }
   } else {
-    if (typeof input.username !== "string" || typeof input.password !== "string" || !input.password) return fail(400, "bad_request", t().http.vault.credentialsRequired);
+    if (typeof input.username !== "string" || typeof input.password !== "string" || !input.password)
+      return fail(400, "bad_request", t().http.vault.credentialsRequired);
     username = input.username.trim();
     password = input.password;
     if (input.save !== false) {
       const same = ctx.vault.matching(host).find((e) => e.method === "password" && e.username === username);
-      entryId = same ? ctx.vault.update(same.id, { password })!.id : ctx.vault.create({ site: host, username, password }).id;
+      entryId = same
+        ? ctx.vault.update(same.id, { password })!.id
+        : ctx.vault.create({ site: host, username, password }).id;
     }
   }
   // The agent's own steps travel with its request; otherwise the steps that worked on this site last time.
   const kept = method === "password" && !tab.request?.steps ? ctx.vault.script(host) : null;
-  const out = await ctx.tabs.login(tab.key, tab.id, method === "google" ? { site: host, method, username } : { site: host, username, password, ...(kept ? { steps: kept.steps, startUrl: kept.startUrl } : {}) });
-  if (out.status !== 200) return fail(out.status, String(out.body.error ?? "failed"), String(out.body.message ?? t().http.vault.fillFailed));
+  const out = await ctx.tabs.login(
+    tab.key,
+    tab.id,
+    method === "google"
+      ? { site: host, method, username }
+      : { site: host, username, password, ...(kept ? { steps: kept.steps, startUrl: kept.startUrl } : {}) },
+  );
+  if (out.status !== 200)
+    return fail(out.status, String(out.body.error ?? "failed"), String(out.body.message ?? t().http.vault.fillFailed));
   if (entryId && (out.body.result === "submitted" || out.body.result === "google")) ctx.vault.used(entryId);
-  return { ok: true, result: String(out.body.result ?? ""), ...(typeof out.body.error === "string" ? { error: out.body.error } : {}) };
+  return {
+    ok: true,
+    result: String(out.body.result ?? ""),
+    ...(typeof out.body.error === "string" ? { error: out.body.error } : {}),
+  };
 }
 
 /**
@@ -326,7 +441,11 @@ export async function vaultLogin(
  * Until then the request is the vault's, not the person's: `ctx.vaultSigningIn`
  * says so, and the console and notifications do not ask the person for it.
  */
-export function startVaultAutofill(ctx: AppContext, intervalMs = 2500, maxTries = 3): { stop(): void; tick(): Promise<void> } {
+export function startVaultAutofill(
+  ctx: AppContext,
+  intervalMs = 2500,
+  maxTries = 3,
+): { stop(): void; tick(): Promise<void> } {
   const seen = new Set<string>();
   const reported = new Set<string>();
   /** tab:site -> automatic tries; the agent revises its steps between them, the person decides after. */
@@ -377,5 +496,11 @@ export function startVaultAutofill(ctx: AppContext, intervalMs = 2500, maxTries 
   };
   const timer = setInterval(() => void tick(), intervalMs);
   timer.unref?.();
-  return { tick, stop: () => { clearInterval(timer); if (ctx.vaultSigningIn === signingIn) ctx.vaultSigningIn = undefined; } };
+  return {
+    tick,
+    stop: () => {
+      clearInterval(timer);
+      if (ctx.vaultSigningIn === signingIn) ctx.vaultSigningIn = undefined;
+    },
+  };
 }

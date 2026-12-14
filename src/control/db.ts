@@ -10,7 +10,8 @@ export const SCHEMA_VERSION = 1;
 export const PLACEHOLDER_EMAIL_DOMAIN = "personalagent.example";
 
 /** A random version-4 UUID, made by SQLite itself (so a trigger can give one to every new row). */
-const UUID_SQL = "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||substr('89ab',1+(abs(random())%4),1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
+const UUID_SQL =
+  "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||substr('89ab',1+(abs(random())%4),1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
 
 /**
  * A knowledge base's tables (docs/TASK-KB.md): in every account's database for its personal
@@ -602,7 +603,7 @@ export function openDb(dbPath: string): Db {
  */
 function migrate(db: Db): void {
   const users = db.prepare("PRAGMA table_info(owners)").all() as Array<{ name: string }>;
-  if (!users.some(c => c.name === "role")) {
+  if (!users.some((c) => c.name === "role")) {
     db.exec("ALTER TABLE owners ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner','member'))");
     db.exec("UPDATE owners SET role='owner' WHERE id='owner_1'");
   }
@@ -610,8 +611,9 @@ function migrate(db: Db): void {
   // creates by name) get `<username>@personalagent.example`, flagged as a placeholder the person never sees;
   // the trigger fills it in for every insert that names no email, so no insert site can forget it.
   // The placeholder keeps the username's case: usernames are unique, so placeholders never collide.
-  if (!users.some(c => c.name === "email")) db.exec("ALTER TABLE owners ADD COLUMN email TEXT");
-  if (!users.some(c => c.name === "email_placeholder")) db.exec("ALTER TABLE owners ADD COLUMN email_placeholder INTEGER NOT NULL DEFAULT 0");
+  if (!users.some((c) => c.name === "email")) db.exec("ALTER TABLE owners ADD COLUMN email TEXT");
+  if (!users.some((c) => c.name === "email_placeholder"))
+    db.exec("ALTER TABLE owners ADD COLUMN email_placeholder INTEGER NOT NULL DEFAULT 0");
   db.exec(`UPDATE owners SET email=username||'@${PLACEHOLDER_EMAIL_DOMAIN}',email_placeholder=1 WHERE email IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_owners_email ON owners(email);
 CREATE TRIGGER IF NOT EXISTS owners_placeholder_email AFTER INSERT ON owners WHEN NEW.email IS NULL BEGIN
@@ -619,34 +621,51 @@ CREATE TRIGGER IF NOT EXISTS owners_placeholder_email AFTER INSERT ON owners WHE
 END;`);
   // Each account's public id (a UUID): the only thing besides its nickname that a sharepage it signs in to learns.
   // Filled for existing accounts here and by a trigger for every new one, as the placeholder email is.
-  if (!users.some(c => c.name === "public_id")) db.exec("ALTER TABLE owners ADD COLUMN public_id TEXT");
+  if (!users.some((c) => c.name === "public_id")) db.exec("ALTER TABLE owners ADD COLUMN public_id TEXT");
   db.exec(`UPDATE owners SET public_id=${UUID_SQL} WHERE public_id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_owners_public_id ON owners(public_id);
 CREATE TRIGGER IF NOT EXISTS owners_public_id AFTER INSERT ON owners WHEN NEW.public_id IS NULL BEGIN
   UPDATE owners SET public_id=${UUID_SQL} WHERE id=NEW.id;
 END;`);
   const taskColumns = db.prepare("PRAGMA table_info(tasks)").all() as Array<{ name: string }>;
-  if (!taskColumns.some(c => c.name === "execution_conversation_id")) db.exec("ALTER TABLE tasks ADD COLUMN execution_conversation_id TEXT REFERENCES conversations(id)");
-  if (!taskColumns.some(c => c.name === "merged_into")) db.exec("ALTER TABLE tasks ADD COLUMN merged_into TEXT REFERENCES tasks(id)");
-  if (!taskColumns.some(c => c.name === "schedule_id")) db.exec("ALTER TABLE tasks ADD COLUMN schedule_id TEXT");
+  if (!taskColumns.some((c) => c.name === "execution_conversation_id"))
+    db.exec("ALTER TABLE tasks ADD COLUMN execution_conversation_id TEXT REFERENCES conversations(id)");
+  if (!taskColumns.some((c) => c.name === "merged_into"))
+    db.exec("ALTER TABLE tasks ADD COLUMN merged_into TEXT REFERENCES tasks(id)");
+  if (!taskColumns.some((c) => c.name === "schedule_id")) db.exec("ALTER TABLE tasks ADD COLUMN schedule_id TEXT");
   // The console the message was typed in (x-client-platform: ios, android, mac, pwa, web), for the turn's environment brief (envs/policy.ts).
-  if (!taskColumns.some(c => c.name === "client_platform")) db.exec("ALTER TABLE tasks ADD COLUMN client_platform TEXT");
+  if (!taskColumns.some((c) => c.name === "client_platform"))
+    db.exec("ALTER TABLE tasks ADD COLUMN client_platform TEXT");
   const scheduleColumns = db.prepare("PRAGMA table_info(schedules)").all() as Array<{ name: string }>;
-  if (!scheduleColumns.some(c => c.name === "builtin")) db.exec("ALTER TABLE schedules ADD COLUMN builtin TEXT");
+  if (!scheduleColumns.some((c) => c.name === "builtin")) db.exec("ALTER TABLE schedules ADD COLUMN builtin TEXT");
   // A schedule's condition (scheduleCondition.ts) and how its last check went.
-  if (!scheduleColumns.some(c => c.name === "condition_json")) db.exec("ALTER TABLE schedules ADD COLUMN condition_json TEXT");
-  if (!scheduleColumns.some(c => c.name === "last_check_json")) db.exec("ALTER TABLE schedules ADD COLUMN last_check_json TEXT");
+  if (!scheduleColumns.some((c) => c.name === "condition_json"))
+    db.exec("ALTER TABLE schedules ADD COLUMN condition_json TEXT");
+  if (!scheduleColumns.some((c) => c.name === "last_check_json"))
+    db.exec("ALTER TABLE schedules ADD COLUMN last_check_json TEXT");
   // Why a schedule paused itself ('failures': its runs kept ending unfinished), and since when its runs count towards that.
-  if (!scheduleColumns.some(c => c.name === "paused_for")) db.exec("ALTER TABLE schedules ADD COLUMN paused_for TEXT");
-  if (!scheduleColumns.some(c => c.name === "streak_from")) db.exec("ALTER TABLE schedules ADD COLUMN streak_from INTEGER NOT NULL DEFAULT 0");
+  if (!scheduleColumns.some((c) => c.name === "paused_for"))
+    db.exec("ALTER TABLE schedules ADD COLUMN paused_for TEXT");
+  if (!scheduleColumns.some((c) => c.name === "streak_from"))
+    db.exec("ALTER TABLE schedules ADD COLUMN streak_from INTEGER NOT NULL DEFAULT 0");
   const vaultColumns = db.prepare("PRAGMA table_info(vault_entries)").all() as Array<{ name: string }>;
-  if (!vaultColumns.some(c => c.name === "method")) db.exec("ALTER TABLE vault_entries ADD COLUMN method TEXT NOT NULL DEFAULT 'password' CHECK (method IN ('password','google'))");
+  if (!vaultColumns.some((c) => c.name === "method"))
+    db.exec(
+      "ALTER TABLE vault_entries ADD COLUMN method TEXT NOT NULL DEFAULT 'password' CHECK (method IN ('password','google'))",
+    );
   // Where a claim's evidence came from: a task (the original), or in a shared library also a member's own words.
   // What a device link is: the Mac app (its phones, Chrome, terminal), the iPhone app (iosDevice.ts) or the Android app (docs/EXEC-ENVS.md).
   const linkColumns = db.prepare("PRAGMA table_info(device_links)").all() as Array<{ name: string }>;
-  if (!linkColumns.some(c => c.name === "kind")) db.exec("ALTER TABLE device_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'mac' CHECK (kind IN ('mac','ios','android'))");
+  if (!linkColumns.some((c) => c.name === "kind"))
+    db.exec(
+      "ALTER TABLE device_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'mac' CHECK (kind IN ('mac','ios','android'))",
+    );
   // A table from before Android links: SQLite cannot change a CHECK, so the table is copied into one that allows it.
-  const linkSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='device_links'").get() as { sql: string } | undefined)?.sql ?? "";
+  const linkSql =
+    (
+      db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='device_links'").get() as
+        { sql: string } | undefined
+    )?.sql ?? "";
   if (linkSql.includes("CHECK (kind IN ('mac','ios'))")) {
     db.exec(`BEGIN;
       CREATE TABLE device_links_android (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES owners(id), token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, last_seen_at INTEGER, kind TEXT NOT NULL DEFAULT 'mac' CHECK (kind IN ('mac','ios','android')));
@@ -657,15 +676,21 @@ END;`);
       COMMIT;`);
   }
   const kbSourceColumns = db.prepare("PRAGMA table_info(kb_sources)").all() as Array<{ name: string }>;
-  if (!kbSourceColumns.some(c => c.name === "kind")) db.exec("ALTER TABLE kb_sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'task'");
-  if (!kbSourceColumns.some(c => c.name === "contributor")) db.exec("ALTER TABLE kb_sources ADD COLUMN contributor TEXT");
+  if (!kbSourceColumns.some((c) => c.name === "kind"))
+    db.exec("ALTER TABLE kb_sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'task'");
+  if (!kbSourceColumns.some((c) => c.name === "contributor"))
+    db.exec("ALTER TABLE kb_sources ADD COLUMN contributor TEXT");
   const recallColumns = db.prepare("PRAGMA table_info(recall_events)").all() as Array<{ name: string }>;
-  if (!recallColumns.some(c => c.name === "fail_reason")) db.exec("ALTER TABLE recall_events ADD COLUMN fail_reason TEXT");
-  if (!recallColumns.some(c => c.name === "repairs_json")) db.exec("ALTER TABLE recall_events ADD COLUMN repairs_json TEXT NOT NULL DEFAULT '[]'");
-  if (!recallColumns.some(c => c.name === "jev_json")) db.exec("ALTER TABLE recall_events ADD COLUMN jev_json TEXT");
-  if (!recallColumns.some(c => c.name === "steps_json")) db.exec("ALTER TABLE recall_events ADD COLUMN steps_json TEXT");
+  if (!recallColumns.some((c) => c.name === "fail_reason"))
+    db.exec("ALTER TABLE recall_events ADD COLUMN fail_reason TEXT");
+  if (!recallColumns.some((c) => c.name === "repairs_json"))
+    db.exec("ALTER TABLE recall_events ADD COLUMN repairs_json TEXT NOT NULL DEFAULT '[]'");
+  if (!recallColumns.some((c) => c.name === "jev_json")) db.exec("ALTER TABLE recall_events ADD COLUMN jev_json TEXT");
+  if (!recallColumns.some((c) => c.name === "steps_json"))
+    db.exec("ALTER TABLE recall_events ADD COLUMN steps_json TEXT");
   const columns = (db.prepare("PRAGMA table_info(turns)").all() as Array<{ name: string }>).map((c) => c.name);
-  if (!columns.includes("browser_required")) db.exec("ALTER TABLE turns ADD COLUMN browser_required INTEGER NOT NULL DEFAULT 1");
+  if (!columns.includes("browser_required"))
+    db.exec("ALTER TABLE turns ADD COLUMN browser_required INTEGER NOT NULL DEFAULT 1");
   if (!columns.includes("model")) {
     db.exec("ALTER TABLE turns ADD COLUMN model TEXT");
   }
@@ -681,7 +706,8 @@ END;`);
   // Accounts without a language once defaulted to Simplified Chinese, and now to English: those that already
   // have tasks keep the language they have been answered in. Checked once, so a later account is never assigned it.
   if (getMeta(db, "account.locale.legacy_checked") === null) {
-    if (getMeta(db, "account.locale") === null && db.prepare("SELECT 1 FROM tasks LIMIT 1").get()) setMeta(db, "account.locale", "zh-CN");
+    if (getMeta(db, "account.locale") === null && db.prepare("SELECT 1 FROM tasks LIMIT 1").get())
+      setMeta(db, "account.locale", "zh-CN");
     setMeta(db, "account.locale.legacy_checked", "1");
   }
   // A single-slot mirror of the running turn that nothing read; `turns` is the record.

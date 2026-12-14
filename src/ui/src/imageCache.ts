@@ -47,7 +47,12 @@ function fetchImage(src: ImageSource, replace: (url: string) => void): Promise<s
     void touchImage(kept.meta);
     if (!web || Date.now() - kept.meta.savedAt >= WEB_KEEP_MS) {
       // A changed web picture is kept for the next opening; swapping it now would only flicker.
-      void download(src, kept.meta.etag).then((blob) => { if (blob && !web) replace(URL.createObjectURL(blob)); }, () => undefined);
+      void download(src, kept.meta.etag).then(
+        (blob) => {
+          if (blob && !web) replace(URL.createObjectURL(blob));
+        },
+        () => undefined,
+      );
     }
     return kept.url();
   })();
@@ -56,7 +61,10 @@ function fetchImage(src: ImageSource, replace: (url: string) => void): Promise<s
 /** A picture's bytes from the server, kept on the device; null when the kept version is still current. */
 async function download(src: ImageSource, known: string | null): Promise<Blob | null> {
   const web = !src.startsWith("/");
-  const res = await fetch(web ? api.webImageUrl(src) : `${api.documentImageUrl(src)}${known ? `&known=${encodeURIComponent(known)}` : ""}`, { credentials: API_CREDENTIALS });
+  const res = await fetch(
+    web ? api.webImageUrl(src) : `${api.documentImageUrl(src)}${known ? `&known=${encodeURIComponent(known)}` : ""}`,
+    { credentials: API_CREDENTIALS },
+  );
   if (known && res.status === 304) return null;
   if (res.status === 404) void dropImage(src);
   if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) throw new Error("unavailable");
@@ -86,12 +94,25 @@ export function cachedImage(src: ImageSource | null): string | null {
  * from the device turns out to be out of date. Call the returned release when it
  * is no longer shown; the URL stays cached for the next one.
  */
-export function holdImage(src: ImageSource, changed?: (url: string) => void): { promise: Promise<string>; release: () => void } {
+export function holdImage(
+  src: ImageSource,
+  changed?: (url: string) => void,
+): { promise: Promise<string>; release: () => void } {
   let entry = entries.get(src);
   if (!entry) {
-    const created: Entry = { promise: Promise.resolve(""), url: null, failed: false, refs: 0, used: 0, listeners: new Set() };
+    const created: Entry = {
+      promise: Promise.resolve(""),
+      url: null,
+      failed: false,
+      refs: 0,
+      used: 0,
+      listeners: new Set(),
+    };
     created.promise = fetchImage(src, (url) => {
-      if (entries.get(src) !== created) { URL.revokeObjectURL(url); return; }
+      if (entries.get(src) !== created) {
+        URL.revokeObjectURL(url);
+        return;
+      }
       const old = created.url;
       created.url = url;
       created.promise = Promise.resolve(url);
@@ -99,8 +120,16 @@ export function holdImage(src: ImageSource, changed?: (url: string) => void): { 
       if (old) URL.revokeObjectURL(old);
     });
     created.promise.then(
-      (url) => { created.url = url; evict(); },
-      () => { created.failed = true; window.setTimeout(() => { if (entries.get(src) === created) entries.delete(src); }, RETRY_MS); },
+      (url) => {
+        created.url = url;
+        evict();
+      },
+      () => {
+        created.failed = true;
+        window.setTimeout(() => {
+          if (entries.get(src) === created) entries.delete(src);
+        }, RETRY_MS);
+      },
     );
     entries.set(src, created);
     entry = created;

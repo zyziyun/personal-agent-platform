@@ -1,4 +1,4 @@
-import type { common as zh } from '../zh/common';
+import type { common as zh } from "../zh/common";
 export const common: typeof zh = {
   cancel: "取消",
   close: "關閉",

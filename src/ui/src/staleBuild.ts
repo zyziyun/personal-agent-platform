@@ -15,11 +15,30 @@ export function behindSince(kept: Behind | null, mine: string, now: number): Beh
   return kept && kept.build === mine && kept.since <= now ? kept : { build: mine, since: now };
 }
 
-const keep = (value: Behind | null) => { try { if (value) localStorage.setItem(KEY, JSON.stringify(value)); else localStorage.removeItem(KEY); } catch { /* not kept */ } };
-const kept = (): Behind | null => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return typeof v?.build === "string" && typeof v?.since === "number" ? v : null; } catch { return null; } };
+const keep = (value: Behind | null) => {
+  try {
+    if (value) localStorage.setItem(KEY, JSON.stringify(value));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* not kept */
+  }
+};
+const kept = (): Behind | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    return typeof v?.build === "string" && typeof v?.since === "number" ? v : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Nothing would be lost by loading the page again: nothing being typed (a message, or a sign-in form), sending or left unsent. */
-const idle = () => ![...document.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>("textarea, .login input:not([type=hidden]):not([type=checkbox])")].some((box) => box.value.trim()) && !document.querySelector(".outgoing-state");
+const idle = () =>
+  ![
+    ...document.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>(
+      "textarea, .login input:not([type=hidden]):not([type=checkbox])",
+    ),
+  ].some((box) => box.value.trim()) && !document.querySelector(".outgoing-state");
 /** Signed out (the sign-in or registration page): an old page here may lack a step the server now asks for, such as the email code. */
 const signedOut = () => !!document.querySelector(".login");
 
@@ -42,14 +61,22 @@ export async function checkBuild(load: () => boolean, signedOutNow = false): Pro
   if (!response?.ok) return;
   const deployed = /\/assets\/(index-[^"'\s/]+)\.js/.exec(await response.text())?.[1];
   if (!deployed) return;
-  if (deployed === mine) { keep(null); return; }
+  if (deployed === mine) {
+    keep(null);
+    return;
+  }
   const now = Date.now();
   const behind = behindSince(kept(), mine, now);
   keep(behind);
   const switching = (signedOutNow || signedOut() || now - behind.since > STALE_SWITCH_MS) && idle();
   if (!reported.has(deployed) || switching) {
     reported.add(deployed);
-    track("stale_build", { build: mine, deployed, behind_min: Math.round((now - behind.since) / 60_000), switched: switching });
+    track("stale_build", {
+      build: mine,
+      deployed,
+      behind_min: Math.round((now - behind.since) / 60_000),
+      switched: switching,
+    });
   }
   if (switching) load();
 }

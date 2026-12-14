@@ -76,10 +76,13 @@ export const app = {
   },
   iphone: {
     label: "iPhone 能力",
-    description: "让 AI 按你的要求使用这台 iPhone 上的相册、提醒事项和日历。只给当前登录的账号，Personal Agent App 开着时才能用。",
-    descriptionWeb: "在 iPhone 上的 Personal Agent App 里打开后，AI 可以按你的要求使用那台 iPhone 的相册、提醒事项和日历。这里列出你连接过的 iPhone。",
+    description:
+      "让 AI 按你的要求使用这台 iPhone 上的相册、提醒事项和日历。只给当前登录的账号，Personal Agent App 开着时才能用。",
+    descriptionWeb:
+      "在 iPhone 上的 Personal Agent App 里打开后，AI 可以按你的要求使用那台 iPhone 的相册、提醒事项和日历。这里列出你连接过的 iPhone。",
     browser: "浏览器和 App 的文件夹",
-    browserHint: "AI 打开的网页显示在 App 里，你随时能看到、能关掉；下单、付款这类操作前会先问你。文件夹也在「文件」App 里",
+    browserHint:
+      "AI 打开的网页显示在 App 里，你随时能看到、能关掉；下单、付款这类操作前会先问你。文件夹也在「文件」App 里",
     abilities: { photos: "相册", reminders: "提醒事项", calendar: "日历" },
     hints: {
       photos: "查找照片，把用到的几张缩小后交给 AI，不会上传整个相册",
@@ -94,7 +97,13 @@ export const app = {
       notDetermined: "打开时系统会询问",
     },
     openSettings: "去设置开启",
-    state: { off: "未连接", connecting: "正在连接", online: "已连接", offline: "已断开，App 回到前台时会重连", revoked: "已移除" },
+    state: {
+      off: "未连接",
+      connecting: "正在连接",
+      online: "已连接",
+      offline: "已断开，App 回到前台时会重连",
+      revoked: "已移除",
+    },
     background: "Personal Agent App 退到后台或关闭时，AI 用不到这台 iPhone。",
     separator: "、",
     unnamed: "未命名的 iPhone",
@@ -108,8 +117,10 @@ export const app = {
   },
   android: {
     label: "Android 手机",
-    description: "打开后，AI 可以按你的要求用这台手机上的浏览器打开网页，并在 Personal Agent App 自己的文件夹里存取文件。只给当前登录的账号。",
-    descriptionWeb: "在 Android 手机上的 Personal Agent App 里打开后，AI 可以按你的要求用那台手机的浏览器，并在 App 的文件夹里存取文件。这里列出你连接过的 Android 手机。",
+    description:
+      "打开后，AI 可以按你的要求用这台手机上的浏览器打开网页，并在 Personal Agent App 自己的文件夹里存取文件。只给当前登录的账号。",
+    descriptionWeb:
+      "在 Android 手机上的 Personal Agent App 里打开后，AI 可以按你的要求用那台手机的浏览器，并在 App 的文件夹里存取文件。这里列出你连接过的 Android 手机。",
     toggle: "让 AI 使用这台手机的浏览器和 App 的文件夹",
     hint: "AI 打开的网页显示在 App 里，你随时能看到、能关掉；下单、付款这类操作前会先问你",
     abilities: { photos: "相册", calendar: "日历" },
@@ -126,16 +137,30 @@ export const app = {
     photoAlt: "分享给 AI 的照片",
     videoAlt: "分享给 AI 的视频",
     filesApp: "App 的文件夹也在手机自带的「文件」App 里，名称是 Personal Agent。",
-    state: { off: "未连接", connecting: "正在连接", online: "已连接", offline: "已断开，App 回到屏幕上时会重连", revoked: "已移除" },
+    state: {
+      off: "未连接",
+      connecting: "正在连接",
+      online: "已连接",
+      offline: "已断开，App 回到屏幕上时会重连",
+      revoked: "已移除",
+    },
     foreground: "Personal Agent App 开在屏幕上时才能用；退到后台或关闭时，AI 用不到这台手机。",
     control: {
       title: "其他 App 和屏幕",
-      description: "配对一次后，AI 可以按你的要求打开这台手机上的其他 App、看屏幕、点按和输入，App 退到后台也能用。运行时通知栏一直有提示，点「停止」随时结束；密码由你自己输入。需要 Android 11 及以上。",
-      steps: "先在「设置 → 关于手机」连点 7 次版本号，打开开发者选项。点「配对」后会打开开发者选项：打开「无线调试」，点「使用配对码配对设备」，再在通知里点「输入配对码」，填入六位数字。",
+      description:
+        "配对一次后，AI 可以按你的要求打开这台手机上的其他 App、看屏幕、点按和输入，App 退到后台也能用。运行时通知栏一直有提示，点「停止」随时结束；密码由你自己输入。需要 Android 11 及以上。",
+      steps:
+        "先在「设置 → 关于手机」连点 7 次版本号，打开开发者选项。点「配对」后会打开开发者选项：打开「无线调试」，点「使用配对码配对设备」，再在通知里点「输入配对码」，填入六位数字。",
       pair: "配对",
       start: "开始",
       stop: "停止",
-      state: { off: "未配对", pairing: "等你在通知里填入配对码", connecting: "正在连接", running: "运行中：AI 可以使用其他 App 和屏幕", stopped: "已停止" },
+      state: {
+        off: "未配对",
+        pairing: "等你在通知里填入配对码",
+        connecting: "正在连接",
+        running: "运行中：AI 可以使用其他 App 和屏幕",
+        stopped: "已停止",
+      },
       errors: {
         code: "配对码是六位数字，请重新填写",
         pairing: "配对没有成功：请重新打开配对对话框，填入新的配对码",
@@ -164,7 +189,8 @@ export const app = {
   },
   debug: {
     title: "调试模式",
-    description: "打开后，主会话里每条消息下方多一个“派单日志”按钮，可以看到这条消息是怎样分配的：主会话时间线、候选任务、Jev 的判断、派单器每一轮的提示词和回答、最终计划。只在当前浏览器生效。",
+    description:
+      "打开后，主会话里每条消息下方多一个“派单日志”按钮，可以看到这条消息是怎样分配的：主会话时间线、候选任务、Jev 的判断、派单器每一轮的提示词和回答、最终计划。只在当前浏览器生效。",
     on: "已开启",
     off: "已关闭",
   },
@@ -179,7 +205,8 @@ export const app = {
     noArchived: "没有已归档的会话。",
     noConversations: "还没有会话，点击上面的按钮开始。",
     agentNotReady: "智能体未就绪",
-    hostAuthError: (error: string | null) => `宿主机 Codex 登录异常：${error ?? "未知原因"}。请在 Mac 上重新运行 codex login。`,
+    hostAuthError: (error: string | null) =>
+      `宿主机 Codex 登录异常：${error ?? "未知原因"}。请在 Mac 上重新运行 codex login。`,
     sandboxNotReady: "沙箱容器未就绪，正在尝试恢复；工作区功能可能暂不可用。",
     sessionNotReady: (error: string | null) => `智能体会话未就绪：${error ?? "正在启动"}`,
     emptyTitle: "还没有会话",

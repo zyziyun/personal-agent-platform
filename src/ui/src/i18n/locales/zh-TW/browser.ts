@@ -1,4 +1,4 @@
-import type { browser as zh } from '../zh/browser';
+import type { browser as zh } from "../zh/browser";
 export const browser: typeof zh = {
   status: {
     fallback: "瀏覽器狀態",

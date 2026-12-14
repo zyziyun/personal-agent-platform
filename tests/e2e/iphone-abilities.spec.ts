@@ -11,12 +11,21 @@ async function mockLinks(page: Page, links: Link[], envs = false) {
     const url = new URL(req.url());
     calls.push(`${req.method()} ${url.pathname}${url.search}${req.method() === "POST" ? ` ${req.postData()}` : ""}`);
     if (req.method() === "POST") {
-      const link = { id: "dlink_ios", name: (req.postDataJSON() as { name: string }).name, createdAt: Date.now(), lastSeenAt: null, online: false };
+      const link = {
+        id: "dlink_ios",
+        name: (req.postDataJSON() as { name: string }).name,
+        createdAt: Date.now(),
+        lastSeenAt: null,
+        online: false,
+      };
       links.unshift(link);
       return route.fulfill({ json: { link, token: `dl_${"t".repeat(43)}` } });
     }
     if (req.method() === "DELETE") {
-      links.splice(links.findIndex((l) => l.id === url.pathname.split("/").pop()), 1);
+      links.splice(
+        links.findIndex((l) => l.id === url.pathname.split("/").pop()),
+        1,
+      );
       return route.fulfill({ json: { ok: true } });
     }
     return route.fulfill({ json: { links: url.searchParams.get("kind") === "ios" ? links : [], envs } });
@@ -26,39 +35,65 @@ async function mockLinks(page: Page, links: Link[], envs = false) {
 
 /** The configuration page, and with `entry` its iPhone page (offered inside the app, or once an iPhone is linked). */
 async function openSettings(page: Page, mobile: boolean, entry = true) {
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }),
+  );
   await page.goto("/");
   if (mobile) await page.getByRole("button", { name: "打开导航" }).click();
   await page.locator(".sidebar-foot button", { hasText: "配置" }).click();
   if (entry) await openSettingsEntry(page, "iPhone 能力");
 }
 
-test("inside the iPhone app, each ability is switched on there: iOS asks, the first one links this iPhone, the last one off removes it", async ({ page }, info) => {
+test("inside the iPhone app, each ability is switched on there: iOS asks, the first one links this iPhone, the last one off removes it", async ({
+  page,
+}, info) => {
   // The app's handler (DeviceTools.swift): records what the console sends and answers with its state.
   // Photos will be allowed for a selection; Reminders were refused in iOS Settings before.
   await page.addInitScript(() => {
     const sent: Array<Record<string, unknown>> = [];
     (window as unknown as { __sent: typeof sent }).__sent = sent;
     const state = {
-      linked: false, linkId: null as string | null, state: "off", name: "Alex's iPhone",
-      abilities: { photos: { enabled: false, permission: "notDetermined" }, reminders: { enabled: false, permission: "denied" }, calendar: { enabled: false, permission: "notDetermined" } } as Record<string, { enabled: boolean; permission: string }>,
+      linked: false,
+      linkId: null as string | null,
+      state: "off",
+      name: "Alex's iPhone",
+      abilities: {
+        photos: { enabled: false, permission: "notDetermined" },
+        reminders: { enabled: false, permission: "denied" },
+        calendar: { enabled: false, permission: "notDetermined" },
+      } as Record<string, { enabled: boolean; permission: string }>,
     };
-    (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { paDeviceTools: { postMessage: async (raw: string) => {
-      const msg = JSON.parse(raw) as { type: string; ability?: string; token?: string; linkId?: string; account?: string | null };
-      sent.push(msg);
-      const a = msg.ability ? state.abilities[msg.ability]! : null;
-      if (msg.type === "enable" && a) {
-        if (a.permission === "notDetermined") a.permission = msg.ability === "photos" ? "limited" : "authorized";
-        a.enabled = a.permission === "authorized" || a.permission === "limited";
-      }
-      if (msg.type === "disable" && a) a.enabled = false;
-      if (msg.type === "link") {
-        Object.assign(state, { linked: true, linkId: msg.linkId, state: "connecting" });
-        setTimeout(() => { state.state = "online"; window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) })); }, 50);
-      }
-      if (msg.type === "unlink") Object.assign(state, { linked: false, linkId: null, state: "off" });
-      return JSON.stringify(state);
-    } } } };
+    (window as unknown as { webkit: unknown }).webkit = {
+      messageHandlers: {
+        paDeviceTools: {
+          postMessage: async (raw: string) => {
+            const msg = JSON.parse(raw) as {
+              type: string;
+              ability?: string;
+              token?: string;
+              linkId?: string;
+              account?: string | null;
+            };
+            sent.push(msg);
+            const a = msg.ability ? state.abilities[msg.ability]! : null;
+            if (msg.type === "enable" && a) {
+              if (a.permission === "notDetermined") a.permission = msg.ability === "photos" ? "limited" : "authorized";
+              a.enabled = a.permission === "authorized" || a.permission === "limited";
+            }
+            if (msg.type === "disable" && a) a.enabled = false;
+            if (msg.type === "link") {
+              Object.assign(state, { linked: true, linkId: msg.linkId, state: "connecting" });
+              setTimeout(() => {
+                state.state = "online";
+                window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) }));
+              }, 50);
+            }
+            if (msg.type === "unlink") Object.assign(state, { linked: false, linkId: null, state: "off" });
+            return JSON.stringify(state);
+          },
+        },
+      },
+    };
   });
   await mockConsole(page, { conversations: [] });
   const calls = await mockLinks(page, []);
@@ -83,7 +118,12 @@ test("inside the iPhone app, each ability is switched on there: iOS asks, the fi
   await expect(card).toContainText("只允许了部分照片");
   await expect(card).toContainText("已连接");
   expect(calls).toContain(`POST /api/device-links ${JSON.stringify({ name: "Alex's iPhone", kind: "ios" })}`);
-  expect(await sent()).toContainEqual({ type: "link", token: `dl_${"t".repeat(43)}`, linkId: "dlink_ios", account: "owner" });
+  expect(await sent()).toContainEqual({
+    type: "link",
+    token: `dl_${"t".repeat(43)}`,
+    linkId: "dlink_ios",
+    account: "owner",
+  });
   // This iPhone is not listed again as another one.
   await expect(card.getByRole("button", { name: "移除" })).toHaveCount(0);
 
@@ -102,24 +142,45 @@ test("inside the iPhone app, each ability is switched on there: iOS asks, the fi
   await expect(card).not.toContainText("已连接");
 });
 
-test("an app with its own browser has a switch for it: on links this iPhone with nothing else on, off removes it", async ({ page }, info) => {
+test("an app with its own browser has a switch for it: on links this iPhone with nothing else on, off removes it", async ({
+  page,
+}, info) => {
   // The 0.1.5 app (docs/EXEC-ENVS.md) says its version; the account has the execution environments.
   await page.addInitScript(() => {
     const sent: Array<Record<string, unknown>> = [];
     (window as unknown as { __sent: typeof sent }).__sent = sent;
-    const off = () => ({ photos: { enabled: false, permission: "notDetermined" }, reminders: { enabled: false, permission: "notDetermined" }, calendar: { enabled: false, permission: "notDetermined" } }) as Record<string, { enabled: boolean; permission: string }>;
-    const state = { linked: false, linkId: null as string | null, state: "off", name: "Alex's iPhone", app: "0.1.5", abilities: off() };
-    (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { paDeviceTools: { postMessage: async (raw: string) => {
-      const msg = JSON.parse(raw) as { type: string; ability?: string; linkId?: string };
-      sent.push(msg);
-      const a = msg.ability ? state.abilities[msg.ability]! : null;
-      if (msg.type === "enable" && a) Object.assign(a, { enabled: true, permission: "authorized" });
-      if (msg.type === "disable" && a) a.enabled = false;
-      if (msg.type === "link") Object.assign(state, { linked: true, linkId: msg.linkId, state: "online" });
-      // The app forgets everything with its link (Store.forget).
-      if (msg.type === "unlink") Object.assign(state, { linked: false, linkId: null, state: "off", abilities: off() });
-      return JSON.stringify(state);
-    } } } };
+    const off = () =>
+      ({
+        photos: { enabled: false, permission: "notDetermined" },
+        reminders: { enabled: false, permission: "notDetermined" },
+        calendar: { enabled: false, permission: "notDetermined" },
+      }) as Record<string, { enabled: boolean; permission: string }>;
+    const state = {
+      linked: false,
+      linkId: null as string | null,
+      state: "off",
+      name: "Alex's iPhone",
+      app: "0.1.5",
+      abilities: off(),
+    };
+    (window as unknown as { webkit: unknown }).webkit = {
+      messageHandlers: {
+        paDeviceTools: {
+          postMessage: async (raw: string) => {
+            const msg = JSON.parse(raw) as { type: string; ability?: string; linkId?: string };
+            sent.push(msg);
+            const a = msg.ability ? state.abilities[msg.ability]! : null;
+            if (msg.type === "enable" && a) Object.assign(a, { enabled: true, permission: "authorized" });
+            if (msg.type === "disable" && a) a.enabled = false;
+            if (msg.type === "link") Object.assign(state, { linked: true, linkId: msg.linkId, state: "online" });
+            // The app forgets everything with its link (Store.forget).
+            if (msg.type === "unlink")
+              Object.assign(state, { linked: false, linkId: null, state: "off", abilities: off() });
+            return JSON.stringify(state);
+          },
+        },
+      },
+    };
   });
   await mockConsole(page, { conversations: [] });
   const calls = await mockLinks(page, [], true);
@@ -137,7 +198,12 @@ test("an app with its own browser has a switch for it: on links this iPhone with
   await expect(browser).toBeChecked();
   await expect(card).toContainText("已连接");
   expect(calls).toContain(`POST /api/device-links ${JSON.stringify({ name: "Alex's iPhone", kind: "ios" })}`);
-  expect(await sent()).toContainEqual({ type: "link", token: `dl_${"t".repeat(43)}`, linkId: "dlink_ios", account: "owner" });
+  expect(await sent()).toContainEqual({
+    type: "link",
+    token: `dl_${"t".repeat(43)}`,
+    linkId: "dlink_ios",
+    account: "owner",
+  });
   await card.screenshot({ path: info.outputPath("iphone-browser-switch.png") });
 
   // An ability on and off again: the link stays, for the browser.
@@ -162,12 +228,27 @@ test("an app with its own browser has a switch for it: on links this iPhone with
   await expect(browser).toBeChecked();
 });
 
-for (const [why, app, envs] of [["an older app", "0.1.4", true], ["an account without the environments", "0.1.5", false]] as const) {
+for (const [why, app, envs] of [
+  ["an older app", "0.1.4", true],
+  ["an account without the environments", "0.1.5", false],
+] as const) {
   test(`no browser switch where it would do nothing: ${why}`, async ({ page }, info) => {
     await page.addInitScript((version) => {
-      const state = { linked: false, linkId: null, state: "off", name: "iPhone", app: version,
-        abilities: { photos: { enabled: false, permission: "notDetermined" }, reminders: { enabled: false, permission: "notDetermined" }, calendar: { enabled: false, permission: "notDetermined" } } };
-      (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { paDeviceTools: { postMessage: async () => JSON.stringify(state) } } };
+      const state = {
+        linked: false,
+        linkId: null,
+        state: "off",
+        name: "iPhone",
+        app: version,
+        abilities: {
+          photos: { enabled: false, permission: "notDetermined" },
+          reminders: { enabled: false, permission: "notDetermined" },
+          calendar: { enabled: false, permission: "notDetermined" },
+        },
+      };
+      (window as unknown as { webkit: unknown }).webkit = {
+        messageHandlers: { paDeviceTools: { postMessage: async () => JSON.stringify(state) } },
+      };
     }, app);
     await mockConsole(page, { conversations: [] });
     await mockLinks(page, [], envs);
@@ -178,10 +259,32 @@ for (const [why, app, envs] of [["an older app", "0.1.4", true], ["an account wi
   });
 }
 
-test("in a browser the card lists the iPhones the account linked, with what is on, and removes one", async ({ page }, info) => {
+test("in a browser the card lists the iPhones the account linked, with what is on, and removes one", async ({
+  page,
+}, info) => {
   await mockConsole(page, { conversations: [] });
-  const calls = await mockLinks(page, [{ id: "dlink_1", name: "Rui's iPhone", createdAt: Date.UTC(2026, 10, 1), lastSeenAt: Date.UTC(2026, 10, 3), online: true }]);
-  await page.route("**/api/ios-device", (r) => r.fulfill({ json: { linked: true, reachable: true, abilities: { photos: { enabled: true, permission: "authorized" }, reminders: { enabled: false, permission: "notDetermined" }, calendar: { enabled: true, permission: "authorized" } } } }));
+  const calls = await mockLinks(page, [
+    {
+      id: "dlink_1",
+      name: "Rui's iPhone",
+      createdAt: Date.UTC(2026, 10, 1),
+      lastSeenAt: Date.UTC(2026, 10, 3),
+      online: true,
+    },
+  ]);
+  await page.route("**/api/ios-device", (r) =>
+    r.fulfill({
+      json: {
+        linked: true,
+        reachable: true,
+        abilities: {
+          photos: { enabled: true, permission: "authorized" },
+          reminders: { enabled: false, permission: "notDetermined" },
+          calendar: { enabled: true, permission: "authorized" },
+        },
+      },
+    }),
+  );
   await openSettings(page, info.project.name.startsWith("mobile"));
   const card = page.getByRole("region", { name: "iPhone 能力" });
   await expect(card).toContainText("在 iPhone 上的 Personal Agent App 里打开后");
@@ -202,7 +305,9 @@ test("in a browser an account that never linked an iPhone has no card", async ({
   await openSettings(page, info.project.name.startsWith("mobile"), false);
   await expect(page.getByRole("region", { name: "配置" }).first()).toBeVisible();
   // Nothing to show: no entry to open it either.
-  await expect(page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "iPhone 能力" })).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "iPhone 能力" }),
+  ).toHaveCount(0);
   await expect.poll(() => calls).toContain("GET /api/device-links?kind=ios");
   await expect(page.getByRole("region", { name: "iPhone 能力" })).toHaveCount(0);
 });

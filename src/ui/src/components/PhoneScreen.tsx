@@ -28,7 +28,8 @@ const KEYS: Array<{ k: string; label: string; title: string }> = [
 /** `avc1.PPCCLL` from the first SPS in an Annex B config packet. */
 function codecOf(config: Uint8Array): string {
   for (let i = 0; i + 4 < config.length; i++) {
-    const start = config[i] === 0 && config[i + 1] === 0 && (config[i + 2] === 1 || (config[i + 2] === 0 && config[i + 3] === 1));
+    const start =
+      config[i] === 0 && config[i + 1] === 0 && (config[i + 2] === 1 || (config[i + 2] === 0 && config[i + 3] === 1));
     if (!start) continue;
     const nal = i + (config[i + 2] === 1 ? 3 : 4);
     if ((config[nal]! & 0x1f) === 7 && nal + 3 < config.length) {
@@ -99,7 +100,13 @@ export function PhoneScreen({ active, onNotify }: Props) {
     wsRef.current = ws;
     ws.onmessage = (event) => {
       if (typeof event.data === "string") {
-        const msg = JSON.parse(event.data) as { type: string; name?: string; width?: number; height?: number; message?: string };
+        const msg = JSON.parse(event.data) as {
+          type: string;
+          name?: string;
+          width?: number;
+          height?: number;
+          message?: string;
+        };
         if (msg.type === "device") setDevice(msg.name ?? "");
         else if (msg.type === "session" && canvasRef.current) {
           canvasRef.current.width = msg.width!;
@@ -119,7 +126,11 @@ export function PhoneScreen({ active, onNotify }: Props) {
       const key = (flags & 2) !== 0;
       if (!decoder || decoder.state !== "configured" || (needKey && !key)) return;
       // Too far behind: drop to the next key frame rather than show old video.
-      if (decoder.decodeQueueSize > 8 && !key) { needKey = true; send({ t: "reset" }); return; }
+      if (decoder.decodeQueueSize > 8 && !key) {
+        needKey = true;
+        send({ t: "reset" });
+        return;
+      }
       const timestamp = Number(new DataView(buf.buffer, buf.byteOffset + 1, 8).getBigUint64(0));
       let data: Uint8Array = payload;
       if (key && config) {
@@ -164,7 +175,13 @@ export function PhoneScreen({ active, onNotify }: Props) {
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const rect = canvas.getBoundingClientRect();
-      send({ t: "scroll", x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, dx: -event.deltaX / 50, dy: -event.deltaY / 50 });
+      send({
+        t: "scroll",
+        x: (event.clientX - rect.left) / rect.width,
+        y: (event.clientY - rect.top) / rect.height,
+        dx: -event.deltaX / 50,
+        dy: -event.deltaY / 50,
+      });
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", onWheel);
@@ -178,13 +195,23 @@ export function PhoneScreen({ active, onNotify }: Props) {
   };
 
   if (state === "unsupported") {
-    return <div className="phone"><p className="muted">{t.phone.screen.noDecoder}</p></div>;
+    return (
+      <div className="phone">
+        <p className="muted">{t.phone.screen.noDecoder}</p>
+      </div>
+    );
   }
   return (
     <div className="phone">
       <div className="phone-bar">
         <span className={`phone-dot ${state === "live" ? "live" : ""}`} aria-hidden="true" />
-        <span className="phone-name">{state === "live" ? device || t.phone.screen.fallbackName : state === "closed" ? t.phone.screen.reconnecting : t.phone.screen.connecting}</span>
+        <span className="phone-name">
+          {state === "live"
+            ? device || t.phone.screen.fallbackName
+            : state === "closed"
+              ? t.phone.screen.reconnecting
+              : t.phone.screen.connecting}
+        </span>
       </div>
       <div className="phone-stage">
         <canvas
@@ -203,14 +230,34 @@ export function PhoneScreen({ active, onNotify }: Props) {
       </div>
       <div className="phone-keys" role="toolbar" aria-label={t.phone.screen.keysToolbar}>
         {KEYS.map((key) => (
-          <button key={key.k} type="button" className="ghost" title={key.title} aria-label={key.title} onClick={() => send({ t: "key", k: key.k })}>
+          <button
+            key={key.k}
+            type="button"
+            className="ghost"
+            title={key.title}
+            aria-label={key.title}
+            onClick={() => send({ t: "key", k: key.k })}
+          >
             {key.label}
           </button>
         ))}
       </div>
-      <form className="phone-text row" onSubmit={(e) => { e.preventDefault(); sendText(); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.phone.screen.textPlaceholder} aria-label={t.phone.screen.textLabel} />
-        <button type="submit" className="primary" disabled={!text.trim() || state !== "live"}>{t.phone.screen.send}</button>
+      <form
+        className="phone-text row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendText();
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t.phone.screen.textPlaceholder}
+          aria-label={t.phone.screen.textLabel}
+        />
+        <button type="submit" className="primary" disabled={!text.trim() || state !== "live"}>
+          {t.phone.screen.send}
+        </button>
       </form>
     </div>
   );

@@ -9,42 +9,77 @@ import { releaseSave, saveLog, stubSaveMedia, type Platform } from "./save-media
  * the share sheet are stood in for here; elsewhere 下载 stays a real download.
  */
 const PATH = "/home/gem/workspace/tasks/task-1/人物画像.png";
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 /**
  * standalone: a home-screen web app; app / old-app: the iOS app shell with and without the save marker
  * (both before the Photos bridge); native: an app with the `paSaveMedia` bridge.
  */
-async function setup(page: Page, opts: { standalone?: boolean; shell?: "app" | "old-app"; refuseFirst?: boolean; native?: Platform }) {
+async function setup(
+  page: Page,
+  opts: { standalone?: boolean; shell?: "app" | "old-app"; refuseFirst?: boolean; native?: Platform },
+) {
   if (opts.native) await stubSaveMedia(page, opts.native);
   if (opts.shell) {
     await page.addInitScript((marker) => {
       const handler = { postMessage: () => undefined };
-      Object.assign(window, { webkit: { messageHandlers: marker ? { paDeviceBrowser: handler, paSaveFiles: handler } : { paDeviceBrowser: handler } } });
+      Object.assign(window, {
+        webkit: {
+          messageHandlers: marker ? { paDeviceBrowser: handler, paSaveFiles: handler } : { paDeviceBrowser: handler },
+        },
+      });
     }, opts.shell === "app");
   }
   if (opts.standalone || opts.shell) {
-    await page.addInitScript(({ refuseFirst, standalone }) => {
-      const shared: { name: string; type: string; size: number }[] = [];
-      let calls = 0;
-      Object.assign(window, { __shared: shared });
-      if (standalone) Object.defineProperty(navigator, "standalone", { get: () => true });
-      Object.defineProperty(navigator, "canShare", { value: () => true });
-      Object.defineProperty(navigator, "share", {
-        value: async (data: { files: File[] }) => {
-          calls += 1;
-          // The tap that asked has expired by the time the file arrived.
-          if (refuseFirst && calls === 1) throw new DOMException("expired", "NotAllowedError");
-          for (const f of data.files) shared.push({ name: f.name, type: f.type, size: f.size });
-        },
-      });
-    }, { refuseFirst: opts.refuseFirst ?? false, standalone: opts.standalone ?? false });
+    await page.addInitScript(
+      ({ refuseFirst, standalone }) => {
+        const shared: { name: string; type: string; size: number }[] = [];
+        let calls = 0;
+        Object.assign(window, { __shared: shared });
+        if (standalone) Object.defineProperty(navigator, "standalone", { get: () => true });
+        Object.defineProperty(navigator, "canShare", { value: () => true });
+        Object.defineProperty(navigator, "share", {
+          value: async (data: { files: File[] }) => {
+            calls += 1;
+            // The tap that asked has expired by the time the file arrived.
+            if (refuseFirst && calls === 1) throw new DOMException("expired", "NotAllowedError");
+            for (const f of data.files) shared.push({ name: f.name, type: f.type, size: f.size });
+          },
+        });
+      },
+      { refuseFirst: opts.refuseFirst ?? false, standalone: opts.standalone ?? false },
+    );
   }
   await mockConsole(page, { conversations: [] });
-  const task = { id: "task-1", revision: 1, title: "画人物画像", text: "画一张我的人物画像", conversationId: "child-1", status: "completed", result: `画好了：\n\n![我眼中的你](${PATH})`, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "画人物画像",
+    text: "画一张我的人物画像",
+    conversationId: "child-1",
+    status: "completed",
+    result: `画好了：\n\n![我眼中的你](${PATH})`,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
   await page.route("**/api/documents/image**", (r) => r.fulfill({ contentType: "image/png", body: PNG }));
-  await page.route("**/api/files/download**", (r) => r.fulfill({ headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" }, body: PNG }));
+  await page.route("**/api/files/download**", (r) =>
+    r.fulfill({
+      headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" },
+      body: PNG,
+    }),
+  );
   await page.goto("/");
   await page.locator(".bubble img.inline-media").click();
   await expect(page.getByTestId("file-preview-download")).toBeVisible();
@@ -56,7 +91,9 @@ test("on a home-screen app 下载 opens the share sheet and the console stays pu
   await setup(page, { standalone: true });
   const before = page.url();
   let downloaded = false;
-  page.on("download", () => { downloaded = true; });
+  page.on("download", () => {
+    downloaded = true;
+  });
   await page.getByTestId("file-preview-download").click();
   await expect.poll(() => shared(page)).toEqual([{ name: "人物画像.png", type: "image/png", size: PNG.length }]);
   expect(downloaded).toBe(false);
@@ -81,8 +118,13 @@ test("in the iOS app a second tap while the file is still coming opens no second
   await setup(page, { shell: "app" });
   // The file takes a while; meanwhile the page says it is on its way.
   let release!: () => void;
-  const arrived = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/files/download**", async (r) => { await arrived; await r.fulfill({ headers: { "content-type": "application/octet-stream" }, body: PNG }); });
+  const arrived = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/files/download**", async (r) => {
+    await arrived;
+    await r.fulfill({ headers: { "content-type": "application/octet-stream" }, body: PNG });
+  });
   const download = page.getByTestId("file-preview-download");
   await download.click();
   await expect(page.locator(".save-notice")).toHaveText("下载中…");
@@ -106,7 +148,9 @@ for (const platform of ["ios", "android"] as const) {
   test(`in the ${platform} app the preview's 下载 puts the picture straight into Photos`, async ({ page }) => {
     await setup(page, { native: platform });
     let downloaded = false;
-    page.on("download", () => { downloaded = true; });
+    page.on("download", () => {
+      downloaded = true;
+    });
     await page.getByTestId("file-preview-download").click();
     await expect(page.locator(".save-notice")).toHaveText("下载中…");
     await releaseSave(page);
@@ -124,13 +168,17 @@ for (const platform of ["ios", "android"] as const) {
 test("in the iOS app 下载 opens the share sheet too, since its web view ignores download links", async ({ page }) => {
   await setup(page, { shell: "app" });
   let downloaded = false;
-  page.on("download", () => { downloaded = true; });
+  page.on("download", () => {
+    downloaded = true;
+  });
   await page.getByTestId("file-preview-download").click();
   await expect.poll(() => shared(page)).toEqual([{ name: "人物画像.png", type: "image/png", size: PNG.length }]);
   expect(downloaded).toBe(false);
 });
 
-test("an older iOS app without the Photos permission keeps the plain link (its Save Image tap would close it)", async ({ page }) => {
+test("an older iOS app without the Photos permission keeps the plain link (its Save Image tap would close it)", async ({
+  page,
+}) => {
   await setup(page, { shell: "old-app" });
   const download = page.waitForEvent("download");
   await page.getByTestId("file-preview-download").click();

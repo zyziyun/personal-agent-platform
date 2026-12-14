@@ -2,22 +2,40 @@ import { test, expect, type Page } from "@playwright/test";
 import { mockConsole, openSettingsEntry } from "./mock-api";
 import type { Invite } from "../../src/ui/src/types";
 
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const inbox = (page: Page) => page.getByRole("heading", { name: "主会话", exact: true });
 
 /** Signed out until the register call succeeds; then the session belongs to the new account. */
-async function signedOut(page: Page, opts: { requiresInvite?: boolean; inviteEmail?: string | null; fail?: { status: number; error: string; message: string } } = {}) {
+async function signedOut(
+  page: Page,
+  opts: {
+    requiresInvite?: boolean;
+    inviteEmail?: string | null;
+    fail?: { status: number; error: string; message: string };
+  } = {},
+) {
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   let user: string | null = null;
   const registers: Array<Record<string, string>> = [];
   await page.route("**/api/auth/session", (r) =>
-    r.fulfill({ json: user ? { authenticated: true, username: user, role: "member" } : { authenticated: false, username: null, registrationRequiresInvite: opts.requiresInvite ?? true, inviteEmail: opts.inviteEmail === undefined ? "invitation@personalagent.example" : opts.inviteEmail } }),
+    r.fulfill({
+      json: user
+        ? { authenticated: true, username: user, role: "member" }
+        : {
+            authenticated: false,
+            username: null,
+            registrationRequiresInvite: opts.requiresInvite ?? true,
+            inviteEmail: opts.inviteEmail === undefined ? "invitation@personalagent.example" : opts.inviteEmail,
+          },
+    }),
   );
   await page.route("**/api/auth/register", async (r) => {
     const body = r.request().postDataJSON();
     registers.push(body);
-    if (opts.fail) return r.fulfill({ status: opts.fail.status, json: { error: opts.fail.error, message: opts.fail.message } });
+    if (opts.fail)
+      return r.fulfill({ status: opts.fail.status, json: { error: opts.fail.error, message: opts.fail.message } });
     user = body.email.split("@")[0];
     return r.fulfill({ json: { ok: true, username: user, email: body.email, expiresAt: Date.now() + 1e6 } });
   });
@@ -25,7 +43,9 @@ async function signedOut(page: Page, opts: { requiresInvite?: boolean; inviteEma
   return registers;
 }
 
-test("/register opens the register form; an invite code creates the account and signs it in", async ({ page }, info) => {
+test("/register opens the register form; an invite code creates the account and signs it in", async ({
+  page,
+}, info) => {
   const registers = await signedOut(page);
   await page.goto("/register");
   await expect(page.getByRole("button", { name: "注册并登录" })).toBeDisabled();
@@ -40,12 +60,21 @@ test("/register opens the register form; an invite code creates the account and 
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "注册并登录" }).click();
   await expect(inbox(page)).toBeVisible();
-  expect(registers).toEqual([{ email: "alice@example.com", password: "alice-password-123", inviteCode: "ABCD-EFGH-JKMN", timeZone: expect.any(String) }]);
+  expect(registers).toEqual([
+    {
+      email: "alice@example.com",
+      password: "alice-password-123",
+      inviteCode: "ABCD-EFGH-JKMN",
+      timeZone: expect.any(String),
+    },
+  ]);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/u/alice");
 });
 
 test("mismatched passwords never reach the server, and server refusals are shown as written", async ({ page }) => {
-  const registers = await signedOut(page, { fail: { status: 400, error: "invite_used", message: "这个邀请码已经用过了" } });
+  const registers = await signedOut(page, {
+    fail: { status: 400, error: "invite_used", message: "这个邀请码已经用过了" },
+  });
   await page.goto("/register");
   await page.getByLabel("邮箱", { exact: true }).fill("bob@example.com");
   await page.getByLabel("密码", { exact: true }).fill("bob-password-123");
@@ -87,11 +116,16 @@ test("open registration hides the invite and signs in without one", async ({ pag
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "注册并登录" }).click();
   await expect(inbox(page)).toBeVisible();
-  expect(registers).toEqual([{ email: "open-member@example.com", password: "open-password-123", inviteCode: "", timeZone: expect.any(String) }]);
+  expect(registers).toEqual([
+    { email: "open-member@example.com", password: "open-password-123", inviteCode: "", timeZone: expect.any(String) },
+  ]);
 });
 
 test("if the last place is taken, the form asks for an invite without losing the draft", async ({ page }) => {
-  await signedOut(page, { requiresInvite: false, fail: { status: 400, error: "invite_required", message: "quota reached" } });
+  await signedOut(page, {
+    requiresInvite: false,
+    fail: { status: 400, error: "invite_required", message: "quota reached" },
+  });
   await page.goto("/register");
   await page.getByLabel("邮箱", { exact: true }).fill("late-member@example.com");
   await page.getByLabel("密码", { exact: true }).fill("open-password-123");
@@ -109,11 +143,20 @@ test("the owner generates, copies and revokes invite codes on the config page", 
   if (info.project.name === "desktop") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
-  const invites: Invite[] = [{ code: "USED-2222-3333", note: "", createdAt: 1, usedAt: 2, usedBy: "cora", revokedAt: null }];
+  const invites: Invite[] = [
+    { code: "USED-2222-3333", note: "", createdAt: 1, usedAt: 2, usedBy: "cora", revokedAt: null },
+  ];
   await page.route("**/api/settings/invites**", async (r) => {
     const req = r.request();
     if (req.method() === "POST") {
-      const invite: Invite = { code: "NEW4-5678-9ABC", note: req.postDataJSON().note, createdAt: Date.now(), usedAt: null, usedBy: null, revokedAt: null };
+      const invite: Invite = {
+        code: "NEW4-5678-9ABC",
+        note: req.postDataJSON().note,
+        createdAt: Date.now(),
+        usedAt: null,
+        usedBy: null,
+        revokedAt: null,
+      };
       invites.unshift(invite);
       return r.fulfill({ json: { invite } });
     }
@@ -145,7 +188,9 @@ test("the owner generates, copies and revokes invite codes on the config page", 
   await expect(row.getByRole("button", { name: "作废" })).toHaveCount(0);
 });
 
-test("the login card stays on screen when the Android app's web view shrinks for the keyboard", async ({ page }, info) => {
+test("the login card stays on screen when the Android app's web view shrinks for the keyboard", async ({
+  page,
+}, info) => {
   test.skip(!info.project.name.startsWith("mobile"));
   await signedOut(page);
   // A Galaxy Z Flip6 in CSS pixels.

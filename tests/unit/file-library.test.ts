@@ -3,8 +3,13 @@ import { fileShelf, libraryFiles } from "../../src/ui/src/fileLibrary.js";
 import type { FileMessage } from "../../src/ui/src/types.js";
 
 const ROOT = "/home/gem/workspace";
-const message = (taskId: string, at: number, result: string): FileMessage =>
-  ({ taskId, title: `任务 ${taskId}`, createdAt: at, completedAt: at + 5, result });
+const message = (taskId: string, at: number, result: string): FileMessage => ({
+  taskId,
+  title: `任务 ${taskId}`,
+  createdAt: at,
+  completedAt: at + 5,
+  result,
+});
 
 describe("the files page", () => {
   it("lists the files the replies show, newest first, each once where it last came up", () => {
@@ -21,13 +26,19 @@ describe("the files page", () => {
   });
 
   it("leaves out what the person sent, web links, paths outside the workspace and paths only mentioned in code", () => {
-    const files = libraryFiles([message("a", 1, [
-      `原图 ![](${ROOT}/uploads/photo.jpg)，你发的 [合同](${ROOT}/uploads/合同.pdf)`,
-      "[网页](https://example.com/report.pdf)",
-      "[外面](/etc/passwd)",
-      "`/home/gem/workspace/tasks/a/notes.md`",
-      "```\n[代码](/home/gem/workspace/tasks/a/code.py)\n```",
-    ].join("\n\n"))]);
+    const files = libraryFiles([
+      message(
+        "a",
+        1,
+        [
+          `原图 ![](${ROOT}/uploads/photo.jpg)，你发的 [合同](${ROOT}/uploads/合同.pdf)`,
+          "[网页](https://example.com/report.pdf)",
+          "[外面](/etc/passwd)",
+          "`/home/gem/workspace/tasks/a/notes.md`",
+          "```\n[代码](/home/gem/workspace/tasks/a/code.py)\n```",
+        ].join("\n\n"),
+      ),
+    ]);
     expect(files).toEqual([]);
   });
 
@@ -37,7 +48,10 @@ describe("the files page", () => {
   });
 
   it("puts each kind on a shelf", () => {
-    expect(["image", "video", "audio", "pdf", "word", "excel", "ppt", "text", "unsupported"].map((k) => fileShelf(k as never)))
-      .toEqual(["images", "media", "media", "documents", "documents", "documents", "documents", "documents", "other"]);
+    expect(
+      ["image", "video", "audio", "pdf", "word", "excel", "ppt", "text", "unsupported"].map((k) =>
+        fileShelf(k as never),
+      ),
+    ).toEqual(["images", "media", "media", "documents", "documents", "documents", "documents", "documents", "other"]);
   });
 });

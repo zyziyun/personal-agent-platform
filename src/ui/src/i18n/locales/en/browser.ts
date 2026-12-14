@@ -27,11 +27,13 @@ export const browser: typeof zh = {
     releasing: "Releasing soon",
   },
   refusal: {
-    blockedPages: (n: number) => `${n} page${n === 1 ? "" : "s"} couldn't be saved safely (unsubmitted input or a download in progress), so the browser was kept running`,
+    blockedPages: (n: number) =>
+      `${n} page${n === 1 ? "" : "s"} couldn't be saved safely (unsubmitted input or a download in progress), so the browser was kept running`,
     incomplete: "The snapshot was incomplete, so the browser was kept running",
     snapshotFailed: "Couldn't save the browser state, so the browser was kept running",
     stopFailed: "Couldn't stop the browser; it's still running. Try again later.",
-    unattributed: "Couldn't confirm which process owns the browser, so it wasn't released to avoid affecting other processes",
+    unattributed:
+      "Couldn't confirm which process owns the browser, so it wasn't released to avoid affecting other processes",
     wakeFailed: "The browser couldn't be restored. The snapshot is kept; you can retry.",
   },
   viewer: {
@@ -75,7 +77,7 @@ export const browser: typeof zh = {
     desktopTitle: "Sandbox desktop",
     opening: "Opening the desktop…",
     tools: "Page controls",
-    watchingHint: "The AI is working; you can only watch. Tap \"Take over\" to pause the AI.",
+    watchingHint: 'The AI is working; you can only watch. Tap "Take over" to pause the AI.',
     phoneHint: "The keyboard is below the screen",
     hint: "Tap the page to type with your keyboard",
     focus: "Switch back to this page",
@@ -99,9 +101,11 @@ export const browser: typeof zh = {
     },
     group: (label: string) => `Task browser: ${label}`,
     tabCount: (n: number) => `${n} tab${n === 1 ? "" : "s"}`,
-    pausedHint: "The AI has paused on this page. When you're done, tap \"Hand back to AI\" and it will continue from here.",
+    pausedHint:
+      'The AI has paused on this page. When you\'re done, tap "Hand back to AI" and it will continue from here.',
     endedHint: "The task has finished. You can view this page or keep using it.",
-    continueHint: "Do what's needed in this page and hand it back to the AI: the task carries on by itself, no reply needed.",
+    continueHint:
+      "Do what's needed in this page and hand it back to the AI: the task carries on by itself, no reply needed.",
     operateLabel: "Use this page",
     viewLabel: "View this page",
     shotAlt: (title: string) => `Preview of ${title}`,

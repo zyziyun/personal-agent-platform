@@ -27,7 +27,18 @@ function spec(over: Partial<SandboxSpec> = {}): SandboxSpec {
 }
 
 function config(over: Partial<SandboxdConfig> = {}): SandboxdConfig {
-  return { port: 0, bind: "127.0.0.1", tokenFile: "", images: [IMAGE], containerHost: "127.0.0.1", addHostGateway: false, memory: "2g", logDir: null, gateway: null, ...over };
+  return {
+    port: 0,
+    bind: "127.0.0.1",
+    tokenFile: "",
+    images: [IMAGE],
+    containerHost: "127.0.0.1",
+    addHostGateway: false,
+    memory: "2g",
+    logDir: null,
+    gateway: null,
+    ...over,
+  };
 }
 
 /** Records every docker call and answers like a container that does not exist yet. */
@@ -45,7 +56,11 @@ class FakeDocker {
         { Name: "pa-user-abc-codex", Destination: "/home/gem/.codex" },
         { Name: "pa-user-abc-browser", Destination: "/home/gem/.config/browser" },
       ];
-      return { code: 0, stdout: `{"Status":"running"}|${IMAGE}|${this.managed ? "1" : ""}|${JSON.stringify(mounts)}`, stderr: "" };
+      return {
+        code: 0,
+        stdout: `{"Status":"running"}|${IMAGE}|${this.managed ? "1" : ""}|${JSON.stringify(mounts)}`,
+        stderr: "",
+      };
     }
     if (args[0] === "run" && args[1] === "-d") this.created = true;
     if (args[0] === "image") return { code: 0, stdout: "1", stderr: "" };
@@ -78,22 +93,44 @@ describe("sandbox node driver", () => {
     const docker = new FakeDocker();
     const driver = new SandboxDriver(config(), log, docker as unknown as DockerCli);
     const port = await healthServer();
-    const state = await driver.ensure(spec({ hostPort: port, member: { networkName: "pa-user-abc", gatewayPort: 4996 } }), 10_000);
+    const state = await driver.ensure(
+      spec({ hostPort: port, member: { networkName: "pa-user-abc", gatewayPort: 4996 } }),
+      10_000,
+    );
     expect(state).toMatchObject({ exists: true, running: true, managedLabel: "1" });
     const chown = docker.calls.findIndex((c) => c.args[0] === "run" && c.args.includes("chown"));
     const boot = docker.calls.findIndex((c) => c.args[0] === "run" && c.args[1] === "-d");
     expect(chown).toBeGreaterThanOrEqual(0);
     expect(chown).toBeLessThan(boot);
-    expect(docker.calls[chown]!.args).toEqual(expect.arrayContaining(["--network", "none", "pa-user-abc-browser:/v", "1000:1000", "/v"]));
+    expect(docker.calls[chown]!.args).toEqual(
+      expect.arrayContaining(["--network", "none", "pa-user-abc-browser:/v", "1000:1000", "/v"]),
+    );
     const run = docker.calls[boot]!.args;
     expect(run[run.indexOf("--memory") + 1]).toBe("2g");
-    expect(run).toEqual(expect.arrayContaining(["--network", "pa-user-abc", "--cpus", "2", "--pids-limit", "1024", "-p", `127.0.0.1:${port}:8080`]));
+    expect(run).toEqual(
+      expect.arrayContaining([
+        "--network",
+        "pa-user-abc",
+        "--cpus",
+        "2",
+        "--pids-limit",
+        "1024",
+        "-p",
+        `127.0.0.1:${port}:8080`,
+      ]),
+    );
     // Every -v is one of the three named volumes; there is no way to name a host path.
     const volumes = run.flatMap((a, i) => (a === "-v" ? [run[i + 1]!] : []));
-    expect(volumes.map((v) => v.split(":")[0])).toEqual(["pa-user-abc-workspace", "pa-user-abc-codex", "pa-user-abc-browser"]);
+    expect(volumes.map((v) => v.split(":")[0])).toEqual([
+      "pa-user-abc-workspace",
+      "pa-user-abc-codex",
+      "pa-user-abc-browser",
+    ]);
     expect(run).not.toContain("--add-host");
     // The member's outbound guard runs from the trusted helper image, sharing only its network.
-    expect(docker.calls.some((c) => c.args.includes("container:pa-user-abc") && c.stdin?.includes("--dport 4996"))).toBe(true);
+    expect(
+      docker.calls.some((c) => c.args.includes("container:pa-user-abc") && c.stdin?.includes("--dport 4996")),
+    ).toBe(true);
   });
 
   it("puts a new member's network on a free /24 of its own range, past Docker's small default pools", async () => {
@@ -101,11 +138,23 @@ describe("sandbox node driver", () => {
     const real = docker.run.bind(docker);
     let made = 0;
     docker.run = async (args, opts) => {
-      if (args[0] === "network" && args[1] === "inspect" && !args.includes("--format")) { docker.calls.push({ args }); return { code: 1, stdout: "", stderr: "not found" }; }
-      if (args[0] === "network" && args[1] === "ls") { docker.calls.push({ args }); return { code: 0, stdout: "n1\nn2\nn3\n", stderr: "" }; }
-      if (args[0] === "network" && args[1] === "inspect") { docker.calls.push({ args }); return { code: 0, stdout: "172.17.0.0/16 \n10.213.0.0/24 \n\n", stderr: "" }; }
+      if (args[0] === "network" && args[1] === "inspect" && !args.includes("--format")) {
+        docker.calls.push({ args });
+        return { code: 1, stdout: "", stderr: "not found" };
+      }
+      if (args[0] === "network" && args[1] === "ls") {
+        docker.calls.push({ args });
+        return { code: 0, stdout: "n1\nn2\nn3\n", stderr: "" };
+      }
+      if (args[0] === "network" && args[1] === "inspect") {
+        docker.calls.push({ args });
+        return { code: 0, stdout: "172.17.0.0/16 \n10.213.0.0/24 \n\n", stderr: "" };
+      }
       // 10.213.1.0/24 went to a network made meanwhile.
-      if (args[0] === "network" && args[1] === "create" && ++made === 1) { docker.calls.push({ args }); return { code: 1, stdout: "", stderr: "Pool overlaps with other one on this address space" }; }
+      if (args[0] === "network" && args[1] === "create" && ++made === 1) {
+        docker.calls.push({ args });
+        return { code: 1, stdout: "", stderr: "Pool overlaps with other one on this address space" };
+      }
       return real(args, opts);
     };
     const driver = new SandboxDriver(config(), log, docker as unknown as DockerCli);
@@ -113,19 +162,30 @@ describe("sandbox node driver", () => {
     await driver.ensure(spec({ hostPort: port, member: { networkName: "pa-user-abc", gatewayPort: 4996 } }), 10_000);
     const creates = docker.calls.filter((c) => c.args[0] === "network" && c.args[1] === "create").map((c) => c.args);
     expect(creates.map((a) => a[a.indexOf("--subnet") + 1])).toEqual(["10.213.1.0/24", "10.213.2.0/24"]);
-    expect(creates[1]).toEqual(expect.arrayContaining(["--label", "pa.managed=1", "--opt", "com.docker.network.bridge.enable_icc=false", "pa-user-abc"]));
+    expect(creates[1]).toEqual(
+      expect.arrayContaining([
+        "--label",
+        "pa.managed=1",
+        "--opt",
+        "com.docker.network.bridge.enable_icc=false",
+        "pa-user-abc",
+      ]),
+    );
   });
 
   it("says why a member network could not be made", async () => {
     const docker = new FakeDocker();
     const real = docker.run.bind(docker);
     docker.run = async (args, opts) => {
-      if (args[0] === "network" && args[1] === "inspect" && !args.includes("--format")) return { code: 1, stdout: "", stderr: "not found" };
+      if (args[0] === "network" && args[1] === "inspect" && !args.includes("--format"))
+        return { code: 1, stdout: "", stderr: "not found" };
       if (args[0] === "network" && args[1] === "create") return { code: 1, stdout: "", stderr: "daemon unreachable" };
       return real(args, opts);
     };
     const driver = new SandboxDriver(config(), log, docker as unknown as DockerCli);
-    await expect(driver.ensure(spec({ member: { networkName: "pa-user-abc", gatewayPort: 4996 } }), 10_000)).rejects.toThrow("Unable to create isolated sandbox network: daemon unreachable");
+    await expect(
+      driver.ensure(spec({ member: { networkName: "pa-user-abc", gatewayPort: 4996 } }), 10_000),
+    ).rejects.toThrow("Unable to create isolated sandbox network: daemon unreachable");
   });
 
   it("caps the owner's sandbox at 2 GB without member limits and guards the given peer ports", async () => {
@@ -137,7 +197,9 @@ describe("sandbox node driver", () => {
     expect(run[run.indexOf("--memory") + 1]).toBe("2g");
     expect(run).not.toContain("--cpus");
     expect(run).toEqual(expect.arrayContaining(["--add-host", "host.docker.internal:host-gateway"]));
-    expect(docker.calls.some((c) => c.args.includes("container:pa-sandbox") && c.stdin?.includes("19082 19083"))).toBe(true);
+    expect(docker.calls.some((c) => c.args.includes("container:pa-sandbox") && c.stdin?.includes("19082 19083"))).toBe(
+      true,
+    );
   });
 
   it("gives new sandboxes the node's own memory cap", async () => {
@@ -184,20 +246,44 @@ describe("sandbox node driver", () => {
     docker.managed = false;
     const driver = new SandboxDriver(config(), log, docker as unknown as DockerCli);
     await expect(driver.ensure(spec(), 1000)).rejects.toThrow("pa.managed=1");
-    await expect(driver.exec("pa-user-abc", { argv: ["id"], user: "gem" })).rejects.toThrow("isn't a sandbox managed by this system");
+    await expect(driver.exec("pa-user-abc", { argv: ["id"], user: "gem" })).rejects.toThrow(
+      "isn't a sandbox managed by this system",
+    );
   });
 
   it("passes secret values to docker exec by name only", async () => {
     const docker = new FakeDocker();
     docker.created = true;
     const driver = new SandboxDriver(config(), log, docker as unknown as DockerCli);
-    await driver.exec("pa-user-abc", { argv: ["printenv", "KEY"], user: "gem", env: { KEY: "s3cret-value" }, stdin: "in" });
+    await driver.exec("pa-user-abc", {
+      argv: ["printenv", "KEY"],
+      user: "gem",
+      env: { KEY: "s3cret-value" },
+      stdin: "in",
+    });
     const exec = docker.calls.at(-1)!;
     expect(exec.args).toEqual(["exec", "-i", "-u", "gem", "-e", "KEY", "pa-user-abc", "printenv", "KEY"]);
     expect(exec.env).toEqual({ KEY: "s3cret-value" });
     expect(exec.stdin).toBe("in");
-    await driver.spawn("pa-user-abc", { argv: ["codex", "app-server"], user: "gem", workdir: "/home/gem/workspace", env: { PA_MEMBER_MODEL_TOKEN: "k-123" } });
-    expect(docker.spawned[0]!.args).toEqual(["exec", "-i", "-u", "gem", "-w", "/home/gem/workspace", "-e", "PA_MEMBER_MODEL_TOKEN", "pa-user-abc", "codex", "app-server"]);
+    await driver.spawn("pa-user-abc", {
+      argv: ["codex", "app-server"],
+      user: "gem",
+      workdir: "/home/gem/workspace",
+      env: { PA_MEMBER_MODEL_TOKEN: "k-123" },
+    });
+    expect(docker.spawned[0]!.args).toEqual([
+      "exec",
+      "-i",
+      "-u",
+      "gem",
+      "-w",
+      "/home/gem/workspace",
+      "-e",
+      "PA_MEMBER_MODEL_TOKEN",
+      "pa-user-abc",
+      "codex",
+      "app-server",
+    ]);
     expect(docker.spawned[0]!.args.join(" ")).not.toContain("k-123");
     expect(docker.spawned[0]!.env).toEqual({ PA_MEMBER_MODEL_TOKEN: "k-123" });
   });

@@ -35,7 +35,10 @@ export function parseCamera(raw: string): CameraSpec | null {
   const r = data as Record<string, unknown>;
   const camera = typeof (r.camera ?? r.entity) === "string" ? String(r.camera ?? r.entity).trim() : "";
   if (!/^camera\.[a-z0-9_]+$/.test(camera)) return null;
-  const at = typeof r.at === "string" && /^\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}(?::\d{2})?$/.test(r.at.trim()) ? r.at.trim().replace("T", " ") : null;
+  const at =
+    typeof r.at === "string" && /^\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}(?::\d{2})?$/.test(r.at.trim())
+      ? r.at.trim().replace("T", " ")
+      : null;
   const title = typeof r.title === "string" && r.title.trim() ? [...r.title.trim()].slice(0, 40).join("") : null;
   return { camera, at, title };
 }

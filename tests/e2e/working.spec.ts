@@ -66,7 +66,15 @@ async function openChat(page: Page, running = false) {
   await installEventSourceShim(page);
   await page.goto("/");
   await expect(page.locator(".chat")).toBeVisible({ timeout: 20_000 });
-  await page.evaluate(() => (window as unknown as { __paEmit: (e: unknown) => void }).__paEmit({ id: 0, type: "replay.complete", turnId: null, createdAt: Date.now(), payload: { lastEventId: 0, replayed: 0 } }));
+  await page.evaluate(() =>
+    (window as unknown as { __paEmit: (e: unknown) => void }).__paEmit({
+      id: 0,
+      type: "replay.complete",
+      turnId: null,
+      createdAt: Date.now(),
+      payload: { lastEventId: 0, replayed: 0 },
+    }),
+  );
 }
 
 const head = (page: Page, n = 0) => page.locator(".working-head").nth(n);
@@ -86,15 +94,45 @@ async function longHistory(page: Page, turns = 8, toolsPerTurn = 3, longFinalOut
     await emit(page, event("turn.queued", { turnId: tid, text: `第 ${turn} 轮`, clientMessageId: `c${turn}` }, tid));
     await emit(page, event("turn.started", { turnId: tid }, tid));
     for (let i = 0; i < toolsPerTurn; i += 1) {
-      await emit(page, event("item/started", { item: { id: `cmd${turn}_${i}`, type: "commandExecution", command: `echo step-${turn}-${i}` } }, tid));
+      await emit(
+        page,
+        event(
+          "item/started",
+          { item: { id: `cmd${turn}_${i}`, type: "commandExecution", command: `echo step-${turn}-${i}` } },
+          tid,
+        ),
+      );
       // The final tool of the final turn can carry a log long enough to exceed
       // the tool card's own 260px cap, so the nested-log case proves the cap.
       const isFinal = longFinalOutput && turn === turns && i === toolsPerTurn - 1;
-      const output = isFinal ? Array.from({ length: 60 }, (_, n) => `log line ${n}`).join("\n") : `line ${i}\n`.repeat(4);
-      await emit(page, event("item/completed", { item: { id: `cmd${turn}_${i}`, type: "commandExecution", status: "completed", aggregatedOutput: output } }, tid));
+      const output = isFinal
+        ? Array.from({ length: 60 }, (_, n) => `log line ${n}`).join("\n")
+        : `line ${i}\n`.repeat(4);
+      await emit(
+        page,
+        event(
+          "item/completed",
+          { item: { id: `cmd${turn}_${i}`, type: "commandExecution", status: "completed", aggregatedOutput: output } },
+          tid,
+        ),
+      );
     }
-    await emit(page, event("item/completed", { item: { id: `sum${turn}`, type: "reasoning", summary: [`第 ${turn} 轮摘要`, "第二段摘要"] } }, tid));
-    await emit(page, event("item/completed", { item: { id: `msg${turn}`, type: "agentMessage", text: `第 ${turn} 轮的回答正文。` } }, tid));
+    await emit(
+      page,
+      event(
+        "item/completed",
+        { item: { id: `sum${turn}`, type: "reasoning", summary: [`第 ${turn} 轮摘要`, "第二段摘要"] } },
+        tid,
+      ),
+    );
+    await emit(
+      page,
+      event(
+        "item/completed",
+        { item: { id: `msg${turn}`, type: "agentMessage", text: `第 ${turn} 轮的回答正文。` } },
+        tid,
+      ),
+    );
     await emit(page, event("turn.finished", { turnId: tid, status: "completed" }, tid));
   }
 }
@@ -140,8 +178,14 @@ async function cardGeometry(page: Page) {
 test.describe("working group", () => {
   test("is collapsed by default, expands and collapses on click, and reports aria-expanded", async ({ page }) => {
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.started", { turnId: "t1" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/started", { item: { id: "c1", type: "commandExecution", command: "uname -a" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.started", { turnId: "t1" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("item/started", { item: { id: "c1", type: "commandExecution", command: "uname -a" } }, "t1"),
+    );
 
     const button = head(page);
     await expect(button).toBeVisible();
@@ -161,8 +205,14 @@ test.describe("working group", () => {
 
   test("is keyboard operable and toggles with Enter and Space", async ({ page }) => {
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.started", { turnId: "t1" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.started", { turnId: "t1" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed" } }, "t1"),
+    );
 
     const button = head(page);
     await button.focus();
@@ -175,14 +225,30 @@ test.describe("working group", () => {
 
   test("keeps the user's expand state across an incremental SSE update", async ({ page }) => {
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.started", { turnId: "t1" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.started", { turnId: "t1" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
+    );
     await head(page).click();
     await expect(head(page)).toHaveAttribute("aria-expanded", "true");
 
     // A live delta, then a second tool: both arrive after the user expanded.
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "probe-output" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/completed", { item: { id: "c2", type: "fileChange", changes: [{ path: "/home/gem/a.py" }], status: "completed" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "probe-output" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event(
+        "item/completed",
+        { item: { id: "c2", type: "fileChange", changes: [{ path: "/home/gem/a.py" }], status: "completed" } },
+        "t1",
+      ),
+    );
 
     // Still expanded, and the update landed in the tool rather than the prose.
     await expect(head(page)).toHaveAttribute("aria-expanded", "true");
@@ -193,7 +259,8 @@ test.describe("working group", () => {
 
   test("animates only a genuinely running turn and stops on every terminal state", async ({ page }) => {
     await openChat(page, true);
-    const emit = (e: unknown) => page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
+    const emit = (e: unknown) =>
+      page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
 
     await emit(event("turn.started", { turnId: "t1" }, "t1"));
     await emit(event("item/started", { item: { id: "c1", type: "commandExecution", command: "sleep 1" } }, "t1"));
@@ -213,7 +280,8 @@ test.describe("working group", () => {
 
   test("keeps tool failures inside details while still reporting an actual failed turn", async ({ page }) => {
     await openChat(page, true);
-    const emit = (e: unknown) => page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
+    const emit = (e: unknown) =>
+      page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
     await emit(event("turn.started", { turnId: "t1" }, "t1"));
     await emit(event("item/started", { item: { id: "f1", type: "commandExecution", command: "boom" } }, "t1"));
     await emit(event("item/completed", { item: { id: "f1", type: "commandExecution", status: "failed" } }, "t1"));
@@ -233,8 +301,14 @@ test.describe("working group", () => {
 
   test("does not animate a queued turn and never claims it is working", async ({ page }) => {
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.queued", { turnId: "t1", text: "排队中" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.queued", { turnId: "t1", text: "排队中" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
+    );
 
     await expect(page.locator(".working-label")).toHaveText("已排队等待");
     await expect(group(page)).not.toHaveClass(/\bactive\b/);
@@ -243,7 +317,8 @@ test.describe("working group", () => {
 
   test("isolates turns and keeps approvals visible outside the group", async ({ page }) => {
     await openChat(page, true);
-    const emit = (e: unknown) => page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
+    const emit = (e: unknown) =>
+      page.evaluate((x) => (window as unknown as { __paEmit: (y: unknown) => void }).__paEmit(x), e);
 
     await emit(event("turn.started", { turnId: "t1" }, "t1"));
     await emit(event("item/completed", { item: { id: "a1", type: "commandExecution", status: "completed" } }, "t1"));
@@ -259,7 +334,13 @@ test.describe("working group", () => {
     await expect(group(page, 1)).toHaveClass(/\bactive\b/);
 
     // An approval stays a top-level card: never hidden inside a collapsed group.
-    await emit(event("approval.requested", { requestId: "r1", method: "item/commandExecution/requestApproval", params: { command: "rm -rf /" } }, "t2"));
+    await emit(
+      event(
+        "approval.requested",
+        { requestId: "r1", method: "item/commandExecution/requestApproval", params: { command: "rm -rf /" } },
+        "t2",
+      ),
+    );
     await expect(page.locator(".approval")).toBeVisible();
     await expect(page.locator(".working-body .approval")).toHaveCount(0);
     // The user's own message and assistant prose are never inside a group either.
@@ -269,8 +350,14 @@ test.describe("working group", () => {
   test("stops the sweep animation under prefers-reduced-motion while keeping the label", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.started", { turnId: "t1" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.started", { turnId: "t1" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
+    );
 
     await expect(page.locator(".working-label")).toHaveText("处理中…");
     expect(await page.locator(".working-label").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
@@ -281,11 +368,38 @@ test.describe("working group", () => {
 
   test("fits 1440/390/360 in dark and light without horizontal overflow", async ({ page }) => {
     await openChat(page, true);
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.started", { turnId: "t1" }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("item/completed", { item: { id: "c1", type: "commandExecution", command: "/bin/bash -lc \"aio shell exec 'inspect /home/gem/workspace/a-very-long-directory-name'\"", status: "completed", aggregatedOutput: "ok" } }, "t1"));
-    await page.evaluate((e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e), event("turn.finished", { turnId: "t1", status: "completed" }, "t1"));
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.started", { turnId: "t1" }, "t1"),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event(
+        "item/completed",
+        {
+          item: {
+            id: "c1",
+            type: "commandExecution",
+            command: "/bin/bash -lc \"aio shell exec 'inspect /home/gem/workspace/a-very-long-directory-name'\"",
+            status: "completed",
+            aggregatedOutput: "ok",
+          },
+        },
+        "t1",
+      ),
+    );
+    await page.evaluate(
+      (e) => (window as unknown as { __paEmit: (x: unknown) => void }).__paEmit(e),
+      event("turn.finished", { turnId: "t1", status: "completed" }, "t1"),
+    );
 
-    const sizes = page.viewportSize()?.width === 1440 ? [[1440, 900]] : [[390, 844], [360, 844]];
+    const sizes =
+      page.viewportSize()?.width === 1440
+        ? [[1440, 900]]
+        : [
+            [390, 844],
+            [360, 844],
+          ];
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       for (const theme of ["dark", "light"] as const) {
@@ -307,7 +421,14 @@ test.describe("interleaved activity segments", () => {
     await emit(page, event("turn.started", { turnId: "t1" }, "t1"));
     await emit(page, event("item/completed", { item: { id: "m1", type: "agentMessage", text: "第一段正文。" } }, "t1"));
     await emit(page, event("item/started", { item: { id: "c1", type: "commandExecution", command: "ls -la" } }, "t1"));
-    await emit(page, event("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a" } }, "t1"));
+    await emit(
+      page,
+      event(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a" } },
+        "t1",
+      ),
+    );
     await emit(page, event("item/completed", { item: { id: "m2", type: "agentMessage", text: "第二段正文。" } }, "t1"));
     await emit(page, event("item/started", { item: { id: "c2", type: "commandExecution", command: "pwd" } }, "t1"));
 
@@ -344,7 +465,10 @@ test.describe("interleaved activity segments", () => {
 
     // ...then a delta for the second segment must not reset it, and the open
     // state must not leak between segments.
-    await emit(page, event("stream.delta", { itemId: "c2", kind: "item/commandExecution/outputDelta", delta: "still-running" }, "t1"));
+    await emit(
+      page,
+      event("stream.delta", { itemId: "c2", kind: "item/commandExecution/outputDelta", delta: "still-running" }, "t1"),
+    );
     await expect(head(page, 0)).toHaveAttribute("aria-expanded", "true");
     await expect(head(page, 1)).toHaveAttribute("aria-expanded", "false");
     await expect(group(page, 0).locator(".working-body .tool")).toHaveCount(1);
@@ -354,12 +478,25 @@ test.describe("interleaved activity segments", () => {
   test("routes a late tool completion and log back into its original segment", async ({ page }) => {
     await openChat(page, true);
     await emit(page, event("turn.started", { turnId: "t1" }, "t1"));
-    await emit(page, event("item/started", { item: { id: "c1", type: "commandExecution", command: "slow-build" } }, "t1"));
+    await emit(
+      page,
+      event("item/started", { item: { id: "c1", type: "commandExecution", command: "slow-build" } }, "t1"),
+    );
     await emit(page, event("item/completed", { item: { id: "m1", type: "agentMessage", text: "等待编译。" } }, "t1"));
 
     // The completion + a late log arrive while the second segment is the live one.
-    await emit(page, event("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "late-log-line" }, "t1"));
-    await emit(page, event("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "late-log-line" } }, "t1"));
+    await emit(
+      page,
+      event("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "late-log-line" }, "t1"),
+    );
+    await emit(
+      page,
+      event(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "late-log-line" } },
+        "t1",
+      ),
+    );
 
     // No duplicate row was created, and the log landed in the *first* segment.
     await expect(page.locator(".working")).toHaveCount(2);
@@ -384,7 +521,10 @@ test.describe("interleaved activity segments", () => {
   test("labels a closed summary-only history segment without in-progress wording", async ({ page }) => {
     await openChat(page, true);
     await emit(page, event("turn.started", { turnId: "t1" }, "t1"));
-    await emit(page, event("stream.delta", { itemId: "r1", kind: "item/reasoning/summaryTextDelta", delta: "先想一想" }, "t1"));
+    await emit(
+      page,
+      event("stream.delta", { itemId: "r1", kind: "item/reasoning/summaryTextDelta", delta: "先想一想" }, "t1"),
+    );
     await emit(page, event("item/completed", { item: { id: "m1", type: "agentMessage", text: "说一下结论。" } }, "t1"));
 
     // The closed summary run is a finished historical record, not a current one.
@@ -493,7 +633,10 @@ test.describe("working group height and presence", () => {
   test("shows the current-activity row for a prose-only turn, then leaves nothing stale", async ({ page }) => {
     await openChat(page, true);
     await emit(page, event("turn.started", { turnId: "t1" }, "t1"));
-    await emit(page, event("item/completed", { item: { id: "m1", type: "agentMessage", text: "只有正文的回答。" } }, "t1"));
+    await emit(
+      page,
+      event("item/completed", { item: { id: "m1", type: "agentMessage", text: "只有正文的回答。" } }, "t1"),
+    );
 
     // While the turn runs, the prose is followed by the live activity row.
     await expect(page.locator(".msg.assistant")).toContainText("只有正文的回答。");
@@ -512,8 +655,14 @@ test.describe("working group height and presence", () => {
   test("keeps a blank-summary turn's row while it runs and never shows raw reasoning", async ({ page }) => {
     await openChat(page, true);
     await emit(page, event("turn.started", { turnId: "t1" }, "t1"));
-    await emit(page, event("stream.delta", { itemId: "raw", kind: "item/reasoning/textDelta", delta: "RAW COT" }, "t1"));
-    await emit(page, event("stream.delta", { itemId: "r", kind: "item/reasoning/summaryTextDelta", delta: "   " }, "t1"));
+    await emit(
+      page,
+      event("stream.delta", { itemId: "raw", kind: "item/reasoning/textDelta", delta: "RAW COT" }, "t1"),
+    );
+    await emit(
+      page,
+      event("stream.delta", { itemId: "r", kind: "item/reasoning/summaryTextDelta", delta: "   " }, "t1"),
+    );
     await emit(page, event("item/completed", { item: { id: "r", type: "reasoning", summary: [] } }, "t1"));
 
     // The row survives the blank summary, still animating, with no empty box.
@@ -531,7 +680,13 @@ test.describe("working group height and presence", () => {
     await longHistory(page);
     await expect(group(page, 7)).toBeVisible();
 
-    const sizes = page.viewportSize()?.width === 1440 ? [[1440, 900]] : [[390, 844], [360, 844]];
+    const sizes =
+      page.viewportSize()?.width === 1440
+        ? [[1440, 900]]
+        : [
+            [390, 844],
+            [360, 844],
+          ];
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await expandAll(page);
@@ -600,7 +755,9 @@ test.describe("working group height and presence", () => {
     await expect(tool).toHaveAttribute("open", "");
 
     const geo = await page.evaluate(() => {
-      const card = document.querySelectorAll(".working")[document.querySelectorAll(".working").length - 1] as HTMLElement;
+      const card = document.querySelectorAll(".working")[
+        document.querySelectorAll(".working").length - 1
+      ] as HTMLElement;
       const body = card.querySelector(".working-body") as HTMLElement;
       const openTool = card.querySelector(".tool[open]") as HTMLElement;
       const pre = openTool.querySelector("pre") as HTMLElement;
@@ -647,14 +804,22 @@ test.describe("working group height and presence", () => {
   });
 });
 
-test("hides model metadata fallback warnings while retaining actionable warnings and errors", async ({page},info) => {
+test("hides model metadata fallback warnings while retaining actionable warnings and errors", async ({
+  page,
+}, info) => {
   await openChat(page);
-  await emit(page,event("warning",{message:"Model metadata for `gpt-6.2-sol` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."}));
-  await emit(page,event("warning",{message:"连接暂时中断，请稍后重试"}));
-  await emit(page,event("error",{message:"文件保存失败"}));
+  await emit(
+    page,
+    event("warning", {
+      message:
+        "Model metadata for `gpt-6.2-sol` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.",
+    }),
+  );
+  await emit(page, event("warning", { message: "连接暂时中断，请稍后重试" }));
+  await emit(page, event("error", { message: "文件保存失败" }));
   await expect(page.locator(".chat")).not.toContainText("Model metadata");
   await expect(page.locator(".chat")).not.toContainText("gpt-6.2-sol");
   await expect(page.locator(".chat")).toContainText("连接暂时中断，请稍后重试");
   await expect(page.locator(".chat")).toContainText("文件保存失败");
-  await page.screenshot({path:info.outputPath("metadata-warning-hidden.png")});
+  await page.screenshot({ path: info.outputPath("metadata-warning-hidden.png") });
 });

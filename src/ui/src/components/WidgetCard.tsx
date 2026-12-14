@@ -69,10 +69,19 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
 
   useEffect(() => {
     const el = box.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setNear(true); return; }
-    const seen = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { setNear(true); seen.disconnect(); }
-    }, { rootMargin: "300px 0px" });
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          seen.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
     seen.observe(el);
     return () => seen.disconnect();
   }, []);
@@ -83,13 +92,24 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
     ready.current = false;
     setState("loading");
     setSrc(null);
-    api.ticket(`/widgets/${spec.component}/`).then((ticket) => { if (live) setSrc(ticket.url); }).catch(() => { if (live) setState("failed"); });
-    return () => { live = false; };
+    api
+      .ticket(`/widgets/${spec.component}/`)
+      .then((ticket) => {
+        if (live) setSrc(ticket.url);
+      })
+      .catch(() => {
+        if (live) setState("failed");
+      });
+    return () => {
+      live = false;
+    };
   }, [near, spec.component]);
 
   useEffect(() => {
     if (!src) return;
-    const timer = window.setTimeout(() => { if (!ready.current) setState("failed"); }, READY_TIMEOUT_MS);
+    const timer = window.setTimeout(() => {
+      if (!ready.current) setState("failed");
+    }, READY_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [src]);
 
@@ -98,17 +118,29 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
     // The frame's origin is opaque ("null"), so it can only be addressed with "*"; what goes out is what the message already shows.
     const post = (message: Message) => frame.current?.contentWindow?.postMessage(message, "*");
     const call = async (id: string, op: unknown, args: Record<string, unknown>) => {
-      if (calls.current >= MAX_CALLS) { post({ pa: "result", id, ok: false, error: { code: "BUSY", message: t.cards.widget.busy } }); return; }
-      if (op !== "ai" && op !== "decide" && op !== "fetch") { post({ pa: "result", id, ok: false, error: { code: "BAD_OP", message: t.cards.widget.callFailed } }); return; }
+      if (calls.current >= MAX_CALLS) {
+        post({ pa: "result", id, ok: false, error: { code: "BUSY", message: t.cards.widget.busy } });
+        return;
+      }
+      if (op !== "ai" && op !== "decide" && op !== "fetch") {
+        post({ pa: "result", id, ok: false, error: { code: "BAD_OP", message: t.cards.widget.callFailed } });
+        return;
+      }
       calls.current++;
       try {
         const name = latest.current.spec.component;
-        const value = op === "ai" ? await api.widgetAi(name, args) : op === "decide" ? await api.widgetDecide(name, args) : await api.widgetFetch(name, args);
+        const value =
+          op === "ai"
+            ? await api.widgetAi(name, args)
+            : op === "decide"
+              ? await api.widgetDecide(name, args)
+              : await api.widgetFetch(name, args);
         post({ pa: "result", id, ok: true, value });
       } catch (err) {
-        const error = err instanceof ApiError
-          ? { code: err.code && err.code !== "error" ? err.code : "FAILED", message: err.message }
-          : { code: "FAILED", message: t.cards.widget.callFailed };
+        const error =
+          err instanceof ApiError
+            ? { code: err.code && err.code !== "error" ? err.code : "FAILED", message: err.message }
+            : { code: "FAILED", message: t.cards.widget.callFailed };
         post({ pa: "result", id, ok: false, error });
       } finally {
         calls.current--;
@@ -124,7 +156,14 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
           setState("ready");
           const { spec: current } = latest.current;
           const username = pathUser() ?? "";
-          post({ pa: "init", data: current.data, title: current.title, theme: widgetTheme(), user: { username, name: username }, locale });
+          post({
+            pa: "init",
+            data: current.data,
+            title: current.title,
+            theme: widgetTheme(),
+            user: { username, name: username },
+            locale,
+          });
           return;
         }
         case "resize":
@@ -132,7 +171,13 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
           return;
         case "call":
           if (typeof data.id !== "string" || !data.id) return;
-          void call(data.id, data.op, data.args && typeof data.args === "object" && !Array.isArray(data.args) ? data.args as Record<string, unknown> : {});
+          void call(
+            data.id,
+            data.op,
+            data.args && typeof data.args === "object" && !Array.isArray(data.args)
+              ? (data.args as Record<string, unknown>)
+              : {},
+          );
           return;
         case "send": {
           const text = typeof data.text === "string" ? data.text.trim().slice(0, MAX_SEND) : "";
@@ -146,7 +191,9 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
     };
     window.addEventListener("message", onMessage);
     // The theme switch rewrites <html data-theme>; a ready frame repaints in the new colors.
-    const theme = new MutationObserver(() => { if (ready.current) post({ pa: "theme", theme: widgetTheme() }); });
+    const theme = new MutationObserver(() => {
+      if (ready.current) post({ pa: "theme", theme: widgetTheme() });
+    });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => {
       window.removeEventListener("message", onMessage);
@@ -158,25 +205,31 @@ export function WidgetCard({ spec }: { spec: WidgetSpec }) {
   return (
     <figure ref={box} className="widget-card" aria-label={label} data-widget={spec.component}>
       {spec.title && <figcaption className="widget-title">{spec.title}</figcaption>}
-      {state === "failed"
-        ? <div className="widget-failed">
-            <p className="muted tiny" role="status">{t.cards.widget.failed}</p>
-            <details>
-              <summary className="tiny">{t.cards.widget.data}</summary>
-              <pre>{JSON.stringify(spec.data, null, 2)}</pre>
-            </details>
-          </div>
-        : <div className="widget-stage" style={{ height }}>
-            {src && <iframe
+      {state === "failed" ? (
+        <div className="widget-failed">
+          <p className="muted tiny" role="status">
+            {t.cards.widget.failed}
+          </p>
+          <details>
+            <summary className="tiny">{t.cards.widget.data}</summary>
+            <pre>{JSON.stringify(spec.data, null, 2)}</pre>
+          </details>
+        </div>
+      ) : (
+        <div className="widget-stage" style={{ height }}>
+          {src && (
+            <iframe
               ref={frame}
               src={src}
               title={label}
               sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"
               referrerPolicy="no-referrer"
               style={{ height }}
-            />}
-            {state === "loading" && <div className="widget-status muted tiny">{t.cards.widget.loading}</div>}
-          </div>}
+            />
+          )}
+          {state === "loading" && <div className="widget-status muted tiny">{t.cards.widget.loading}</div>}
+        </div>
+      )}
     </figure>
   );
 }

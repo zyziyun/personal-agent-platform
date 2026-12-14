@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NOVNC_ASSET_VERSION, patchNoVncHtml, patchNoVncRfb, patchNoVncUi } from "../../src/control/sandbox/novncPatch.js";
+import {
+  NOVNC_ASSET_VERSION,
+  patchNoVncHtml,
+  patchNoVncRfb,
+  patchNoVncUi,
+} from "../../src/control/sandbox/novncPatch.js";
 import { DESKTOP_PATH } from "../../src/ui/src/components/TaskConsole.js";
 
 // app/ui.js and core/rfb.js exactly as the pinned image ships them (noVNC 1.4.0).
@@ -15,7 +20,10 @@ describe("noVNC phone keyboard patch", () => {
     expect(patched).toContain("if (UI.takeTouchKey(keysym)) continue;");
     expect(patched).toContain("if (UI.takeTouchKey(KeyTable.XK_BackSpace)) continue;");
     // The keyboard fix alone (the toolbar block after it is its own piece, tested below).
-    const keyboardOnly = patched.slice(0, patched.indexOf("\n/* personal-agent: the console's toolbar drives this desktop */"));
+    const keyboardOnly = patched.slice(
+      0,
+      patched.indexOf("\n/* personal-agent: the console's toolbar drives this desktop */"),
+    );
     expect(changedLines(ui, keyboardOnly)).toBeLessThan(25);
   });
 
@@ -31,7 +39,11 @@ describe("noVNC phone keyboard patch", () => {
   });
 
   it("refuses a noVNC whose code it does not know rather than half-patching it", () => {
-    expect(patchNoVncUi(ui.replace('UI.rfb.sendKey(KeyTable.XK_BackSpace, "Backspace");', "UI.rfb.sendKey(KeyTable.XK_BackSpace);"))).toBeNull();
+    expect(
+      patchNoVncUi(
+        ui.replace('UI.rfb.sendKey(KeyTable.XK_BackSpace, "Backspace");', "UI.rfb.sendKey(KeyTable.XK_BackSpace);"),
+      ),
+    ).toBeNull();
     expect(patchNoVncUi("export default {};")).toBeNull();
   });
 });
@@ -39,7 +51,10 @@ describe("noVNC phone keyboard patch", () => {
 describe("noVNC long press", () => {
   it("holds the left button for a long press, and only there", () => {
     const patched = patchNoVncRfb(rfb)!;
-    const longpress = (down: boolean) => new RegExp(`case 'longpress':\\s+this\\._fakeMouseMove\\(ev, pos\\.x, pos\\.y\\);\\s+this\\._handleMouseButton\\(pos\\.x, pos\\.y, ${down}, (0x\\d)\\);`);
+    const longpress = (down: boolean) =>
+      new RegExp(
+        `case 'longpress':\\s+this\\._fakeMouseMove\\(ev, pos\\.x, pos\\.y\\);\\s+this\\._handleMouseButton\\(pos\\.x, pos\\.y, ${down}, (0x\\d)\\);`,
+      );
     expect(longpress(true).exec(rfb)![1]).toBe("0x4");
     expect(longpress(true).exec(patched)![1]).toBe("0x1");
     expect(longpress(false).exec(patched)![1]).toBe("0x1");
@@ -60,14 +75,26 @@ describe("noVNC pinch", () => {
     expect(patched).not.toMatch(zoomsPage);
     expect(patched).toContain("/* personal-agent: a pinch never zooms the remote page */");
     // The pinch still moves the pointer; the two-finger scroll is untouched.
-    expect(patched).toMatch(/case 'pinch':\s+\/\/ Always scroll in the same position\.[^]*?this\._fakeMouseMove\(ev, pos\.x, pos\.y\);\s+\/\* personal-agent: a pinch never zooms the remote page \*\/\s+break;/);
+    expect(patched).toMatch(
+      /case 'pinch':\s+\/\/ Always scroll in the same position\.[^]*?this\._fakeMouseMove\(ev, pos\.x, pos\.y\);\s+\/\* personal-agent: a pinch never zooms the remote page \*\/\s+break;/,
+    );
     expect(patched).toContain("this._handleMouseButton(pos.x, pos.y, true, 0x8);");
     expect(changedLines(rfb, patched)).toBeLessThan(5);
   });
 
   it("is added to an rfb.js an older version patched for the long press only", () => {
     const patched = patchNoVncRfb(rfb)!;
-    const longpressOnly = patched.replace(/( +)\/\* personal-agent: a pinch never zooms the remote page \*\/\n/, (_m, pad: string) => rfb.slice(rfb.indexOf(`${pad}magnitude = Math.hypot`), rfb.indexOf('this._handleKeyEvent(KeyTable.XK_Control_L, "ControlLeft", false);\n', rfb.indexOf(`${pad}magnitude = Math.hypot`)) + 'this._handleKeyEvent(KeyTable.XK_Control_L, "ControlLeft", false);\n'.length));
+    const longpressOnly = patched.replace(
+      /( +)\/\* personal-agent: a pinch never zooms the remote page \*\/\n/,
+      (_m, pad: string) =>
+        rfb.slice(
+          rfb.indexOf(`${pad}magnitude = Math.hypot`),
+          rfb.indexOf(
+            'this._handleKeyEvent(KeyTable.XK_Control_L, "ControlLeft", false);\n',
+            rfb.indexOf(`${pad}magnitude = Math.hypot`),
+          ) + 'this._handleKeyEvent(KeyTable.XK_Control_L, "ControlLeft", false);\n'.length,
+        ),
+    );
     expect(longpressOnly).toMatch(zoomsPage);
     expect(longpressOnly).toContain("/* personal-agent: a long press holds the left button */");
     expect(patchNoVncRfb(longpressOnly)).toBe(patched);
@@ -96,7 +123,9 @@ describe("noVNC under the console's toolbar", () => {
   it("adds the gesture layer's pointer to a desktop patched by the previous version", () => {
     const patched = patchNoVncUi(ui)!;
     const start = patched.indexOf("\n/* personal-agent: the console's gesture layer drives the pointer */");
-    const older = patched.slice(0, start - 1) + patched.slice(patched.indexOf("\n/* personal-agent: the console hears that someone uses the desktop */") - 1);
+    const older =
+      patched.slice(0, start - 1) +
+      patched.slice(patched.indexOf("\n/* personal-agent: the console hears that someone uses the desktop */") - 1);
     expect(older).not.toContain("gesture layer");
     expect(patchNoVncUi(older)).toContain("RFB.messages.pointerEvent(UI.rfb._sock, x, y, mask)");
     expect(patchNoVncUi(patchNoVncUi(older)!)).toBe(patchNoVncUi(older));
@@ -105,26 +134,57 @@ describe("noVNC under the console's toolbar", () => {
   it("clicks, holds a button across moves and turns the wheel from the framing page only", () => {
     const patched = patchNoVncUi(ui)!;
     const marker = "/* personal-agent: the console's gesture layer drives the pointer */";
-    const block = patched.slice(patched.indexOf(marker), patched.indexOf("/* personal-agent: the console hears that someone uses the desktop */"));
+    const block = patched.slice(
+      patched.indexOf(marker),
+      patched.indexOf("/* personal-agent: the console hears that someone uses the desktop */"),
+    );
     const parent = {};
     let listener: ((e: { source: unknown; data: unknown }) => void) | null = null;
     const sent: Array<[number, number, number]> = [];
-    const win = { parent, addEventListener: (_: string, fn: typeof listener) => { listener = fn; } };
-    const UI = { rfb: { _rfbConnectionState: "connected", viewOnly: false, _fbWidth: 1281, _fbHeight: 1025, _sock: {} } };
-    const RFB = { messages: { pointerEvent: (_sock: unknown, x: number, y: number, mask: number) => sent.push([x, y, mask]) } };
+    const win = {
+      parent,
+      addEventListener: (_: string, fn: typeof listener) => {
+        listener = fn;
+      },
+    };
+    const UI = {
+      rfb: { _rfbConnectionState: "connected", viewOnly: false, _fbWidth: 1281, _fbHeight: 1025, _sock: {} },
+    };
+    const RFB = {
+      messages: { pointerEvent: (_sock: unknown, x: number, y: number, mask: number) => sent.push([x, y, mask]) },
+    };
     new Function("window", "UI", "RFB", block)(win, UI, RFB);
-    const post = (data: Record<string, unknown>, source: unknown = parent) => listener!({ source, data: { pa: "desktop", ...data } });
+    const post = (data: Record<string, unknown>, source: unknown = parent) =>
+      listener!({ source, data: { pa: "desktop", ...data } });
     post({ type: "click", x: 0.5, y: 0.25, button: "right" });
-    expect(sent.splice(0)).toEqual([[640, 256, 0], [640, 256, 4], [640, 256, 0]]);
+    expect(sent.splice(0)).toEqual([
+      [640, 256, 0],
+      [640, 256, 4],
+      [640, 256, 0],
+    ]);
     post({ type: "pointer", phase: "down", x: 0, y: 0 });
     post({ type: "pointer", phase: "move", x: 1, y: 1 });
     post({ type: "pointer", phase: "up", x: 1, y: 1 });
-    expect(sent.splice(0)).toEqual([[0, 0, 1], [1280, 1024, 1], [1280, 1024, 0]]);
+    expect(sent.splice(0)).toEqual([
+      [0, 0, 1],
+      [1280, 1024, 1],
+      [1280, 1024, 0],
+    ]);
     // 120 px down is two notches (the rest waits for the next turn); 60 px left is one.
     post({ type: "wheel", x: 0.5, y: 0.5, dx: -60, dy: 120 });
-    expect(sent.splice(0)).toEqual([[640, 512, 0x10], [640, 512, 0], [640, 512, 0x10], [640, 512, 0], [640, 512, 0x20], [640, 512, 0]]);
+    expect(sent.splice(0)).toEqual([
+      [640, 512, 0x10],
+      [640, 512, 0],
+      [640, 512, 0x10],
+      [640, 512, 0],
+      [640, 512, 0x20],
+      [640, 512, 0],
+    ]);
     post({ type: "wheel", x: 0.5, y: 0.5, dx: 0, dy: 30 });
-    expect(sent.splice(0)).toEqual([[640, 512, 0x10], [640, 512, 0]]);
+    expect(sent.splice(0)).toEqual([
+      [640, 512, 0x10],
+      [640, 512, 0],
+    ]);
     // Another window, or a view-only desktop, moves nothing.
     post({ type: "click", x: 0.5, y: 0.5 }, {});
     UI.rfb.viewOnly = true;
@@ -158,7 +218,9 @@ describe("noVNC activity report", () => {
     expect(patched).toContain("if (now - reportedAt < 15000) return;");
     // A desktop patched before the report existed gets it on the next start.
     // Cut the block and the blank line the patch put before it.
-    const before = patched.slice(0, patched.indexOf("\n/* personal-agent: the console hears that someone uses the desktop */") - 1) + "\nexport default UI;\n";
+    const before =
+      patched.slice(0, patched.indexOf("\n/* personal-agent: the console hears that someone uses the desktop */") - 1) +
+      "\nexport default UI;\n";
     expect(patchNoVncUi(before)).toBe(patched);
   });
 });

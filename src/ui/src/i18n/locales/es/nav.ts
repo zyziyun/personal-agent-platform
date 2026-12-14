@@ -1,2 +1,25 @@
-import type { nav as zh } from '../zh/nav';
-export const nav: typeof zh = { label: 'Navegación', open: 'Abrir navegación', close: 'Cerrar navegación', main: 'Chat principal', tasks: 'Tareas', schedules: 'Tareas programadas', vault: 'Contraseñas', knowledge: 'Conocimiento', analytics: 'Panel', workspace: 'Espacio de trabajo', settings: 'Ajustes', logout: 'Cerrar sesión', lightMode: 'Modo claro', darkMode: 'Modo oscuro', agentOnline: 'Agente conectado', agentConnecting: 'Conectando con el agente', backTo: { main: '← Volver al chat principal', tasks: '← Volver a las tareas', schedules: '← Volver a las tareas programadas', knowledge: '← Volver al conocimiento' } };
+import type { nav as zh } from "../zh/nav";
+export const nav: typeof zh = {
+  label: "Navegación",
+  open: "Abrir navegación",
+  close: "Cerrar navegación",
+  main: "Chat principal",
+  tasks: "Tareas",
+  schedules: "Tareas programadas",
+  vault: "Contraseñas",
+  knowledge: "Conocimiento",
+  analytics: "Panel",
+  workspace: "Espacio de trabajo",
+  settings: "Ajustes",
+  logout: "Cerrar sesión",
+  lightMode: "Modo claro",
+  darkMode: "Modo oscuro",
+  agentOnline: "Agente conectado",
+  agentConnecting: "Conectando con el agente",
+  backTo: {
+    main: "← Volver al chat principal",
+    tasks: "← Volver a las tareas",
+    schedules: "← Volver a las tareas programadas",
+    knowledge: "← Volver al conocimiento",
+  },
+};

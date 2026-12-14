@@ -84,7 +84,14 @@ export function parseLocal(raw: unknown): number | null {
   const text = raw.trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
   if (m) {
-    const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v ?? 0)) as [number, number, number, number, number, number];
+    const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v ?? 0)) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
     const t = new Date(y, mo - 1, d, h, mi, s).getTime();
     return Number.isFinite(t) ? t : null;
   }
@@ -104,28 +111,43 @@ const stamp = (m: RegExpExecArray) => {
 
 /** Recording pieces from their file names, each ending where the next begins (or after its usual length). */
 export function piecesOf(files: string[], now = Date.now()): RecordingPiece[] {
-  const starts = files.flatMap((file) => {
-    const m = PIECE.exec(file);
-    return m ? [{ file, start: stamp(m) }] : [];
-  }).sort((a, b) => a.start - b.start);
-  const gaps = starts.slice(1).map((p, i) => (p.start - starts[i]!.start) / 1000).filter((g) => g > 0).sort((a, b) => a - b);
+  const starts = files
+    .flatMap((file) => {
+      const m = PIECE.exec(file);
+      return m ? [{ file, start: stamp(m) }] : [];
+    })
+    .sort((a, b) => a.start - b.start);
+  const gaps = starts
+    .slice(1)
+    .map((p, i) => (p.start - starts[i]!.start) / 1000)
+    .filter((g) => g > 0)
+    .sort((a, b) => a - b);
   const usual = (gaps.length ? gaps[Math.floor((gaps.length - 1) / 2)]! : PIECE_SECONDS) * 1000;
   return starts.map((p, i) => {
     const next = starts[i + 1]?.start;
-    const end = next !== undefined && next - p.start <= usual * 1.5 ? next : Math.min(p.start + usual, next ?? (now - p.start < usual * 1.5 ? now : p.start + usual));
+    const end =
+      next !== undefined && next - p.start <= usual * 1.5
+        ? next
+        : Math.min(p.start + usual, next ?? (now - p.start < usual * 1.5 ? now : p.start + usual));
     return { ...p, end: Math.max(end, p.start) };
   });
 }
 
 export function eventsOf(files: string[]): CameraEvent[] {
-  return files.flatMap((file) => {
-    const m = EVENT.exec(file);
-    return m ? [{ file, at: stamp(m), label: m[7]! }] : [];
-  }).sort((a, b) => a.at - b.at);
+  return files
+    .flatMap((file) => {
+      const m = EVENT.exec(file);
+      return m ? [{ file, at: stamp(m), label: m[7]! }] : [];
+    })
+    .sort((a, b) => a.at - b.at);
 }
 
 /** The boxes directly inside `buf[from, to)`: type and where the payload is. */
-function* boxes(buf: Buffer, from = 0, to = buf.length): Generator<{ type: string; start: number; body: number; end: number }> {
+function* boxes(
+  buf: Buffer,
+  from = 0,
+  to = buf.length,
+): Generator<{ type: string; start: number; body: number; end: number }> {
   let at = from;
   while (at + 8 <= to) {
     let size = buf.readUInt32BE(at);
@@ -141,7 +163,8 @@ function* boxes(buf: Buffer, from = 0, to = buf.length): Generator<{ type: strin
   }
 }
 
-const childBox = (buf: Buffer, parent: { body: number; end: number }, type: string) => [...boxes(buf, parent.body, parent.end)].find((b) => b.type === type);
+const childBox = (buf: Buffer, parent: { body: number; end: number }, type: string) =>
+  [...boxes(buf, parent.body, parent.end)].find((b) => b.type === type);
 
 /** A fragmented MP4's video track (id and timescale) and where its init segment (ftyp + moov) ends. */
 export function videoTrackOf(head: Buffer): { trackId: number; timescale: number; initEnd: number } | null {
@@ -200,16 +223,21 @@ export function segmentOf(body: Buffer, at: number): Buffer {
       for (const box of [tfhd, traf]) out.writeUInt32BE(box.end - box.start - 8, box.start - moof.start);
       cuts.push(tfhd.body + 8 - moof.start);
       for (const trun of boxes(body, traf.body, traf.end)) {
-        if (trun.type === "trun" && body.readUInt32BE(trun.body) & 0x000001) runs.push({ field: trun.body + 8 - moof.start, base });
+        if (trun.type === "trun" && body.readUInt32BE(trun.body) & 0x000001)
+          runs.push({ field: trun.body + 8 - moof.start, base });
       }
     }
     if (!cuts.length) continue;
     // The data moves closer to the fragment's start by what was dropped before it.
-    for (const run of runs) out.writeInt32BE(run.base + out.readInt32BE(run.field) - (at + moof.start) - cuts.length * 8, run.field);
+    for (const run of runs)
+      out.writeInt32BE(run.base + out.readInt32BE(run.field) - (at + moof.start) - cuts.length * 8, run.field);
     out.writeUInt32BE(out.length - cuts.length * 8, 0);
     parts.push(body.subarray(copied, moof.start));
     let from = 0;
-    for (const cut of cuts) { parts.push(out.subarray(from, cut)); from = cut + 8; }
+    for (const cut of cuts) {
+      parts.push(out.subarray(from, cut));
+      from = cut + 8;
+    }
     parts.push(out.subarray(from));
     copied = moof.end;
   }
@@ -222,12 +250,22 @@ export function segmentOf(body: Buffer, at: number): Buffer {
  * A browser given the bare file has to read it from the start to reach a moment (the fragments carry no
  * index a player uses); with the playlist it fetches only the init segment and the fragments it plays.
  */
-export function playlistOf(index: Pick<PieceIndex, "track" | "points" | "dataEnd">, uri: string, seconds: number): string {
+export function playlistOf(
+  index: Pick<PieceIndex, "track" | "points" | "dataEnd">,
+  uri: string,
+  seconds: number,
+): string {
   const starts = index.points.filter((p, i, all) => i === 0 || p.offset > all[i - 1]!.offset);
   const time = (i: number) => starts[i]!.time / index.track.timescale;
-  const lengths = starts.map((_, i) => Math.max(0.001, (i + 1 < starts.length ? time(i + 1) : Math.max(seconds, time(i) + 0.001)) - time(i)));
+  const lengths = starts.map((_, i) =>
+    Math.max(0.001, (i + 1 < starts.length ? time(i + 1) : Math.max(seconds, time(i) + 0.001)) - time(i)),
+  );
   const lines = [
-    "#EXTM3U", "#EXT-X-VERSION:7", `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(...lengths))}`, "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-INDEPENDENT-SEGMENTS",
+    "#EXTM3U",
+    "#EXT-X-VERSION:7",
+    `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(...lengths))}`,
+    "#EXT-X-PLAYLIST-TYPE:VOD",
+    "#EXT-X-INDEPENDENT-SEGMENTS",
     `#EXT-X-MAP:URI="${uri}",BYTERANGE="${index.track.initEnd}@0"`,
   ];
   starts.forEach((p, i) => {
@@ -262,20 +300,25 @@ export function syncPointsOf(mfra: Buffer, trackId: number): Array<{ time: numbe
 
 const CARD_HINT =
   "To let the user watch, write a camera card in your reply: a fenced block ```camera holding " +
-  "{\"camera\": \"<entity>\"} for live video, or {\"camera\": \"<entity>\", \"at\": \"YYYY-MM-DD HH:MM:SS\"} to play the recording from that moment.";
+  '{"camera": "<entity>"} for live video, or {"camera": "<entity>", "at": "YYYY-MM-DD HH:MM:SS"} to play the recording from that moment.';
 
 export const CAMERA_TOOLS = [
   {
     name: "camera_list",
-    description: "List the home's cameras with what each can do: live video, pan/tilt, continuous recording (and how far back it goes), event clips. " + CARD_HINT,
+    description:
+      "List the home's cameras with what each can do: live video, pan/tilt, continuous recording (and how far back it goes), event clips. " +
+      CARD_HINT,
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "camera_snapshot",
-    description: "Look at what a camera sees right now: returns the current picture. Use it to answer questions about the scene; to let the user watch, give them a camera card instead.",
+    description:
+      "Look at what a camera sees right now: returns the current picture. Use it to answer questions about the scene; to let the user watch, give them a camera card instead.",
     inputSchema: {
       type: "object",
-      properties: { camera: { type: "string", description: "The camera entity, e.g. camera.c201_go2rtc (from camera_list)" } },
+      properties: {
+        camera: { type: "string", description: "The camera entity, e.g. camera.c201_go2rtc (from camera_list)" },
+      },
       required: ["camera"],
     },
   },
@@ -290,7 +333,10 @@ export const CAMERA_TOOLS = [
         camera: { type: "string", description: "The camera entity" },
         direction: { type: "string", enum: Object.keys(DIRECTIONS), description: "Which way to turn" },
         steps: { type: "integer", minimum: 1, maximum: 5, description: "How many taps, default 1" },
-        preset: { type: "string", description: "Instead of a direction: the name of a preset position saved in the camera's app" },
+        preset: {
+          type: "string",
+          description: "Instead of a direction: the name of a preset position saved in the camera's app",
+        },
       },
       required: ["camera"],
     },
@@ -306,7 +352,10 @@ export const CAMERA_TOOLS = [
         camera: { type: "string", description: "The camera entity" },
         from: { type: "string", description: "Start of the range, local time; default 24 hours ago" },
         to: { type: "string", description: "End of the range, local time; default now" },
-        label: { type: "string", description: "Only events whose label contains this, e.g. 人形 (person) or 移动 (motion)" }, // i18n-exempt: the labels the cameras report
+        label: {
+          type: "string",
+          description: "Only events whose label contains this, e.g. 人形 (person) or 移动 (motion)", // i18n-exempt: the labels the cameras report
+        },
       },
       required: ["camera"],
     },
@@ -322,7 +371,12 @@ export const CAMERA_TOOLS = [
         camera: { type: "string", description: "The camera entity" },
         at: { type: "string", description: "Local time of the first picture, YYYY-MM-DD HH:MM:SS" },
         count: { type: "integer", minimum: 1, maximum: MAX_FRAMES, description: "How many pictures, default 1" },
-        interval_seconds: { type: "integer", minimum: 1, maximum: 600, description: "Seconds between pictures, default 10" },
+        interval_seconds: {
+          type: "integer",
+          minimum: 1,
+          maximum: 600,
+          description: "Seconds between pictures, default 10",
+        },
       },
       required: ["camera", "at"],
     },
@@ -330,7 +384,9 @@ export const CAMERA_TOOLS = [
   {
     name: "camera_recording_clip",
     description:
-      "Cut a video clip, with its sound, out of the continuous recording and save it as an MP4 in the user's workspace: from and to are local times, YYYY-MM-DD HH:MM:SS, at most " + MAX_CLIP_SECONDS / 60 + " minutes apart. " +
+      "Cut a video clip, with its sound, out of the continuous recording and save it as an MP4 in the user's workspace: from and to are local times, YYYY-MM-DD HH:MM:SS, at most " +
+      MAX_CLIP_SECONDS / 60 +
+      " minutes apart. " +
       "The clip is copied from the recording without re-encoding, so it starts at the key frame just before from (it reports the exact times). " +
       "This is how to export, download, send or edit a recording: never open the console's playback page in the browser for it. Put the returned path in your reply as a link on a line of its own, which the console shows as a player.",
     inputSchema: {
@@ -339,13 +395,16 @@ export const CAMERA_TOOLS = [
         camera: { type: "string", description: "The camera entity" },
         from: { type: "string", description: "Start, local time YYYY-MM-DD HH:MM:SS" },
         to: { type: "string", description: "End, local time YYYY-MM-DD HH:MM:SS" },
-        path: { type: "string", description: "Where to save it: an absolute .mp4 path in the workspace, e.g. in this task's folder; default a new file under camera/" },
+        path: {
+          type: "string",
+          description:
+            "Where to save it: an absolute .mp4 path in the workspace, e.g. in this task's folder; default a new file under camera/",
+        },
       },
       required: ["camera", "from", "to"],
     },
   },
 ];
-
 
 export const CAMERA_TOOL_NAMES = new Set(CAMERA_TOOLS.map((t) => t.name));
 
@@ -358,12 +417,18 @@ export interface ClipFiles {
 export function sandboxClipFiles(ctx: Pick<AppContext, "container">): ClipFiles {
   return {
     async write(file, bytes) {
-      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], { timeoutMs: 30_000 });
+      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], {
+        timeoutMs: 30_000,
+      });
       if (mkdir.code !== 0) throw new Error(`Failed to create the folder: ${mkdir.stderr.trim().slice(0, 200)}`);
       const form = new FormData();
       form.append("file", new Blob([new Uint8Array(bytes)]), path.posix.basename(file));
       form.append("path", file);
-      const res = await ctx.container.fetch("/v1/file/upload", { method: "POST", body: form, signal: AbortSignal.timeout(300_000) });
+      const res = await ctx.container.fetch("/v1/file/upload", {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(300_000),
+      });
       const json = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string };
       if (!res.ok || json.success === false) throw new Error(`Failed to save the clip: ${json.message ?? res.status}`);
     },
@@ -372,12 +437,15 @@ export function sandboxClipFiles(ctx: Pick<AppContext, "container">): ClipFiles 
 
 export const CAMERA_POLICY =
   "Cameras are on pa_ha too: when the user wants to see a camera, check on a room, turn a camera, or find out what happened earlier, use camera_list, camera_snapshot, camera_ptz, camera_recordings, camera_recording_frames and camera_recording_clip. " +
-  "To let the user watch, put a camera card in your reply (a fenced ```camera block with {\"camera\": \"<entity>\"} for live video, adding \"at\": \"YYYY-MM-DD HH:MM:SS\" to play the recording from that moment) rather than only describing it. " +
+  'To let the user watch, put a camera card in your reply (a fenced ```camera block with {"camera": "<entity>"} for live video, adding "at": "YYYY-MM-DD HH:MM:SS" to play the recording from that moment) rather than only describing it. ' +
   "When asked what happened, find the events with camera_recordings, look at the frames before answering, say what you actually saw with times, and add a card at the moment so the user can watch it. " +
   "When the user wants a recording exported, downloaded, sent or edited, cut it with camera_recording_clip and link the saved file; the console's playback page is not for the browser, and never ask the user to sign in to the console. " +
   "Turn a camera only when the user asks, and say where it points afterwards; do not switch camera detection or privacy settings unless asked.";
 
-type ToolResult = { content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>; isError?: boolean };
+type ToolResult = {
+  content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>;
+  isError?: boolean;
+};
 type WsMessage = Record<string, unknown> & { type: string };
 
 /** HA's address from PA_HA_MCP_URL and its token from HA_MCP_TOKEN (read on first use); null without a usable URL. */
@@ -411,7 +479,13 @@ export class HaCameras {
   /** HLS sessions this process handed out: token -> last use. */
   #hls = new Map<string, number>();
 
-  constructor(opts: { baseUrl: string; token: () => string | null; cameras: Record<string, HaCameraSpec>; log: Logger; ffmpeg?: string }) {
+  constructor(opts: {
+    baseUrl: string;
+    token: () => string | null;
+    cameras: Record<string, HaCameraSpec>;
+    log: Logger;
+    ffmpeg?: string;
+  }) {
     this.#base = opts.baseUrl.replace(/\/+$/, "");
     this.#token = opts.token;
     this.#cameras = opts.cameras;
@@ -434,7 +508,11 @@ export class HaCameras {
   async #rest(path: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<Response> {
     let res: Response;
     try {
-      res = await fetch(`${this.#base}${path}`, { ...init, headers: { authorization: this.#auth(), ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetch(`${this.#base}${path}`, {
+        ...init,
+        headers: { authorization: this.#auth(), ...init.headers },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
     } catch (err) {
       if (err instanceof CameraError) throw err;
       throw new CameraError(`Cannot reach Home Assistant (${err instanceof Error ? err.message : String(err)})`);
@@ -454,18 +532,34 @@ export class HaCameras {
       const ws = new WebSocket(`${this.#base.replace(/^http/, "ws")}/api/websocket`);
       const done = (fn: () => void) => {
         clearTimeout(timer);
-        try { ws.close(); } catch { /* already closed */ }
+        try {
+          ws.close();
+        } catch {
+          /* already closed */
+        }
         fn();
       };
-      const timer = setTimeout(() => done(() => reject(new CameraError("Home Assistant did not answer in time"))), timeoutMs);
+      const timer = setTimeout(
+        () => done(() => reject(new CameraError("Home Assistant did not answer in time"))),
+        timeoutMs,
+      );
       ws.onerror = () => done(() => reject(new CameraError("Cannot reach Home Assistant")));
       ws.onmessage = (ev) => {
         let m: { type?: string; success?: boolean; result?: unknown; error?: { code?: string; message?: string } };
-        try { m = JSON.parse(String(ev.data)); } catch { return; }
+        try {
+          m = JSON.parse(String(ev.data));
+        } catch {
+          return;
+        }
         if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: token }));
         else if (m.type === "auth_invalid") done(() => reject(new CameraError("Home Assistant refused the request")));
         else if (m.type === "auth_ok") ws.send(JSON.stringify({ id: 1, ...message }));
-        else if (m.type === "result") done(() => (m.success ? resolve(m.result as T) : reject(new CameraError(m.error?.message ?? "Home Assistant refused the request"))));
+        else if (m.type === "result")
+          done(() =>
+            m.success
+              ? resolve(m.result as T)
+              : reject(new CameraError(m.error?.message ?? "Home Assistant refused the request")),
+          );
       };
     });
   }
@@ -483,23 +577,31 @@ export class HaCameras {
   }
 
   async list(username: string): Promise<CameraInfo[]> {
-    const cameras = (await this.#states()).filter((s) => s.entity_id.startsWith("camera.") && this.visible(s.entity_id, username));
+    const cameras = (await this.#states()).filter(
+      (s) => s.entity_id.startsWith("camera.") && this.visible(s.entity_id, username),
+    );
     return await Promise.all(cameras.map((s) => this.#info(s)));
   }
 
   /** One camera; a name that is not a camera in HA, or not one for this account, is refused alike. */
   async camera(entity: unknown, username: string): Promise<CameraInfo> {
-    if (typeof entity !== "string" || !/^camera\.[a-z0-9_]+$/.test(entity)) throw new CameraError("camera must be a camera entity such as camera.c201_go2rtc (see camera_list)");
+    if (typeof entity !== "string" || !/^camera\.[a-z0-9_]+$/.test(entity))
+      throw new CameraError("camera must be a camera entity such as camera.c201_go2rtc (see camera_list)");
     if (!this.visible(entity, username)) throw new CameraError(`There is no camera ${entity}; see camera_list`);
     const res = await this.#rest(`/api/states/${entity}`);
     if (res.status === 404) throw new CameraError(`There is no camera ${entity}; see camera_list`);
     if (!res.ok) throw new CameraError(`Home Assistant answered ${res.status}`);
-    return await this.#info((await res.json()) as { entity_id: string; state: string; attributes: Record<string, unknown> });
+    return await this.#info(
+      (await res.json()) as { entity_id: string; state: string; attributes: Record<string, unknown> },
+    );
   }
 
   async #info(s: { entity_id: string; state: string; attributes: Record<string, unknown> }): Promise<CameraInfo> {
     const spec = this.#cameras[s.entity_id] ?? {};
-    const types = await this.#ws<{ frontend_stream_types?: string[] }>({ type: "camera/capabilities", entity_id: s.entity_id }).catch(() => null);
+    const types = await this.#ws<{ frontend_stream_types?: string[] }>({
+      type: "camera/capabilities",
+      entity_id: s.entity_id,
+    }).catch(() => null);
     return {
       entity: s.entity_id,
       name: typeof s.attributes.friendly_name === "string" ? s.attributes.friendly_name : s.entity_id,
@@ -515,9 +617,16 @@ export class HaCameras {
     const res = await this.#rest(`/api/camera_proxy/${entity}?width=${width}`);
     if (!res.ok) {
       await res.body?.cancel();
-      throw new CameraError(res.status === 404 ? `There is no camera ${entity}` : `The camera has no picture right now (Home Assistant answered ${res.status}); it may be offline`);
+      throw new CameraError(
+        res.status === 404
+          ? `There is no camera ${entity}`
+          : `The camera has no picture right now (Home Assistant answered ${res.status}); it may be offline`,
+      );
     }
-    return { bytes: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "image/jpeg" };
+    return {
+      bytes: Buffer.from(await res.arrayBuffer()),
+      contentType: res.headers.get("content-type") ?? "image/jpeg",
+    };
   }
 
   async ptz(entity: string, move: { direction?: unknown; steps?: unknown; preset?: unknown }): Promise<string> {
@@ -532,18 +641,27 @@ export class HaCameras {
       const dir = DIRECTIONS[move.direction as Direction];
       if (!dir) throw new CameraError(`direction must be ${Object.keys(DIRECTIONS).join(" / ")}, or give a preset`);
       const steps = move.steps === undefined ? 1 : Number(move.steps);
-      if (!Number.isInteger(steps) || steps < 1 || steps > 5) throw new CameraError("steps must be an integer from 1 to 5");
+      if (!Number.isInteger(steps) || steps < 1 || steps > 5)
+        throw new CameraError("steps must be an integer from 1 to 5");
       service = "move";
       data = { x: dir[0] * STEP * steps, y: dir[1] * STEP * steps };
     }
-    const res = await this.#rest(`/api/services/${domain}/${service}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }, 30_000);
+    const res = await this.#rest(
+      `/api/services/${domain}/${service}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) },
+      30_000,
+    );
     if (!res.ok) {
       const text = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
       // Not resent: the camera may have turned and only the reply failed.
-      throw new CameraError(`The camera did not take the command (${res.status}${text ? `: ${text}` : ""}); check the picture before trying again`);
+      throw new CameraError(
+        `The camera did not take the command (${res.status}${text ? `: ${text}` : ""}); check the picture before trying again`,
+      );
     }
     this.#log.info("camera turned", { entity, service, ...data });
-    return service === "move" ? `turned ${move.direction}${Number(move.steps ?? 1) > 1 ? ` ×${move.steps}` : ""}` : `went to preset ${data.name}`;
+    return service === "move"
+      ? `turned ${move.direction}${Number(move.steps ?? 1) > 1 ? ` ×${move.steps}` : ""}`
+      : `went to preset ${data.name}`;
   }
 
   /** A media source folder's file names, briefly cached (the recorder adds one every 10 minutes). */
@@ -553,7 +671,17 @@ export class HaCameras {
     const files = this.#ws<{ children?: Array<{ title?: string; media_content_id?: string; can_play?: boolean }> }>(
       { type: "media_source/browse_media", media_content_id: `media-source://media_source/${folder}` },
       30_000,
-    ).then((r) => (r.children ?? []).filter((c) => c.can_play).map((c) => String(c.media_content_id ?? "").split("/").pop() ?? "").filter(Boolean));
+    ).then((r) =>
+      (r.children ?? [])
+        .filter((c) => c.can_play)
+        .map(
+          (c) =>
+            String(c.media_content_id ?? "")
+              .split("/")
+              .pop() ?? "",
+        )
+        .filter(Boolean),
+    );
     this.#lists.set(folder, { at: Date.now(), files });
     files.catch(() => this.#lists.delete(folder));
     return await files;
@@ -571,12 +699,17 @@ export class HaCameras {
   }
 
   /** The recording piece holding a moment, and how far into it the moment is. */
-  async locate(entity: string, at: number): Promise<{ piece: RecordingPiece; offset: number; next: RecordingPiece | null }> {
+  async locate(
+    entity: string,
+    at: number,
+  ): Promise<{ piece: RecordingPiece; offset: number; next: RecordingPiece | null }> {
     const pieces = await this.pieces(entity);
     const i = pieces.findIndex((p) => p.start <= at && at < p.end);
     if (i < 0) {
       if (!pieces.length) throw new CameraError("There is no recording yet");
-      throw new CameraError(`Nothing was recorded at ${formatLocal(at)}; the recording covers ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)}${pieces.length > 1 ? " (see camera_recordings for gaps)" : ""}`);
+      throw new CameraError(
+        `Nothing was recorded at ${formatLocal(at)}; the recording covers ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)}${pieces.length > 1 ? " (see camera_recordings for gaps)" : ""}`,
+      );
     }
     return { piece: pieces[i]!, offset: (at - pieces[i]!.start) / 1000, next: pieces[i + 1] ?? null };
   }
@@ -591,16 +724,51 @@ export class HaCameras {
   async frame(entity: string, at: number): Promise<Buffer> {
     const { piece, offset } = await this.locate(entity, at);
     const path = `/media/${this.#cameras[entity]!.recordings}/${encodeURIComponent(piece.file)}`;
-    const missing = () => new CameraError(`No picture at ${formatLocal(at)}${piece.end >= Date.now() - 60_000 ? "; the last seconds may not be written yet, use camera_snapshot for now" : ""}`);
-    const output = ["-frames:v", "1", "-vf", "scale='min(960,iw)':-2", "-q:v", "5", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"];
+    const missing = () =>
+      new CameraError(
+        `No picture at ${formatLocal(at)}${piece.end >= Date.now() - 60_000 ? "; the last seconds may not be written yet, use camera_snapshot for now" : ""}`,
+      );
+    const output = [
+      "-frames:v",
+      "1",
+      "-vf",
+      "scale='min(960,iw)':-2",
+      "-q:v",
+      "5",
+      "-f",
+      "image2pipe",
+      "-c:v",
+      "mjpeg",
+      "pipe:1",
+    ];
     const indexed = await this.#fragment(path, offset).catch((err) => {
       if (err instanceof CameraError) throw err;
-      this.#log.warn("recording index unreadable", { entity, file: piece.file, error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("recording index unreadable", {
+        entity,
+        file: piece.file,
+        error: err instanceof Error ? err.message : String(err),
+      });
       return null;
     });
     const bytes = indexed
-      ? await this.#ffmpeg_(["-v", "error", "-nostdin", "-f", "mp4", "-i", "pipe:0", "-ss", indexed.skip.toFixed(2), ...output], indexed.data)
-      : await this.#ffmpeg_(["-v", "error", "-nostdin", "-use_mfra_for", "pts", "-headers", `Authorization: ${this.#auth()}\r\n`, "-ss", offset.toFixed(2), "-i", `${this.#base}${path}`, ...output]);
+      ? await this.#ffmpeg_(
+          ["-v", "error", "-nostdin", "-f", "mp4", "-i", "pipe:0", "-ss", indexed.skip.toFixed(2), ...output],
+          indexed.data,
+        )
+      : await this.#ffmpeg_([
+          "-v",
+          "error",
+          "-nostdin",
+          "-use_mfra_for",
+          "pts",
+          "-headers",
+          `Authorization: ${this.#auth()}\r\n`,
+          "-ss",
+          offset.toFixed(2),
+          "-i",
+          `${this.#base}${path}`,
+          ...output,
+        ]);
     if (bytes.ok) return bytes.out;
     this.#log.warn("recording frame failed", { entity, file: piece.file, offset, error: bytes.error });
     throw missing();
@@ -613,7 +781,10 @@ export class HaCameras {
       if (res.status === 404) throw new CameraError("This recording is gone (newer recordings replace the oldest)");
       throw new Error(`Home Assistant answered ${res.status} to a range request`);
     }
-    return { bytes: Buffer.from(await res.arrayBuffer()), total: Number(/\/(\d+)$/.exec(res.headers.get("content-range") ?? "")?.[1] ?? 0) };
+    return {
+      bytes: Buffer.from(await res.arrayBuffer()),
+      total: Number(/\/(\d+)$/.exec(res.headers.get("content-range") ?? "")?.[1] ?? 0),
+    };
   }
 
   /** A piece's init segment, video track and key frames, from its index at the end; null for a piece without one. */
@@ -634,7 +805,10 @@ export class HaCameras {
     if (tail.bytes.length !== 16 || tail.bytes.toString("latin1", 4, 8) !== "mfro") return null;
     const mfraSize = tail.bytes.readUInt32BE(12);
     if (mfraSize < 16 || mfraSize > 4 * 1024 * 1024 || !tail.total) return null;
-    const [head, mfra] = await Promise.all([this.#range(path, "bytes=0-65535"), this.#range(path, `bytes=-${mfraSize}`)]);
+    const [head, mfra] = await Promise.all([
+      this.#range(path, "bytes=0-65535"),
+      this.#range(path, `bytes=-${mfraSize}`),
+    ]);
     const track = videoTrackOf(head.bytes);
     if (!track) return null;
     const points = syncPointsOf(mfra.bytes, track.trackId);
@@ -646,7 +820,10 @@ export class HaCameras {
     const start = index.points[from]!.offset;
     const end = index.points[to]?.offset ?? index.dataEnd;
     const body = await this.#range(path, `bytes=${start}-${end - 1}`);
-    return Buffer.concat([index.head.subarray(0, index.track.initEnd), rebaseFragments(body.bytes, start - index.track.initEnd)]);
+    return Buffer.concat([
+      index.head.subarray(0, index.track.initEnd),
+      rebaseFragments(body.bytes, start - index.track.initEnd),
+    ]);
   }
 
   /** The last key frame at or before `seconds` into the piece. */
@@ -682,7 +859,11 @@ export class HaCameras {
    * (only those bytes are fetched, by range), the parts are joined and the result made to play
    * from the start (faststart). The piece still being written has no index and is read over HTTP.
    */
-  async clip(entity: string, from: number, to: number): Promise<{ bytes: Buffer; start: number; end: number; gaps: Array<[number, number]> }> {
+  async clip(
+    entity: string,
+    from: number,
+    to: number,
+  ): Promise<{ bytes: Buffer; start: number; end: number; gaps: Array<[number, number]> }> {
     const folder = this.#cameras[entity]?.recordings;
     if (!folder) throw new CameraError(`${entity} has no continuous recording`);
     const pieces = (await this.pieces(entity)).filter((p) => p.end > from && p.start < to);
@@ -703,16 +884,38 @@ export class HaCameras {
         const part = path.join(dir, `part${parts.length}.mp4`);
         const span = await this.#span(media, (s - piece.start) / 1000, (e - piece.start) / 1000).catch((err) => {
           if (err instanceof CameraError) throw err;
-          this.#log.warn("recording index unreadable", { entity, file: piece.file, error: err instanceof Error ? err.message : String(err) });
+          this.#log.warn("recording index unreadable", {
+            entity,
+            file: piece.file,
+            error: err instanceof Error ? err.message : String(err),
+          });
           return null;
         });
         const partStart = span ? piece.start + span.start * 1000 : s;
         const cut = span
-          ? await this.#ffmpegTo(["-f", "mp4", "-i", "pipe:0", "-t", ((e - partStart) / 1000).toFixed(3), ...copy, part], span.data)
-          : await this.#ffmpegTo(["-use_mfra_for", "pts", "-headers", `Authorization: ${this.#auth()}\r\n`, "-ss", ((s - piece.start) / 1000).toFixed(2), "-i", `${this.#base}${media}`, "-t", ((e - s) / 1000).toFixed(3), ...copy, part]);
-        if (!cut.ok || !(fs.statSync(part, { throwIfNoEntry: false })?.size)) {
+          ? await this.#ffmpegTo(
+              ["-f", "mp4", "-i", "pipe:0", "-t", ((e - partStart) / 1000).toFixed(3), ...copy, part],
+              span.data,
+            )
+          : await this.#ffmpegTo([
+              "-use_mfra_for",
+              "pts",
+              "-headers",
+              `Authorization: ${this.#auth()}\r\n`,
+              "-ss",
+              ((s - piece.start) / 1000).toFixed(2),
+              "-i",
+              `${this.#base}${media}`,
+              "-t",
+              ((e - s) / 1000).toFixed(3),
+              ...copy,
+              part,
+            ]);
+        if (!cut.ok || !fs.statSync(part, { throwIfNoEntry: false })?.size) {
           this.#log.warn("recording clip failed", { entity, file: piece.file, error: cut.ok ? "empty" : cut.error });
-          throw new CameraError(`Could not cut ${formatLocal(s)} to ${formatLocal(e)} from the recording${piece.end >= Date.now() - 60_000 ? "; the last seconds may not be written yet" : ""}`);
+          throw new CameraError(
+            `Could not cut ${formatLocal(s)} to ${formatLocal(e)} from the recording${piece.end >= Date.now() - 60_000 ? "; the last seconds may not be written yet" : ""}`,
+          );
         }
         if (!parts.length) start = partStart;
         parts.push(part);
@@ -740,11 +943,18 @@ export class HaCameras {
   /** ffmpeg writing a file (the last argument); a clip of several minutes may take a while. */
   async #ffmpegTo(args: string[], input?: Buffer): Promise<{ ok: true } | { ok: false; error: string }> {
     return await new Promise((resolve, reject) => {
-      const child = spawn(this.#ffmpeg, ["-v", "error", "-nostdin", "-y", ...args], { stdio: [input ? "pipe" : "ignore", "ignore", "pipe"] });
+      const child = spawn(this.#ffmpeg, ["-v", "error", "-nostdin", "-y", ...args], {
+        stdio: [input ? "pipe" : "ignore", "ignore", "pipe"],
+      });
       let err = "";
       const timer = setTimeout(() => child.kill("SIGKILL"), CLIP_TIMEOUT_MS);
-      child.stderr!.on("data", (c: Buffer) => { err = (err + c.toString()).slice(-500); });
-      child.on("error", (e) => { clearTimeout(timer); reject(new CameraError(`Cannot read the recording (${e.message})`)); });
+      child.stderr!.on("data", (c: Buffer) => {
+        err = (err + c.toString()).slice(-500);
+      });
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(new CameraError(`Cannot read the recording (${e.message})`));
+      });
       child.on("close", (code) => {
         clearTimeout(timer);
         resolve(code === 0 ? { ok: true } : { ok: false, error: err.trim() || `exit ${code}` });
@@ -763,8 +973,13 @@ export class HaCameras {
       let err = "";
       const timer = setTimeout(() => child.kill("SIGKILL"), 45_000);
       child.stdout!.on("data", (c: Buffer) => out.push(c));
-      child.stderr!.on("data", (c: Buffer) => { err = (err + c.toString()).slice(-500); });
-      child.on("error", (e) => { clearTimeout(timer); reject(new CameraError(`Cannot read the recording (${e.message})`)); });
+      child.stderr!.on("data", (c: Buffer) => {
+        err = (err + c.toString()).slice(-500);
+      });
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(new CameraError(`Cannot read the recording (${e.message})`));
+      });
       child.on("close", () => {
         clearTimeout(timer);
         const bytes = Buffer.concat(out);
@@ -790,7 +1005,10 @@ export class HaCameras {
 
   /** Relay one HLS request of a stream this process handed out (playlists block for low latency, so no short timeout). */
   async proxyHls(token: string, file: string, query: string, res: http.ServerResponse): Promise<void> {
-    if (!this.#hls.has(token) || !/^(?:master_playlist\.m3u8|playlist\.m3u8|init\.mp4|segment\/\d+(?:\.\d+)?\.m4s)$/.test(file)) {
+    if (
+      !this.#hls.has(token) ||
+      !/^(?:master_playlist\.m3u8|playlist\.m3u8|init\.mp4|segment\/\d+(?:\.\d+)?\.m4s)$/.test(file)
+    ) {
       res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ error: "not_found" }));
       return;
     }
@@ -799,13 +1017,21 @@ export class HaCameras {
     const passed = new URLSearchParams([...q].filter(([k]) => k.startsWith("_HLS_")));
     let backend: Response;
     try {
-      backend = await fetch(`${this.#base}/api/hls/${token}/${file}${passed.size ? `?${passed}` : ""}`, { signal: AbortSignal.timeout(30_000) });
+      backend = await fetch(`${this.#base}/api/hls/${token}/${file}${passed.size ? `?${passed}` : ""}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
     } catch {
       res.writeHead(502, { "content-type": "application/json" }).end(JSON.stringify({ error: "camera_unavailable" }));
       return;
     }
-    res.writeHead(backend.status, { "content-type": backend.headers.get("content-type") ?? "application/octet-stream", "cache-control": "no-store" });
-    if (backend.body) Readable.fromWeb(backend.body as never).on("error", () => res.destroy()).pipe(res);
+    res.writeHead(backend.status, {
+      "content-type": backend.headers.get("content-type") ?? "application/octet-stream",
+      "cache-control": "no-store",
+    });
+    if (backend.body)
+      Readable.fromWeb(backend.body as never)
+        .on("error", () => res.destroy())
+        .pipe(res);
     else res.end();
   }
 
@@ -820,10 +1046,13 @@ export class HaCameras {
   /** One of a playlist's segments: the piece's bytes `from` to `to` (exclusive), made playable on their own. */
   async segment(entity: string, file: string, from: number, to: number): Promise<Buffer> {
     const folder = this.#cameras[entity]?.recordings;
-    if (!folder || !PIECE.test(file) || !(from >= 0 && to > from && to - from <= MAX_SEGMENT_BYTES)) throw new CameraError("not_found");
-    const body = await this.#range(`/media/${folder}/${encodeURIComponent(file)}`, `bytes=${from}-${to - 1}`).catch((err) => {
-      throw err instanceof CameraError ? new CameraError("not_found") : err;
-    });
+    if (!folder || !PIECE.test(file) || !(from >= 0 && to > from && to - from <= MAX_SEGMENT_BYTES))
+      throw new CameraError("not_found");
+    const body = await this.#range(`/media/${folder}/${encodeURIComponent(file)}`, `bytes=${from}-${to - 1}`).catch(
+      (err) => {
+        throw err instanceof CameraError ? new CameraError("not_found") : err;
+      },
+    );
     return segmentOf(body.bytes, from);
   }
 
@@ -831,18 +1060,29 @@ export class HaCameras {
   async proxyPiece(entity: string, file: string, range: string | undefined, res: http.ServerResponse): Promise<void> {
     const folder = this.#cameras[entity]?.recordings;
     if (!folder || !PIECE.test(file)) throw new CameraError("not_found");
-    const backend = await this.#rest(`/media/${folder}/${encodeURIComponent(file)}`, { headers: range && /^bytes=\d*-\d*$/.test(range) ? { range } : {} }, 60_000);
+    const backend = await this.#rest(
+      `/media/${folder}/${encodeURIComponent(file)}`,
+      { headers: range && /^bytes=\d*-\d*$/.test(range) ? { range } : {} },
+      60_000,
+    );
     if (backend.status !== 200 && backend.status !== 206) {
       await backend.body?.cancel();
       throw new CameraError(backend.status === 404 ? "not_found" : `Home Assistant answered ${backend.status}`);
     }
-    const headers: Record<string, string> = { "content-type": "video/mp4", "accept-ranges": "bytes", "cache-control": "private, max-age=300" };
+    const headers: Record<string, string> = {
+      "content-type": "video/mp4",
+      "accept-ranges": "bytes",
+      "cache-control": "private, max-age=300",
+    };
     for (const h of ["content-length", "content-range"]) {
       const v = backend.headers.get(h);
       if (v) headers[h] = v;
     }
     res.writeHead(backend.status, headers);
-    if (backend.body) Readable.fromWeb(backend.body as never).on("error", () => res.destroy()).pipe(res);
+    if (backend.body)
+      Readable.fromWeb(backend.body as never)
+        .on("error", () => res.destroy())
+        .pipe(res);
     else res.end();
   }
 
@@ -851,13 +1091,20 @@ export class HaCameras {
   async tool(name: string, args: Record<string, unknown>, username: string, files?: ClipTarget): Promise<ToolResult> {
     try {
       switch (name) {
-        case "camera_recording_clip": return text(await this.#toolClip(args, username, files));
-        case "camera_list": return text(await this.#toolList(username));
-        case "camera_snapshot": return await this.#toolSnapshot(args, username);
-        case "camera_ptz": return await this.#toolPtz(args, username);
-        case "camera_recordings": return text(await this.#toolRecordings(args, username));
-        case "camera_recording_frames": return await this.#toolFrames(args, username);
-        default: return { content: [{ type: "text", text: `unknown tool ${name}` }], isError: true };
+        case "camera_recording_clip":
+          return text(await this.#toolClip(args, username, files));
+        case "camera_list":
+          return text(await this.#toolList(username));
+        case "camera_snapshot":
+          return await this.#toolSnapshot(args, username);
+        case "camera_ptz":
+          return await this.#toolPtz(args, username);
+        case "camera_recordings":
+          return text(await this.#toolRecordings(args, username));
+        case "camera_recording_frames":
+          return await this.#toolFrames(args, username);
+        default:
+          return { content: [{ type: "text", text: `unknown tool ${name}` }], isError: true };
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -869,20 +1116,26 @@ export class HaCameras {
   async #toolList(username: string): Promise<string> {
     const cameras = await this.list(username);
     if (!cameras.length) return "Home Assistant has no cameras.";
-    const lines = await Promise.all(cameras.map(async (c) => {
-      const can = [c.live ? "live video" : "snapshots only (no live video here)"];
-      if (c.ptz) can.push("pan/tilt");
-      if (c.recordings) {
-        const pieces = await this.pieces(c.entity).catch(() => []);
-        can.push(pieces.length ? `continuous recording ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)}` : "continuous recording (none yet)");
-      }
-      if (c.events) {
-        const events = await this.events(c.entity).catch(() => []);
-        const last = events.at(-1);
-        can.push(`${events.length} event clips${last ? `, latest ${formatLocal(last.at)} ${last.label}` : ""}`);
-      }
-      return `- ${c.entity} "${c.name}" (${c.state}): ${can.join("; ")}`;
-    }));
+    const lines = await Promise.all(
+      cameras.map(async (c) => {
+        const can = [c.live ? "live video" : "snapshots only (no live video here)"];
+        if (c.ptz) can.push("pan/tilt");
+        if (c.recordings) {
+          const pieces = await this.pieces(c.entity).catch(() => []);
+          can.push(
+            pieces.length
+              ? `continuous recording ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)}`
+              : "continuous recording (none yet)",
+          );
+        }
+        if (c.events) {
+          const events = await this.events(c.entity).catch(() => []);
+          const last = events.at(-1);
+          can.push(`${events.length} event clips${last ? `, latest ${formatLocal(last.at)} ${last.label}` : ""}`);
+        }
+        return `- ${c.entity} "${c.name}" (${c.state}): ${can.join("; ")}`;
+      }),
+    );
     return [`Cameras (now ${formatLocal(Date.now())}):`, ...lines, "", CARD_HINT].join("\n");
   }
 
@@ -899,7 +1152,9 @@ export class HaCameras {
     await new Promise((r) => setTimeout(r, typeof args.preset === "string" && args.preset.trim() ? 4000 : 1500));
     const shot = await this.snapshot(camera.entity).catch(() => null);
     const note = `${camera.name} ${done}.`;
-    return shot ? image(shot, `${note} The picture now (${formatLocal(Date.now())}):`) : text(`${note} The picture is not available right now.`);
+    return shot
+      ? image(shot, `${note} The picture now (${formatLocal(Date.now())}):`)
+      : text(`${note} The picture is not available right now.`);
   }
 
   async #toolRecordings(args: Record<string, unknown>, username: string): Promise<string> {
@@ -915,7 +1170,9 @@ export class HaCameras {
       const pieces = await this.pieces(camera.entity);
       if (!pieces.length) out.push("Continuous recording: none yet.");
       else {
-        out.push(`Continuous recording kept: ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)} (older pieces are deleted as space runs out).`);
+        out.push(
+          `Continuous recording kept: ${formatLocal(pieces[0]!.start)} to ${formatLocal(pieces.at(-1)!.end)} (older pieces are deleted as space runs out).`,
+        );
         const inRange = pieces.filter((p) => p.end > from && p.start < to);
         const gaps: string[] = [];
         let cursor = Math.max(from, pieces[0]!.start);
@@ -923,21 +1180,35 @@ export class HaCameras {
           if (p.start - cursor > 60_000) gaps.push(`${formatLocal(cursor)} to ${formatLocal(p.start)}`);
           cursor = Math.max(cursor, p.end);
         }
-        if (Math.min(to, now) - cursor > 60_000) gaps.push(`${formatLocal(cursor)} to ${formatLocal(Math.min(to, now))}`);
-        if (gaps.length) out.push(`Not recorded in this range: ${gaps.slice(0, 10).join("; ")}${gaps.length > 10 ? ` (+${gaps.length - 10} more)` : ""}.`);
+        if (Math.min(to, now) - cursor > 60_000)
+          gaps.push(`${formatLocal(cursor)} to ${formatLocal(Math.min(to, now))}`);
+        if (gaps.length)
+          out.push(
+            `Not recorded in this range: ${gaps.slice(0, 10).join("; ")}${gaps.length > 10 ? ` (+${gaps.length - 10} more)` : ""}.`,
+          );
       }
     }
     if (camera.events) {
       const label = typeof args.label === "string" ? args.label.trim() : "";
-      const events = (await this.events(camera.entity)).filter((e) => e.at >= from && e.at <= to && (!label || e.label.includes(label)));
+      const events = (await this.events(camera.entity)).filter(
+        (e) => e.at >= from && e.at <= to && (!label || e.label.includes(label)),
+      );
       const counts = new Map<string, number>();
       for (const e of events) counts.set(e.label, (counts.get(e.label) ?? 0) + 1);
-      out.push(events.length ? `Events: ${events.length} (${[...counts].map(([l, n]) => `${l} ${n}`).join(", ")})` : "Events: none.");
+      out.push(
+        events.length
+          ? `Events: ${events.length} (${[...counts].map(([l, n]) => `${l} ${n}`).join(", ")})`
+          : "Events: none.",
+      );
       const shown = events.slice(-60);
-      if (events.length > shown.length) out.push(`(the latest ${shown.length} shown; narrow the range for earlier ones)`);
+      if (events.length > shown.length)
+        out.push(`(the latest ${shown.length} shown; narrow the range for earlier ones)`);
       for (const e of shown) out.push(`- ${formatLocal(e.at)} ${e.label}`);
     }
-    out.push("", "Event times are when the detection fired; the clip and the continuous recording start a few seconds earlier.");
+    out.push(
+      "",
+      "Event times are when the detection fired; the clip and the continuous recording start a few seconds earlier.",
+    );
     return out.join("\n");
   }
 
@@ -949,18 +1220,30 @@ export class HaCameras {
     const to = parseLocal(args.to);
     if (from === null || to === null) throw new CameraError("from and to must be local times like 2026-11-03 11:55:30");
     if (to <= from) throw new CameraError("to must be after from");
-    if (to - from > MAX_CLIP_SECONDS * 1000) throw new CameraError(`A clip is at most ${MAX_CLIP_SECONDS / 60} minutes; cut a longer stretch into several clips`);
-    if (to > Date.now()) throw new CameraError(`${formatLocal(to)} has not happened yet (now ${formatLocal(Date.now())})`);
+    if (to - from > MAX_CLIP_SECONDS * 1000)
+      throw new CameraError(
+        `A clip is at most ${MAX_CLIP_SECONDS / 60} minutes; cut a longer stretch into several clips`,
+      );
+    if (to > Date.now())
+      throw new CameraError(`${formatLocal(to)} has not happened yet (now ${formatLocal(Date.now())})`);
     const file = clipPath(args.path, target.workspace, camera.entity, from);
     const clip = await this.clip(camera.entity, from, to);
     await (await target.files()).write(file, clip.bytes);
-    this.#log.info("recording clip saved", { entity: camera.entity, seconds: Math.round((clip.end - clip.start) / 1000), bytes: clip.bytes.length });
+    this.#log.info("recording clip saved", {
+      entity: camera.entity,
+      seconds: Math.round((clip.end - clip.start) / 1000),
+      bytes: clip.bytes.length,
+    });
     const out = [
       `Clip saved: ${file}`,
       `${camera.name}, ${formatLocal(clip.start)} to ${formatLocal(clip.end)} (${Math.round((clip.end - clip.start) / 1000)} s, ${megabytes(clip.bytes.length)}, with sound if the camera recorded it).`,
     ];
-    if (clip.start < from - 500) out.push(`It starts at the key frame ${((from - clip.start) / 1000).toFixed(1)} s before ${formatLocal(from)}.`);
-    if (clip.gaps.length) out.push(`Not recorded, so not in the clip: ${clip.gaps.map(([a, b]) => `${formatLocal(a)} to ${formatLocal(b)}`).join("; ")}.`);
+    if (clip.start < from - 500)
+      out.push(`It starts at the key frame ${((from - clip.start) / 1000).toFixed(1)} s before ${formatLocal(from)}.`);
+    if (clip.gaps.length)
+      out.push(
+        `Not recorded, so not in the clip: ${clip.gaps.map(([a, b]) => `${formatLocal(a)} to ${formatLocal(b)}`).join("; ")}.`,
+      );
     out.push(`Put it in your reply as a link on a line of its own: [description](${file})`);
     return out.join("\n");
   }
@@ -971,8 +1254,10 @@ export class HaCameras {
     if (at === null) throw new CameraError("at must be a local time like 2026-10-13 20:38:10");
     const count = args.count === undefined ? 1 : Number(args.count);
     const interval = args.interval_seconds === undefined ? 10 : Number(args.interval_seconds);
-    if (!Number.isInteger(count) || count < 1 || count > MAX_FRAMES) throw new CameraError(`count must be an integer from 1 to ${MAX_FRAMES}`);
-    if (!Number.isInteger(interval) || interval < 1 || interval > 600) throw new CameraError("interval_seconds must be an integer from 1 to 600");
+    if (!Number.isInteger(count) || count < 1 || count > MAX_FRAMES)
+      throw new CameraError(`count must be an integer from 1 to ${MAX_FRAMES}`);
+    if (!Number.isInteger(interval) || interval < 1 || interval > 600)
+      throw new CameraError("interval_seconds must be an integer from 1 to 600");
     const content: ToolResult["content"] = [];
     const failed: string[] = [];
     for (let i = 0; i < count; i += 1) {
@@ -980,7 +1265,10 @@ export class HaCameras {
       if (t > Date.now()) break;
       try {
         const bytes = await this.frame(camera.entity, t);
-        content.push({ type: "text", text: `${camera.name} at ${formatLocal(t)}:` }, { type: "image", data: bytes.toString("base64"), mimeType: "image/jpeg" });
+        content.push(
+          { type: "text", text: `${camera.name} at ${formatLocal(t)}:` },
+          { type: "image", data: bytes.toString("base64"), mimeType: "image/jpeg" },
+        );
       } catch (err) {
         if (count === 1) throw err;
         failed.push(`${formatLocal(t)}: ${err instanceof Error ? err.message : String(err)}`);
@@ -988,7 +1276,10 @@ export class HaCameras {
     }
     if (!content.length) throw new CameraError(failed[0] ?? `No pictures: ${formatLocal(at)} is in the future`);
     if (failed.length) content.push({ type: "text", text: `Missing: ${failed.join("; ")}` });
-    content.push({ type: "text", text: `To let the user watch from there, put this card in your reply:\n\`\`\`camera\n{"camera": "${camera.entity}", "at": "${formatLocal(at)}"}\n\`\`\`` });
+    content.push({
+      type: "text",
+      text: `To let the user watch from there, put this card in your reply:\n\`\`\`camera\n{"camera": "${camera.entity}", "at": "${formatLocal(at)}"}\n\`\`\``,
+    });
     return { content };
   }
 }
@@ -1017,5 +1308,14 @@ function text(value: string): ToolResult {
 }
 
 function image(shot: { bytes: Buffer; contentType: string }, caption: string): ToolResult {
-  return { content: [{ type: "text", text: caption }, { type: "image", data: shot.bytes.toString("base64"), mimeType: shot.contentType.split(";")[0]!.trim() || "image/jpeg" }] };
+  return {
+    content: [
+      { type: "text", text: caption },
+      {
+        type: "image",
+        data: shot.bytes.toString("base64"),
+        mimeType: shot.contentType.split(";")[0]!.trim() || "image/jpeg",
+      },
+    ],
+  };
 }

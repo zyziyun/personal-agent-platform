@@ -5,8 +5,10 @@ const noun = (kind: MediaKind) => (kind === "video" ? "el vídeo" : "el audio");
 
 export const documents: typeof zh = {
   busy: "Hay demasiadas conversiones de documentos en cola; vuelve a intentarlo en un momento",
-  scriptDirFailed: (detail: string) => `No se pudo crear la carpeta de herramientas del entorno aislado (${detail}); instala primero el procesamiento de documentos`,
-  scriptChmodFailed: (detail: string) => `No se pudieron ajustar los permisos de los scripts del entorno aislado (${detail}); instala primero el procesamiento de documentos`,
+  scriptDirFailed: (detail: string) =>
+    `No se pudo crear la carpeta de herramientas del entorno aislado (${detail}); instala primero el procesamiento de documentos`,
+  scriptChmodFailed: (detail: string) =>
+    `No se pudieron ajustar los permisos de los scripts del entorno aislado (${detail}); instala primero el procesamiento de documentos`,
   disabledByConfig: "El procesamiento de documentos está desactivado en la configuración (PA_DOCUMENTS_ENABLED=0)",
   disabled: "El procesamiento de documentos está desactivado en la configuración",
   checkExit: (code: number, detail: string) => `La comprobación terminó con el código ${code}: ${detail}`,
@@ -28,21 +30,28 @@ export const documents: typeof zh = {
     cliCopyFailed: "No se pudo copiar pa-doc a la carpeta bin",
     cliChmodFailed: "No se pudo hacer ejecutable pa-doc",
     badMode: "Modo desconocido: solo se admiten check / install",
-    toolDir: (dir: string) => `No se pudo crear la carpeta de herramientas ${dir} (primero debe ejecutarse el paso de instalación como root)`,
-    toolDirReadonly: (dir: string) => `El usuario del entorno aislado no puede escribir en la carpeta de herramientas ${dir}; primero el paso de instalación como root debe ajustar sus permisos`,
+    toolDir: (dir: string) =>
+      `No se pudo crear la carpeta de herramientas ${dir} (primero debe ejecutarse el paso de instalación como root)`,
+    toolDirReadonly: (dir: string) =>
+      `El usuario del entorno aislado no puede escribir en la carpeta de herramientas ${dir}; primero el paso de instalación como root debe ajustar sus permisos`,
     needRoot: "Faltan LibreOffice/poppler; primero debe ejecutarse el paso de instalación como root",
-    needRootVenv: "Falta python3-venv (no se puede crear el venv aislado); primero debe ejecutarse el paso de instalación como root",
+    needRootVenv:
+      "Falta python3-venv (no se puede crear el venv aislado); primero debe ejecutarse el paso de instalación como root",
     venvFailed: "No se pudo crear el venv aislado (puede que aún falte python3-venv o ensurepip)",
-    pipFailed: "No se pudieron instalar las bibliotecas de documentos de Python (normalmente el entorno aislado no tiene salida a internet)",
-    verifyFailed: "Las bibliotecas de documentos siguen sin poder importarse tras la instalación, así que no se marcan como listas",
+    pipFailed:
+      "No se pudieron instalar las bibliotecas de documentos de Python (normalmente el entorno aislado no tiene salida a internet)",
+    verifyFailed:
+      "Las bibliotecas de documentos siguen sin poder importarse tras la instalación, así que no se marcan como listas",
     missingToolDir: "Falta la carpeta de herramientas",
     badToolDir: "La carpeta de herramientas no puede contener segmentos . o ..",
     toolDirOutside: "La carpeta de herramientas debe estar dentro de /home/gem/.codex/tools",
     noApt: "Esta imagen no tiene apt-get, así que no se pueden instalar las dependencias del sistema",
     aptUpdateFailed: "Falló apt-get update (normalmente el entorno aislado no tiene salida a internet)",
     aptInstallFailed: "No se pudieron instalar LibreOffice/poppler/fuentes/python3-venv",
-    noUser: "El usuario del entorno aislado no existe, así que no se pueden ajustar los permisos de la carpeta de herramientas",
-    toolDirSymlink: (path: string) => `La ruta de la carpeta de herramientas contiene un enlace simbólico, así que root se negó a modificarla: ${path}`,
+    noUser:
+      "El usuario del entorno aislado no existe, así que no se pueden ajustar los permisos de la carpeta de herramientas",
+    toolDirSymlink: (path: string) =>
+      `La ruta de la carpeta de herramientas contiene un enlace simbólico, así que root se negó a modificarla: ${path}`,
     rootToolDir: "No se pudo crear la carpeta de herramientas",
     chownFailed: "No se pudo cambiar el propietario de la carpeta de herramientas",
     chmodFailed: "No se pudieron ajustar los permisos de la carpeta de herramientas",
@@ -52,8 +61,10 @@ export const documents: typeof zh = {
   notAFile: "Esta ruta no es un archivo normal",
   emptyFile: "El archivo está vacío (0 bytes)",
   tooLargePreview: "El archivo supera los 100 MB y no se puede previsualizar en línea; descárgalo",
-  toolsNotReadyPreview: "El procesamiento de documentos del entorno aislado aún no está listo; instálalo primero (Espacio de trabajo → Procesamiento de documentos → Instalar o reparar)",
-  previewTimeout: "La conversión para la vista previa agotó el tiempo; puede que el archivo sea demasiado grande o complejo",
+  toolsNotReadyPreview:
+    "El procesamiento de documentos del entorno aislado aún no está listo; instálalo primero (Espacio de trabajo → Procesamiento de documentos → Instalar o reparar)",
+  previewTimeout:
+    "La conversión para la vista previa agotó el tiempo; puede que el archivo sea demasiado grande o complejo",
   previewUnparsable: "El entorno aislado no devolvió una vista previa legible",
   noPreviewPages: "No se generó ninguna página de vista previa",
   previewImageReadFailed: "No se pudieron leer las imágenes de la vista previa",
@@ -62,10 +73,12 @@ export const documents: typeof zh = {
   previewFailed: "La vista previa falló",
   mediaOnly: "Solo se pueden reproducir audio y vídeo",
   mediaRangeFailed: (kind: MediaKind) => `No se pudo leer ${noun(kind)} por partes; vuelve a intentarlo o descárgalo`,
-  mediaMismatch: (kind: MediaKind) => `El contenido del archivo no es ${kind === "video" ? "un vídeo válido" : "un audio válido"} (no coincide con la extensión)`,
+  mediaMismatch: (kind: MediaKind) =>
+    `El contenido del archivo no es ${kind === "video" ? "un vídeo válido" : "un audio válido"} (no coincide con la extensión)`,
   mediaReadFailed: (kind: MediaKind) => `No se pudo leer ${noun(kind)}; vuelve a intentarlo o descárgalo`,
   badPage: "Número de página no válido",
-  pageCount: (count: number) => `Este archivo solo tiene ${count} ${count === 1 ? "página" : "páginas"} para previsualizar`,
+  pageCount: (count: number) =>
+    `Este archivo solo tiene ${count} ${count === 1 ? "página" : "páginas"} para previsualizar`,
   badTarget: (format: string) => `Formato de destino no admitido: ${format || "(vacío)"}`,
   convertUnsupported: "Este formato aún no se puede convertir",
   tooLargeConvert: "El archivo supera los 100 MB y no se puede convertir",
@@ -73,7 +86,8 @@ export const documents: typeof zh = {
   wouldOverwrite: "El resultado sobrescribiría el archivo original; elige otro formato de destino",
   convertTimeout: "La conversión agotó el tiempo; puede que el archivo sea demasiado grande o complejo",
   convertUnparsable: "El entorno aislado no devolvió un resultado de conversión legible",
-  textTooLarge: (size: string, limit: string) => `El archivo (${size}) supera el límite para mostrarlo aquí (${limit}); descárgalo para verlo`,
+  textTooLarge: (size: string, limit: string) =>
+    `El archivo (${size}) supera el límite para mostrarlo aquí (${limit}); descárgalo para verlo`,
   readFailed: "No se pudo leer el archivo",
   binaryText: "Este archivo no es texto que se pueda mostrar (contiene datos binarios); descárgalo para verlo",
   notImage: "Este archivo no es una imagen que se pueda mostrar aquí",
@@ -91,14 +105,16 @@ export const documents: typeof zh = {
     missingLoRun: "Al entorno aislado le falta el script de ejecución de LibreOffice",
     tempError: "No se pudo crear una carpeta temporal",
     outsidePreview: "Solo se pueden previsualizar archivos del espacio de trabajo (o la ruta apunta fuera de él)",
-    previewConvertFailed: "La conversión falló: puede que el archivo esté dañado o use funciones que las herramientas actuales no admiten",
+    previewConvertFailed:
+      "La conversión falló: puede que el archivo esté dañado o use funciones que las herramientas actuales no admiten",
     missingCacheDir: "Falta la carpeta de caché",
     badMaxPages: "Límite de páginas no válido",
     badCacheDir: "La carpeta de caché debe ser una subcarpeta de la raíz de caché gestionada y no puede contener ..",
     cacheError: "No se pudo crear la carpeta de caché",
     noPdf: "La conversión falló: no se generó el PDF intermedio",
     cacheWriteFailed: "No se pudo escribir el resultado de la conversión en la carpeta de caché",
-    missingPdftoppm: "Al entorno aislado le falta poppler-utils (pdftoppm), así que no se puede generar la vista previa",
+    missingPdftoppm:
+      "Al entorno aislado le falta poppler-utils (pdftoppm), así que no se puede generar la vista previa",
     renderFailed: "No se pudieron generar las imágenes de la vista previa",
     noPages: "No se generó ninguna página de vista previa válida (puede que el archivo esté vacío o dañado)",
     outsideConvert: "Solo se pueden convertir archivos del espacio de trabajo (o la ruta apunta fuera de él)",
@@ -132,13 +148,36 @@ export const documents: typeof zh = {
     linkHttpOnly: "Solo se permiten enlaces http/https",
     linkCredentials: "El enlace no puede incluir usuario ni contraseña",
     groups: {
-      browser: { title: "Navegador y escritorio", description: "Un navegador Chromium real, depuración CDP y un escritorio VNC que se puede manejar con gestos táctiles en el teléfono." },
-      terminal: { title: "Terminal y shell", description: "Sesiones de terminal interactivas, procesos en segundo plano, esperas y escritura de entrada." },
-      files: { title: "Gestión de archivos", description: "Explora, lee, escribe, busca, sube y descarga archivos en cualquier ruta del entorno aislado." },
-      editor: { title: "Editor de código", description: "code-server (VS Code para la web), para editar directamente los proyectos del entorno aislado." },
-      notebook: { title: "Cuadernos Jupyter", description: "JupyterLab y ejecución de código con varios kernels (Python 3.10/3.11/3.12)." },
-      mcp: { title: "MCP y habilidades", description: "Servidores MCP y llamadas a herramientas, registro y lectura de habilidades." },
-      sandbox: { title: "Entorno aislado y vista previa", description: "Información del entorno, lista de paquetes, asignación de puertos, proxy y vista previa de páginas." },
+      browser: {
+        title: "Navegador y escritorio",
+        description:
+          "Un navegador Chromium real, depuración CDP y un escritorio VNC que se puede manejar con gestos táctiles en el teléfono.",
+      },
+      terminal: {
+        title: "Terminal y shell",
+        description: "Sesiones de terminal interactivas, procesos en segundo plano, esperas y escritura de entrada.",
+      },
+      files: {
+        title: "Gestión de archivos",
+        description: "Explora, lee, escribe, busca, sube y descarga archivos en cualquier ruta del entorno aislado.",
+      },
+      editor: {
+        title: "Editor de código",
+        description: "code-server (VS Code para la web), para editar directamente los proyectos del entorno aislado.",
+      },
+      notebook: {
+        title: "Cuadernos Jupyter",
+        description: "JupyterLab y ejecución de código con varios kernels (Python 3.10/3.11/3.12).",
+      },
+      mcp: {
+        title: "MCP y habilidades",
+        description: "Servidores MCP y llamadas a herramientas, registro y lectura de habilidades.",
+      },
+      sandbox: {
+        title: "Entorno aislado y vista previa",
+        description:
+          "Información del entorno, lista de paquetes, asignación de puertos, proxy y vista previa de páginas.",
+      },
       other: { title: "Otros endpoints", description: "El resto de endpoints REST del entorno aislado." },
     },
     surfaces: {

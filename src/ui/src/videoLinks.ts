@@ -30,7 +30,11 @@ export const MAX_VIDEOS = 4;
  * Bilibili player redirects to its mobile player on www.bilibili.com, which the
  * frame must also be allowed to load.
  */
-export const VIDEO_EMBED_ORIGINS = ["https://www.youtube-nocookie.com", "https://player.bilibili.com", "https://www.bilibili.com"];
+export const VIDEO_EMBED_ORIGINS = [
+  "https://www.youtube-nocookie.com",
+  "https://player.bilibili.com",
+  "https://www.bilibili.com",
+];
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const BILIBILI_ID = /^(?:(BV[0-9A-Za-z]{10})|av([1-9][0-9]{0,15}))$/i;

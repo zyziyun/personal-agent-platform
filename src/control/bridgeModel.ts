@@ -133,7 +133,8 @@ export class BridgeModel {
       const message = reason ?? `${b.envKey} is not set and the secrets file is unavailable`;
       // An explicit opt-in that cannot work must be loud, and either way the
       // model list never advertises a model whose every turn would fail.
-      if (setting === "on") this.#log.warn("member model gateway was asked for but has no token; staying off", { reason: message });
+      if (setting === "on")
+        this.#log.warn("member model gateway was asked for but has no token; staying off", { reason: message });
       else this.#log.debug("member model gateway not enabled", { reason: message });
       this.#status = { ...base, enabled: false, reason: message, secret: null };
       return this.#status;
@@ -235,6 +236,8 @@ export class BridgeModel {
 
   /** Whether this model can only take text (so an image must be refused early). */
   isTextOnly(model: string): boolean {
-    return this.providerForModel(model) !== CHATGPT_PROVIDER_ID && !bridgeModelSpec(model).inputModalities.includes("image");
+    return (
+      this.providerForModel(model) !== CHATGPT_PROVIDER_ID && !bridgeModelSpec(model).inputModalities.includes("image")
+    );
   }
 }

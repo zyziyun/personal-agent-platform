@@ -10,10 +10,19 @@ let agent: AgentManager, codex: FakeCodex, db: Db;
 beforeEach(async () => {
   codex = new FakeCodex();
   db = openDb(":memory:");
-  agent = new AgentManager({ cfg: testConfig("/tmp/pa-compact-test", 1), db, log: new Logger("error", undefined, false), codex, compactIdleMs: IDLE_MS });
+  agent = new AgentManager({
+    cfg: testConfig("/tmp/pa-compact-test", 1),
+    db,
+    log: new Logger("error", undefined, false),
+    codex,
+    compactIdleMs: IDLE_MS,
+  });
   await agent.init();
 });
-afterEach(() => { agent.shutdown(); db.close(); });
+afterEach(() => {
+  agent.shutdown();
+  db.close();
+});
 
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -22,7 +31,11 @@ async function turn(conversationId: string, n: number, used: number): Promise<st
   agent.submitTurn({ conversationId, text: `message ${n}`, clientMessageId: `m${n}` });
   await vi.waitFor(() => expect(codex.startedTurns.length).toBe(n));
   const { turnId, threadId } = codex.startedTurns[n - 1]!;
-  codex.emitNotification("thread/tokenUsage/updated", { threadId, turnId, tokenUsage: { last: { totalTokens: Math.round(used * 258_400) }, total: {}, modelContextWindow: 258_400 } });
+  codex.emitNotification("thread/tokenUsage/updated", {
+    threadId,
+    turnId,
+    tokenUsage: { last: { totalTokens: Math.round(used * 258_400) }, total: {}, modelContextWindow: 258_400 },
+  });
   await codex.runTurn(turnId);
   await vi.waitFor(async () => expect((await agent.status()).activeTurns).toHaveLength(0));
   agent.compactWhenIdle(conversationId);
@@ -48,7 +61,7 @@ it("leaves a session alone below 80%, or while the sandbox is down", async () =>
   expect(codex.compacted).toEqual([]);
 
   await turn(conv.id, 2, 0.9);
-  codex.ready = false;   // a sandbox asleep is not woken just to compact
+  codex.ready = false; // a sandbox asleep is not woken just to compact
   await tick(IDLE_MS * 2);
   expect(codex.compacted).toEqual([]);
 });
@@ -61,7 +74,7 @@ it("waits for quiet: a message inside the window restarts the wait", async () =>
   agent.submitTurn({ conversationId: conv.id, text: "again", clientMessageId: "m2" });
   await vi.waitFor(() => expect(codex.startedTurns.length).toBe(2));
   await tick(IDLE_MS);
-  expect(codex.compacted).toEqual([]);   // still running: the earlier wait was given up
+  expect(codex.compacted).toEqual([]); // still running: the earlier wait was given up
   await codex.runTurn(codex.startedTurns[1]!.turnId);
   await vi.waitFor(async () => expect((await agent.status()).activeTurns).toHaveLength(0));
   agent.compactWhenIdle(conv.id);
@@ -72,13 +85,15 @@ it("holds a message sent during the compaction until the compaction is done", as
   const conv = agent.createConversation({ title: "配件" });
   await turn(conv.id, 1, 0.95);
   let release!: () => void;
-  codex.compactGate = new Promise<void>((r) => { release = r; });
+  codex.compactGate = new Promise<void>((r) => {
+    release = r;
+  });
   await vi.waitFor(() => expect(codex.compacted).toHaveLength(1));
   expect((await agent.status()).compacting).toBe(1);
 
   agent.submitTurn({ conversationId: conv.id, text: "during", clientMessageId: "m2" });
   await tick(30);
-  expect(codex.startedTurns).toHaveLength(1);   // queued behind the compaction
+  expect(codex.startedTurns).toHaveLength(1); // queued behind the compaction
   release();
   await vi.waitFor(() => expect(codex.startedTurns).toHaveLength(2));
   expect((await agent.status()).compacting).toBe(0);

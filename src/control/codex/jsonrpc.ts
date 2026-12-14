@@ -21,13 +21,21 @@ export interface PendingRequest {
 
 /** A definite server rejection, unlike a timeout/disconnect with unknown delivery. */
 export class JsonRpcResponseError extends Error {
-  constructor(public method: string, public code: number, message: string) {
+  constructor(
+    public method: string,
+    public code: number,
+    message: string,
+  ) {
     super(`${method}: ${message}`);
   }
 }
 
 export class JsonRpcTimeoutError extends Error {
-  constructor(public method: string, label: string, timeoutMs: number) {
+  constructor(
+    public method: string,
+    label: string,
+    timeoutMs: number,
+  ) {
     super(`${label} request ${method} timed out after ${timeoutMs}ms`);
   }
 }

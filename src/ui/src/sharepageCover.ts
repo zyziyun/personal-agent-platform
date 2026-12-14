@@ -25,7 +25,10 @@ function load(page: string, version: number | null): Promise<string | null> {
     .catch(() => null)
     .then((url) => {
       // A miss is asked again later (the cover may be rendering right now), and so is a latest cover (it may be replaced).
-      if (!url || version === null) setTimeout(() => { if (covers.get(key)?.promise === promise) covers.delete(key); }, RECHECK_MS);
+      if (!url || version === null)
+        setTimeout(() => {
+          if (covers.get(key)?.promise === promise) covers.delete(key);
+        }, RECHECK_MS);
       return url;
     });
   covers.set(key, { promise, at: Date.now() });
@@ -34,7 +37,10 @@ function load(page: string, version: number | null): Promise<string | null> {
 
 /** Forget every cover when the signed-in account changes (page names repeat across accounts). */
 export function forgetCovers(): void {
-  for (const { promise } of covers.values()) void promise.then((url) => { if (url) URL.revokeObjectURL(url); });
+  for (const { promise } of covers.values())
+    void promise.then((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
   covers.clear();
 }
 
@@ -45,8 +51,12 @@ export function useSharepageCover(page: string | null, version: number | null = 
     setUrl(null);
     if (!page) return;
     let live = true;
-    void load(page, version).then((u) => { if (live) setUrl(u); });
-    return () => { live = false; };
+    void load(page, version).then((u) => {
+      if (live) setUrl(u);
+    });
+    return () => {
+      live = false;
+    };
   }, [page, version]);
   return url;
 }

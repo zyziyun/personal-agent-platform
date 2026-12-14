@@ -18,9 +18,7 @@
 import { t } from "./i18n";
 
 export type HeartbeatResult =
-  | { kind: "ok"; generation: number }
-  | { kind: "stale" }
-  | { kind: "error"; message?: string };
+  { kind: "ok"; generation: number } | { kind: "stale" } | { kind: "error"; message?: string };
 
 export interface ViewerTransport {
   /** One heartbeat for `id` at `generation`; the server replies with its own. */
@@ -82,7 +80,8 @@ export class BrowserViewerController {
     this.id = opts.id ?? defaultId();
     this.#transport = opts.transport;
     this.#heartbeatMs = opts.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
-    this.#visibility = opts.visibilityState ?? (() => (typeof document === "undefined" ? "visible" : document.visibilityState));
+    this.#visibility =
+      opts.visibilityState ?? (() => (typeof document === "undefined" ? "visible" : document.visibilityState));
     this.#onError = opts.onError;
     this.#onHeldChange = opts.onHeldChange;
   }

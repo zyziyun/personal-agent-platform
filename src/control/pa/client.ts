@@ -39,7 +39,8 @@ export class PaClient {
   #sandbox: SandboxWeb;
   #log: Logger;
   /** What the sandbox reported; grouped per call, so each reader gets their own language. */
-  #cache: { at: number; paths: Record<string, Record<string, { summary?: string }>>; version: string | null } | null = null;
+  #cache: { at: number; paths: Record<string, Record<string, { summary?: string }>>; version: string | null } | null =
+    null;
 
   constructor(log: Logger, sandbox: SandboxWeb) {
     this.#sandbox = sandbox;
@@ -99,7 +100,9 @@ export class PaClient {
 
   async skills(): Promise<Array<{ name: string; description?: string }>> {
     try {
-      const data = (await this.get("/v1/skills/metadatas")) as { data?: { skills?: Array<{ name: string; description?: string }> } };
+      const data = (await this.get("/v1/skills/metadatas")) as {
+        data?: { skills?: Array<{ name: string; description?: string }> };
+      };
       return data.data?.skills ?? [];
     } catch {
       return [];
@@ -139,7 +142,10 @@ export class PaClient {
       });
       json = (await res.json().catch(() => null)) as { success?: boolean; message?: string; data?: unknown } | null;
     } catch (err) {
-      return { ok: false, message: t().documents.pa.browserUnreachable(err instanceof Error ? err.message : String(err)) };
+      return {
+        ok: false,
+        message: t().documents.pa.browserUnreachable(err instanceof Error ? err.message : String(err)),
+      };
     }
     if (!res.ok) {
       return { ok: false, message: json?.message ?? t().documents.pa.sandboxHttp(res.status) };
@@ -212,7 +218,12 @@ const GROUP_DEFS: Array<{
 }> = [
   {
     id: "browser",
-    match: (p) => p.startsWith("/v1/browser") || p.startsWith("/v1/display") || p === "/cdp" || p.startsWith("/json") || p.startsWith("/devtools"),
+    match: (p) =>
+      p.startsWith("/v1/browser") ||
+      p.startsWith("/v1/display") ||
+      p === "/cdp" ||
+      p.startsWith("/json") ||
+      p.startsWith("/devtools"),
     surfaces: [
       { label: (m) => m.vnc, path: "/vnc/vnc.html?autoconnect=1&resize=scale&path=ws", kind: "page" },
       { label: (m) => m.browserUi, path: "/browser-ui", kind: "page" },
@@ -267,7 +278,9 @@ export function groupEndpoints(paths: Record<string, Record<string, { summary?: 
   }
   const words = t().documents.pa;
   const groups: CapabilityGroup[] = GROUP_DEFS.map((def) => {
-    const endpoints = all.filter((e) => e.group === def.id).map(({ method, path, summary }) => ({ method, path, summary }));
+    const endpoints = all
+      .filter((e) => e.group === def.id)
+      .map(({ method, path, summary }) => ({ method, path, summary }));
     return {
       id: def.id,
       title: words.groups[def.id].title,

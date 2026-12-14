@@ -30,9 +30,11 @@ export function TurnPills({ groups, onJump }: { groups: PillGroup[]; onJump: (ta
 
   useLayoutEffect(() => {
     if (!shown) return;
-    const pill = pills.current.get(shown.key), head = pill?.closest(".chat-head");
+    const pill = pills.current.get(shown.key),
+      head = pill?.closest(".chat-head");
     if (!pill || !head) return;
-    const p = pill.getBoundingClientRect(), h = head.getBoundingClientRect();
+    const p = pill.getBoundingClientRect(),
+      h = head.getBoundingClientRect();
     const width = Math.min(320, h.width - 16);
     setPos({ top: p.bottom - h.top + 6, left: Math.max(8, Math.min(p.left - h.left, h.width - width - 8)), width });
   }, [shown]);
@@ -51,36 +53,84 @@ export function TurnPills({ groups, onJump }: { groups: PillGroup[]; onJump: (ta
     };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); };
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
   }, [shown]);
 
   const pick = (group: PillGroup) => {
-    if (group.tasks.length === 1) { setOpen(null); onJump(group.tasks[0]!.id); return; }
+    if (group.tasks.length === 1) {
+      setOpen(null);
+      onJump(group.tasks[0]!.id);
+      return;
+    }
     setOpen((now) => (now === group.key ? null : group.key));
   };
 
-  return <>
-    {groups.filter((g) => g.tasks.length).map((g) => {
-      const many = g.tasks.length > 1;
-      return (
-        <button key={g.key} type="button" ref={(n) => { if (n) pills.current.set(g.key, n); else pills.current.delete(g.key); }}
-          className={`turn-pill ${g.tone}${open === g.key && many ? " open" : ""}`}
-          aria-haspopup={many ? "menu" : undefined} aria-expanded={many ? open === g.key : undefined}
-          title={many ? t.feed.pills.pickTask : t.feed.pills.viewTask} onClick={() => pick(g)}>
-          {g.label}
-          {many && <svg className="turn-pill-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-        </button>
-      );
-    })}
-    <div ref={menu} className={`turn-menu${shown ? " open" : ""}`} role="menu" aria-label={list?.label} aria-hidden={!shown} style={pos} inert={!shown}>
-      {list?.tasks.map((t) => (
-        <button key={t.id} type="button" role="menuitem" className={`turn-menu-item ${list.tone}`} tabIndex={shown ? 0 : -1}
-          onClick={() => { setOpen(null); onJump(t.id); }}>
-          <span className="turn-menu-dot" aria-hidden="true" />
-          <span className="turn-menu-title">{t.title}</span>
-          <span className="turn-menu-state">{list.state(t)}</span>
-        </button>
-      ))}
-    </div>
-  </>;
+  return (
+    <>
+      {groups
+        .filter((g) => g.tasks.length)
+        .map((g) => {
+          const many = g.tasks.length > 1;
+          return (
+            <button
+              key={g.key}
+              type="button"
+              ref={(n) => {
+                if (n) pills.current.set(g.key, n);
+                else pills.current.delete(g.key);
+              }}
+              className={`turn-pill ${g.tone}${open === g.key && many ? " open" : ""}`}
+              aria-haspopup={many ? "menu" : undefined}
+              aria-expanded={many ? open === g.key : undefined}
+              title={many ? t.feed.pills.pickTask : t.feed.pills.viewTask}
+              onClick={() => pick(g)}
+            >
+              {g.label}
+              {many && (
+                <svg className="turn-pill-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M3 4.5 6 7.5 9 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </button>
+          );
+        })}
+      <div
+        ref={menu}
+        className={`turn-menu${shown ? " open" : ""}`}
+        role="menu"
+        aria-label={list?.label}
+        aria-hidden={!shown}
+        style={pos}
+        inert={!shown}
+      >
+        {list?.tasks.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="menuitem"
+            className={`turn-menu-item ${list.tone}`}
+            tabIndex={shown ? 0 : -1}
+            onClick={() => {
+              setOpen(null);
+              onJump(t.id);
+            }}
+          >
+            <span className="turn-menu-dot" aria-hidden="true" />
+            <span className="turn-menu-title">{t.title}</span>
+            <span className="turn-menu-state">{list.state(t)}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }

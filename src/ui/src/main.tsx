@@ -22,12 +22,18 @@ document.documentElement.dataset.theme ??= matchMedia("(prefers-color-scheme: li
 // The worker opens the console from the last page that loaded, fast and without a network (public/sw.js),
 // and keeps the deployed one for next time. Not in dev, where the page is rebuilt on every change.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  addEventListener("load", () => void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined));
+  addEventListener(
+    "load",
+    () => void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined),
+  );
   // Opening the console clears this device's notifications: it now shows what they said.
   const clearNotifications = () => {
     if (document.visibilityState !== "visible") return;
-    void navigator.serviceWorker.getRegistration("/").then((registration) => registration?.getNotifications?.())
-      .then((notifications) => notifications?.forEach((notification) => notification.close())).catch(() => undefined);
+    void navigator.serviceWorker
+      .getRegistration("/")
+      .then((registration) => registration?.getNotifications?.())
+      .then((notifications) => notifications?.forEach((notification) => notification.close()))
+      .catch(() => undefined);
   };
   addEventListener("load", clearNotifications);
   document.addEventListener("visibilitychange", clearNotifications);
@@ -52,7 +58,11 @@ addEventListener("vite:preloadError", (event) => {
 // Once the page has settled, a stylesheet that did not load is asked for again, a few times.
 // (A browser may keep a sheet for a file that failed, whose rules it refuses to show.)
 function loaded(link: HTMLLinkElement) {
-  try { return Boolean(link.sheet?.cssRules.length); } catch { return false; }
+  try {
+    return Boolean(link.sheet?.cssRules.length);
+  } catch {
+    return false;
+  }
 }
 function retryStyles(link: HTMLLinkElement, attempt: number) {
   if (loaded(link) || attempt > 3) return;
@@ -61,7 +71,8 @@ function retryStyles(link: HTMLLinkElement, attempt: number) {
   again.addEventListener("error", () => setTimeout(() => retryStyles(again, attempt + 1), attempt * 1000));
   link.replaceWith(again);
 }
-const checkStyles = () => document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((link) => retryStyles(link, 1));
+const checkStyles = () =>
+  document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((link) => retryStyles(link, 1));
 if (document.readyState === "complete") checkStyles();
 else addEventListener("load", checkStyles);
 

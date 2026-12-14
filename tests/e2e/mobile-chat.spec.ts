@@ -6,17 +6,37 @@ const id = "mobile-layout";
 const evidence = "var/.playwright-artifacts/mobile-ui";
 function stream() {
   const items = [
-    { type: "commandExecution", id: "command", command: "/bin/bash -lc \"aio shell exec 'free -h; df -h; inspect /home/gem/workspace/a-very-long-directory'\"", status: "completed", aggregatedOutput: "Mem: 5.8Gi 2.6Gi available" },
-    { type: "agentMessage", id: "answer", text: "已检查当前环境。系统内存总量 **5.8 GiB**，当前可用约 **2.6 GiB**。\n\n可以继续上传图片，或打开工作区查看文件。" },
+    {
+      type: "commandExecution",
+      id: "command",
+      command: "/bin/bash -lc \"aio shell exec 'free -h; df -h; inspect /home/gem/workspace/a-very-long-directory'\"",
+      status: "completed",
+      aggregatedOutput: "Mem: 5.8Gi 2.6Gi available",
+    },
+    {
+      type: "agentMessage",
+      id: "answer",
+      text: "已检查当前环境。系统内存总量 **5.8 GiB**，当前可用约 **2.6 GiB**。\n\n可以继续上传图片，或打开工作区查看文件。",
+    },
   ];
-  return items.map((item, i) => `id: ${i + 1}\nevent: item/completed\ndata: ${JSON.stringify({ id: i + 1, type: "item/completed", turnId: "t1", createdAt: Date.now(), payload: { item } })}\n\n`).join("") + 'event: replay.complete\ndata: {"lastEventId":2,"replayed":2}\n\n';
+  return (
+    items
+      .map(
+        (item, i) =>
+          `id: ${i + 1}\nevent: item/completed\ndata: ${JSON.stringify({ id: i + 1, type: "item/completed", turnId: "t1", createdAt: Date.now(), payload: { item } })}\n\n`,
+      )
+      .join("") + 'event: replay.complete\ndata: {"lastEventId":2,"replayed":2}\n\n'
+  );
 }
 async function setup(page: Page, running = false) {
   const conversation = makeConversation(id, "询问磁盘容量上限与当前环境运行情况");
   if (running) conversation.status = "running";
   await mockConsole(page, {
-    conversations: [conversation], sse: { [id]: stream() },
-    status: running ? { ...MOCK_STATUS, agent: { ...MOCK_STATUS.agent, activeConversationId: id, activeTurnId: "t1" } } : MOCK_STATUS,
+    conversations: [conversation],
+    sse: { [id]: stream() },
+    status: running
+      ? { ...MOCK_STATUS, agent: { ...MOCK_STATUS.agent, activeConversationId: id, activeTurnId: "t1" } }
+      : MOCK_STATUS,
   });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto("/");
@@ -30,7 +50,15 @@ async function setup(page: Page, running = false) {
 async function assertLayout(page: Page) {
   const metrics = await page.evaluate(() => {
     const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect().toJSON();
-    return { composer: rect(".composer"), nav: rect(".bottom-nav"), attachment: rect(".file-button"), send: rect(".composer-row > button:last-child"), title: rect(".tool-title"), width: document.documentElement.scrollWidth, viewport: innerWidth };
+    return {
+      composer: rect(".composer"),
+      nav: rect(".bottom-nav"),
+      attachment: rect(".file-button"),
+      send: rect(".composer-row > button:last-child"),
+      title: rect(".tool-title"),
+      width: document.documentElement.scrollWidth,
+      viewport: innerWidth,
+    };
   });
   expect(metrics.width).toBeLessThanOrEqual(metrics.viewport);
   expect(metrics.composer.height).toBeLessThan(170);
@@ -49,7 +77,9 @@ async function assertLayout(page: Page) {
   expect(metrics.send.right).toBeLessThanOrEqual(metrics.viewport);
 }
 
-test("compact mobile composer and horizontal tool title at 390 and 360, including short viewport", async ({ page }, info) => {
+test("compact mobile composer and horizontal tool title at 390 and 360, including short viewport", async ({
+  page,
+}, info) => {
   test.skip(!info.project.name.startsWith("mobile"), "mobile layout");
   await setup(page);
   await mkdir(evidence, { recursive: true });
@@ -64,21 +94,25 @@ test("compact mobile composer and horizontal tool title at 390 and 360, includin
   await page.setViewportSize({ width: 390, height: 430 });
   await page.getByRole("textbox", { name: "消息" }).focus();
   await assertLayout(page);
-  expect(await page.locator(".composer").evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(430);
+  expect(await page.locator(".composer").evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(430);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => document.documentElement.dataset.theme = "light");
+  await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
   await page.screenshot({ animations: "disabled", scale: "css", path: `${evidence}/mobile-390-light.png` });
 });
 
 test("native attachment chooser and send retain their payload without model fields", async ({ page }, info) => {
   await setup(page);
-  await page.route("**/api/sandbox/upload", route => route.fulfill({ json: { path: "/home/gem/workspace/uploads/probe.txt", name: "移动端附件测试.txt", kind: "file" } }));
+  await page.route("**/api/sandbox/upload", (route) =>
+    route.fulfill({
+      json: { path: "/home/gem/workspace/uploads/probe.txt", name: "移动端附件测试.txt", kind: "file" },
+    }),
+  );
   const chooser = page.waitForEvent("filechooser");
   await page.locator(".file-button").click();
   await (await chooser).setFiles({ name: "移动端附件测试.txt", mimeType: "text/plain", buffer: Buffer.from("test") });
   await expect(page.locator(".composer .chip")).toContainText("移动端附件测试.txt");
   let payload: any;
-  await page.route(`**/api/conversations/${id}/turns`, async route => {
+  await page.route(`**/api/conversations/${id}/turns`, async (route) => {
     payload = route.request().postDataJSON();
     await route.fulfill({ json: { turn: { id: "t2" }, duplicate: false } });
   });
@@ -86,7 +120,10 @@ test("native attachment chooser and send retain their payload without model fiel
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "消息" })).toHaveValue("");
   // The client sends no model/effort: the server reads the saved unified config.
-  expect(payload).toMatchObject({ text: "请阅读附件", attachments: [{ path: "/home/gem/workspace/uploads/probe.txt" }] });
+  expect(payload).toMatchObject({
+    text: "请阅读附件",
+    attachments: [{ path: "/home/gem/workspace/uploads/probe.txt" }],
+  });
   expect(payload).not.toHaveProperty("model");
   expect(payload).not.toHaveProperty("effort");
   if (info.project.name === "desktop") {
@@ -99,7 +136,7 @@ test("stop is reachable in the mobile toolbar while a turn runs", async ({ page 
   test.skip(!info.project.name.startsWith("mobile"), "mobile layout");
   await setup(page, true);
   let stopped = false;
-  await page.route(`**/api/conversations/${id}/interrupt`, async route => {
+  await page.route(`**/api/conversations/${id}/interrupt`, async (route) => {
     stopped = true;
     await route.fulfill({ json: { ok: true, status: "interrupt_requested", message: "已请求停止" } });
   });

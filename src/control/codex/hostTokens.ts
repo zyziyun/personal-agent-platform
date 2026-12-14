@@ -85,7 +85,10 @@ export class HostTokenSource {
       try {
         await peer.request(
           "initialize",
-          { clientInfo: { name: "personal-agent", title: "Personal Agent", version: "0.1.0" }, capabilities: { experimentalApi: true } },
+          {
+            clientInfo: { name: "personal-agent", title: "Personal Agent", version: "0.1.0" },
+            capabilities: { experimentalApi: true },
+          },
           this.#cfg.hostCodex.requestTimeoutMs,
         );
       } catch (err) {
@@ -192,7 +195,8 @@ export class HostTokenSource {
   /** Secret-free health snapshot for /healthz and the UI. Never stays "ok" past expiry. */
   async status(): Promise<HostAuthStatus> {
     // Nothing to be logged in to: owner turns run on Claude Code or the bridge models.
-    if (!this.#cfg.hostCodex.enabled) return { ok: true, authMethod: "disabled", email: null, planType: null, expiresAt: null, error: null };
+    if (!this.#cfg.hostCodex.enabled)
+      return { ok: true, authMethod: "disabled", email: null, planType: null, expiresAt: null, error: null };
     const now = Date.now();
     const fresh =
       this.#lastStatus?.ok &&

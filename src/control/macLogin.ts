@@ -33,17 +33,23 @@ export function loginSteps(raw: unknown): LoginStep[] | string | null {
   const steps: LoginStep[] = [];
   for (const [i, step] of (raw as Array<Record<string, unknown>>).entries()) {
     const n = i + 1;
-    if (!step || typeof step !== "object" || !STEP_ACTIONS.has(String(step.action))) return `Step ${n}: action must be one of click, fill, press, wait, select`;
+    if (!step || typeof step !== "object" || !STEP_ACTIONS.has(String(step.action)))
+      return `Step ${n}: action must be one of click, fill, press, wait, select`;
     const out: LoginStep = { action: step.action as LoginStep["action"] };
     if (step.selector !== undefined) {
-      if (typeof step.selector !== "string" || !step.selector.trim() || step.selector.length > 300) return `Step ${n}: the selector is invalid`;
+      if (typeof step.selector !== "string" || !step.selector.trim() || step.selector.length > 300)
+        return `Step ${n}: the selector is invalid`;
       out.selector = step.selector;
     }
-    if (["click", "fill", "select"].includes(out.action) && !out.selector) return `Step ${n} (${out.action}) needs a selector`;
+    if (["click", "fill", "select"].includes(out.action) && !out.selector)
+      return `Step ${n} (${out.action}) needs a selector`;
     if (out.action === "fill" || out.action === "select") {
-      if (typeof step.value !== "string" || step.value.length > 200) return `Step ${n} needs a value (use {{username}} and {{password}} for the account and password)`;
-      if (/\{\{/.test(step.value) && !PLACEHOLDERS.has(step.value)) return `Step ${n}: a placeholder must be the whole value, exactly {{username}} or {{password}}`;
-      if (out.action === "select" && PLACEHOLDERS.has(step.value)) return `Step ${n}: a dropdown cannot be filled with the account or password`;
+      if (typeof step.value !== "string" || step.value.length > 200)
+        return `Step ${n} needs a value (use {{username}} and {{password}} for the account and password)`;
+      if (/\{\{/.test(step.value) && !PLACEHOLDERS.has(step.value))
+        return `Step ${n}: a placeholder must be the whole value, exactly {{username}} or {{password}}`;
+      if (out.action === "select" && PLACEHOLDERS.has(step.value))
+        return `Step ${n}: a dropdown cannot be filled with the account or password`;
       out.value = step.value;
     }
     if (out.action === "press") {
@@ -56,7 +62,8 @@ export function loginSteps(raw: unknown): LoginStep[] | string | null {
     }
     steps.push(out);
   }
-  if (!steps.some((s) => s.value === "{{password}}")) return "steps must include a step that fills {{password}} into the password box";
+  if (!steps.some((s) => s.value === "{{password}}"))
+    return "steps must include a step that fills {{password}} into the password box";
   return steps;
 }
 
@@ -67,13 +74,18 @@ export function scrub(message: string, secrets: string[]): string {
   return text;
 }
 
-const label = (step: LoginStep) => `${step.action}${step.selector ? ` ${step.selector}` : ""}${step.key ? ` ${step.key}` : ""}`;
+const label = (step: LoginStep) =>
+  `${step.action}${step.selector ? ` ${step.selector}` : ""}${step.key ? ` ${step.key}` : ""}`;
 
 /** What evaluate_script returned: chrome-devtools-mcp puts it in a ```json block. */
 export function scriptValue(text: string): unknown {
   const blocks = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)];
   const raw = blocks.length ? blocks[blocks.length - 1]![1]! : text;
-  try { return JSON.parse(raw); } catch { return null; }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -81,7 +93,10 @@ export function scriptValue(text: string): unknown {
  * `selector`, then act on it. Returns {ok} or {error, type}. Only `selector` and
  * the action are put into the script, never a value typed into the page.
  */
-function findScript(selector: string, action: "focus" | "focus-password" | "click" | "exists" | { select: string }): string {
+function findScript(
+  selector: string,
+  action: "focus" | "focus-password" | "click" | "exists" | { select: string },
+): string {
   return `async () => {
   const sel = ${JSON.stringify(selector)};
   const until = Date.now() + ${STEP_MS};
@@ -149,16 +164,30 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * steps (the agent's, or the ones kept for the site), else the form guessed.
  * The caller locks the page meanwhile and empties its password boxes after.
  */
-export async function runMacLogin(call: MacCall, pageId: number, plan: { site: string; steps: LoginStep[] | null; startUrl: string }, username: string, password: string): Promise<MacLoginOutcome> {
+export async function runMacLogin(
+  call: MacCall,
+  pageId: number,
+  plan: { site: string; steps: LoginStep[] | null; startUrl: string },
+  username: string,
+  password: string,
+): Promise<MacLoginOutcome> {
   const secrets = [username, password];
   const run = async (name: string, args: Record<string, unknown>) => call(name, { pageId, ...args });
-  const act = async (selector: string, action: Parameters<typeof findScript>[1]) => scriptValue(await run("evaluate_script", { function: findScript(selector, action) })) as { ok?: boolean; error?: string; type?: string; host?: string } | null;
+  const act = async (selector: string, action: Parameters<typeof findScript>[1]) =>
+    scriptValue(await run("evaluate_script", { function: findScript(selector, action) })) as {
+      ok?: boolean;
+      error?: string;
+      type?: string;
+      host?: string;
+    } | null;
   const type = async (selector: string, value: string, isPassword: boolean): Promise<string | null> => {
     const found = await act(selector, isPassword ? "focus-password" : "focus");
-    if (found?.error === "not_password") return `does not point at a password box (type=${found.type}); the password only goes into a password box`;
+    if (found?.error === "not_password")
+      return `does not point at a password box (type=${found.type}); the password only goes into a password box`;
     if (!found?.ok) return found?.error ?? "the box could not be focused";
     // An account is only ever typed into the site it was saved for, wherever the steps led.
-    if (!found.host || !siteCovers(plan.site, found.host.toLowerCase())) return `the page is on ${found.host || "another page"}, not ${plan.site}; nothing was typed`;
+    if (!found.host || !siteCovers(plan.site, found.host.toLowerCase()))
+      return `the page is on ${found.host || "another page"}, not ${plan.site}; nothing was typed`;
     await run("type_text", { text: value });
     return null;
   };
@@ -169,7 +198,8 @@ export async function runMacLogin(call: MacCall, pageId: number, plan: { site: s
         const where = `Step ${i + 1} (${label(step)})`;
         let problem: string | null = null;
         if (step.action === "fill") {
-          const value = step.value === "{{username}}" ? username : step.value === "{{password}}" ? password : step.value!;
+          const value =
+            step.value === "{{username}}" ? username : step.value === "{{password}}" ? password : step.value!;
           problem = await type(step.selector!, value, step.value === "{{password}}");
         } else if (step.action === "click") {
           const done = await act(step.selector!, "click");
@@ -193,7 +223,10 @@ export async function runMacLogin(call: MacCall, pageId: number, plan: { site: s
       return { result: "submitted" };
     }
     // No steps: find the form, as a person would.
-    let form = scriptValue(await run("evaluate_script", { function: GUESS_SCRIPT })) as { password?: boolean; username?: boolean } | null;
+    let form = scriptValue(await run("evaluate_script", { function: GUESS_SCRIPT })) as {
+      password?: boolean;
+      username?: boolean;
+    } | null;
     if (!form?.password && !form?.username) return { result: "no_form" };
     if (!form.password) {
       // An account-first sign-in: the password box appears after the account is sent.

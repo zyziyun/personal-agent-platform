@@ -8,11 +8,22 @@ const owner = { owner: true };
 const visitor = { owner: false };
 let dir: string;
 let data: SharepageData;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-sharepages-")); data = new SharepageData(dir); });
-afterEach(() => { data.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-sharepages-"));
+  data = new SharepageData(dir);
+});
+afterEach(() => {
+  data.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const code = (fn: () => unknown): string => {
-  try { fn(); } catch (err) { if (err instanceof DataError) return `${err.status} ${err.code}`; throw err; }
+  try {
+    fn();
+  } catch (err) {
+    if (err instanceof DataError) return `${err.status} ${err.code}`;
+    throw err;
+  }
   return "ok";
 };
 
@@ -27,7 +38,9 @@ describe("sharepage tables", () => {
     expect(code(() => data.list("u1", "poll", "notes", visitor))).toBe("404 TABLE_NOT_FOUND");
     expect(data.get("u1", "poll", "results", "a", visitor).value).toEqual({ n: 1 });
     expect(code(() => data.put("u1", "poll", "results", "b", 1, visitor))).toBe("403 PERMISSION_DENIED");
-    expect(data.post("u1", "poll", "votes", { choice: "rice" }, visitor).key).toMatch(/^rec_[A-Za-z0-9][A-Za-z0-9_-]{6}[A-Za-z0-9]$/);
+    expect(data.post("u1", "poll", "votes", { choice: "rice" }, visitor).key).toMatch(
+      /^rec_[A-Za-z0-9][A-Za-z0-9_-]{6}[A-Za-z0-9]$/,
+    );
     // A visitor cannot create tables by writing to them; the owner's first write creates one, private.
     expect(code(() => data.put("u1", "poll", "new-table", "k", 1, visitor))).toBe("404 TABLE_NOT_FOUND");
     data.put("u1", "poll", "drafts", "k", 1, owner);
@@ -38,7 +51,11 @@ describe("sharepage tables", () => {
     data.put("u1", "a", "t1", "k", "a", owner);
     data.put("u1", "b", "t1", "k", "b", owner);
     data.put("u2", "a", "t1", "k", "c", owner);
-    expect([data.get("u1", "a", "t1", "k", owner).value, data.get("u1", "b", "t1", "k", owner).value, data.get("u2", "a", "t1", "k", owner).value]).toEqual(["a", "b", "c"]);
+    expect([
+      data.get("u1", "a", "t1", "k", owner).value,
+      data.get("u1", "b", "t1", "k", owner).value,
+      data.get("u2", "a", "t1", "k", owner).value,
+    ]).toEqual(["a", "b", "c"]);
     data.dropPage("u1", "a");
     expect(data.tables("u1", "a")).toEqual([]);
     expect(data.get("u1", "b", "t1", "k", owner).value).toBe("b");
@@ -47,7 +64,10 @@ describe("sharepage tables", () => {
 
   it("merges, increments, lists in insertion order with a cursor, and keeps counts and sizes", () => {
     data.put("u1", "p", "items", "x", { a: { b: 1, c: [1, 2] }, keep: true }, owner);
-    expect(data.patch("u1", "p", "items", "x", { a: { b: 2, c: [3] } }, owner).value).toEqual({ a: { b: 2, c: [3] }, keep: true });
+    expect(data.patch("u1", "p", "items", "x", { a: { b: 2, c: [3] } }, owner).value).toEqual({
+      a: { b: 2, c: [3] },
+      keep: true,
+    });
     expect(code(() => data.patch("u1", "p", "items", "x", [1], owner))).toBe("400 PATCH_NOT_OBJECT");
     expect(code(() => data.patch("u1", "p", "items", "missing", {}, owner))).toBe("404 RECORD_NOT_FOUND");
     expect(data.incr("u1", "p", "items", "counter", "n", undefined, owner).value).toEqual({ n: 1 });
@@ -73,7 +93,9 @@ describe("sharepage tables", () => {
     expect(code(() => data.createTable("u1", "p", "Bad", "private"))).toBe("400 INVALID_TABLE");
     expect(code(() => data.createTable("u1", "p", "ok", "everyone"))).toBe("400 INVALID_PERMISSION");
     expect(code(() => data.put("u1", "p", "ok", "../x", 1, owner))).toBe("400 INVALID_KEY");
-    expect(code(() => data.put("u1", "p", "ok", "k", "x".repeat(DATA_LIMITS.valueBytes), owner))).toBe("413 VALUE_TOO_LARGE");
+    expect(code(() => data.put("u1", "p", "ok", "k", "x".repeat(DATA_LIMITS.valueBytes), owner))).toBe(
+      "413 VALUE_TOO_LARGE",
+    );
     let deep: unknown = 1;
     for (let i = 0; i < DATA_LIMITS.depth + 1; i++) deep = { d: deep };
     expect(code(() => data.put("u1", "p", "ok", "k", deep, owner))).toBe("400 VALUE_TOO_DEEP");
@@ -85,7 +107,11 @@ describe("sharepage tables", () => {
   it("imports all or nothing and exports in insertion order", () => {
     data.importTable("u1", "p", "items", { b: 2, a: 1 });
     expect(code(() => data.importTable("u1", "p", "items", { c: 3, "bad key": 4 }))).toBe("400 INVALID_KEY");
-    expect(data.exportTable("u1", "p", "items")).toEqual({ table: "items", permission: "private", records: { b: 2, a: 1 } });
+    expect(data.exportTable("u1", "p", "items")).toEqual({
+      table: "items",
+      permission: "private",
+      records: { b: 2, a: 1 },
+    });
   });
 });
 

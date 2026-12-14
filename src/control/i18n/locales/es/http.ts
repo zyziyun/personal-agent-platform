@@ -9,18 +9,21 @@ export const http: typeof zh = {
     tooFrequent: "Demasiadas solicitudes. Inténtalo más tarde",
     connecting: "Conectando con el servicio",
     runtimeUnavailable: "Tu entorno no está disponible ahora. Inténtalo más tarde",
-    runtimeUnavailableFor: (username: string) => `El entorno de ${username} no está disponible ahora. Inténtalo más tarde`,
+    runtimeUnavailableFor: (username: string) =>
+      `El entorno de ${username} no está disponible ahora. Inténtalo más tarde`,
     unsupportedLocale: "Idioma no compatible",
     internalError: "Error interno del servidor",
     nodeUnavailable: "El nodo del entorno aislado no está disponible",
   },
   auth: {
     tooManyAttempts: "Demasiados intentos. Inténtalo más tarde",
-    retryIn: (minutes: number) => `Demasiados intentos. Vuelve a intentarlo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`,
+    retryIn: (minutes: number) =>
+      `Demasiados intentos. Vuelve a intentarlo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`,
     passwordRequired: "Escribe tu contraseña",
     locked: "Demasiadas contraseñas incorrectas. La cuenta está bloqueada temporalmente",
     wrongPassword: "Contraseña incorrecta",
-    accountSuspended: "Esta cuenta se ha detenido por actividad inusual. Si tienes preguntas, escribe a feedback@personalagent.example",
+    accountSuspended:
+      "Esta cuenta se ha detenido por actividad inusual. Si tienes preguntas, escribe a feedback@personalagent.example",
     sessionExpired: "Tu sesión ha caducado. Vuelve a iniciar sesión",
     googleFailed: "El acceso con Google falló o caducó. Vuelve a iniciar sesión",
     googleDisabled: "El acceso con Google no está configurado",
@@ -43,7 +46,8 @@ export const http: typeof zh = {
       invalid: "El código de verificación no es correcto",
       expired: "El código de verificación ha caducado. Pide uno nuevo",
       attempts: "Demasiados intentos fallidos, así que ese código ya no sirve. Pide uno nuevo",
-      cooldown: (seconds: number) => `Se están enviando códigos con demasiada frecuencia. Inténtalo de nuevo en ${seconds} segundos`,
+      cooldown: (seconds: number) =>
+        `Se están enviando códigos con demasiada frecuencia. Inténtalo de nuevo en ${seconds} segundos`,
       tooMany: "Se han enviado demasiados códigos. Inténtalo más tarde",
       sendFailed: "No se pudo enviar el correo con el código. Inténtalo más tarde",
     },
@@ -55,8 +59,10 @@ export const http: typeof zh = {
     codeValid: (minutes: number) => `Vale durante ${minutes} minutos y una sola vez.`,
     ignore: "Si no has sido tú, puedes ignorar este correo.",
     takenSubject: "Personal Agent: este correo ya tiene una cuenta",
-    takenBody: "Alguien ha pedido crear una cuenta en Personal Agent con este correo, pero ya tiene una, así que no hace falta registrarse.",
-    takenSignIn: "Solo tienes que iniciar sesión: con tu correo y contraseña, o con Google o Apple si te registraste así.",
+    takenBody:
+      "Alguien ha pedido crear una cuenta en Personal Agent con este correo, pero ya tiene una, así que no hace falta registrarse.",
+    takenSignIn:
+      "Solo tienes que iniciar sesión: con tu correo y contraseña, o con Google o Apple si te registraste así.",
   },
   /** Changing the password from the settings (src/control/auth/accountCode.ts). */
   account: {
@@ -64,9 +70,21 @@ export const http: typeof zh = {
   },
   /** The emails with those codes, and the notice to an address that already belongs to another account (no code then). */
   accountMail: {
-    password: { subject: (code: string) => `Código de verificación de Personal Agent: ${code}`, intro: "Estás cambiando tu contraseña de Personal Agent. Tu código de verificación es:", ignore: "Si no has sido tú, ignora este correo y tu contraseña no cambiará." },
-    bind: { subject: (code: string) => `Código de verificación de Personal Agent: ${code}`, intro: "Estás añadiendo este correo a tu cuenta de Personal Agent y cambiando su contraseña. Tu código de verificación es:", ignore: "Si no has sido tú, puedes ignorar este correo." },
-    bindTaken: { subject: "Personal Agent: este correo ya tiene una cuenta", body: "Alguien ha intentado añadir este correo a una cuenta de Personal Agent, pero ya pertenece a otra cuenta, así que no se ha cambiado nada." },
+    password: {
+      subject: (code: string) => `Código de verificación de Personal Agent: ${code}`,
+      intro: "Estás cambiando tu contraseña de Personal Agent. Tu código de verificación es:",
+      ignore: "Si no has sido tú, ignora este correo y tu contraseña no cambiará.",
+    },
+    bind: {
+      subject: (code: string) => `Código de verificación de Personal Agent: ${code}`,
+      intro:
+        "Estás añadiendo este correo a tu cuenta de Personal Agent y cambiando su contraseña. Tu código de verificación es:",
+      ignore: "Si no has sido tú, puedes ignorar este correo.",
+    },
+    bindTaken: {
+      subject: "Personal Agent: este correo ya tiene una cuenta",
+      body: "Alguien ha intentado añadir este correo a una cuenta de Personal Agent, pero ya pertenece a otra cuenta, así que no se ha cambiado nada.",
+    },
   },
   session: {
     expired: "Tu sesión ha caducado",
@@ -86,7 +104,8 @@ export const http: typeof zh = {
     parked: "El entorno entró en reposo por inactividad. Actualiza la página para reactivarlo",
     ticketTitle: "Se necesita autorización",
     ticketHeading: "Este enlace ha caducado",
-    ticketBody: "El acceso a este espacio de trabajo ha caducado o ya se usó. Vuelve a la consola principal y ábrelo de nuevo.",
+    ticketBody:
+      "El acceso a este espacio de trabajo ha caducado o ya se usó. Vuelve a la consola principal y ábrelo de nuevo.",
     signInTitle: "Se necesita iniciar sesión",
     workspaceUnauthorized: "El espacio de trabajo necesita autorización",
     openFromConsole: (link: string) => `Abre el espacio de trabajo desde la consola principal (${link}).`,
@@ -114,7 +133,8 @@ export const http: typeof zh = {
     needsInput: (title: string) => `Necesita tu información: ${title}`,
     needsInputBody: "Abre Personal Agent para añadir los datos.",
     schedulePaused: (title: string) => `Tarea programada en pausa: ${title}`,
-    schedulePausedBody: (n: number, why: string) => `No terminó ${n} veces seguidas, así que está en pausa y no consume más. La última vez: ${why}`,
+    schedulePausedBody: (n: number, why: string) =>
+      `No terminó ${n} veces seguidas, así que está en pausa y no consume más. La última vez: ${why}`,
     approval: (title: string) => `Necesita tu confirmación: ${title}`,
     approvalBody: "Hay una acción esperando tu confirmación. Abre Personal Agent para verla.",
     browser: (title: string) => `Te necesita en el navegador: ${title}`,
@@ -122,8 +142,10 @@ export const http: typeof zh = {
     envAway: "Una tarea te espera en Personal Agent",
     envAwayBody: (name: string) => `La IA está usando ${name}. Vuelve a la app y continuará sola.`,
     inkLow: "Queda poca tinta en la impresora",
-    inkLevel: (name: string, level: number) => `${({"black":"Negro","cyan":"Cian","magenta":"Magenta","yellow":"Amarillo"} as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
-    inkLowBody: (inks: string[], threshold: number) => `${inks.join(", ")}: ya en el ${threshold}% que pediste o por debajo.`,
+    inkLevel: (name: string, level: number) =>
+      `${({ black: "Negro", cyan: "Cian", magenta: "Magenta", yellow: "Amarillo" } as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
+    inkLowBody: (inks: string[], threshold: number) =>
+      `${inks.join(", ")}: ya en el ${threshold}% que pediste o por debajo.`,
   },
   tasks: {
     badFilter: "Filtro no válido",
@@ -140,8 +162,10 @@ export const http: typeof zh = {
     emptyMessage: "El mensaje no puede estar vacío",
     badDecision: "Decisión no válida",
     titleNotString: "El título debe ser una cadena de texto",
-    renameConflict: "Ya hay una conversación predeterminada activa y vacía. Ponle nombre o archívala antes de usar este título",
-    restoreConflict: "Ya hay una conversación predeterminada activa y vacía. Úsala, cámbiale el nombre o archívala antes de restaurar esta",
+    renameConflict:
+      "Ya hay una conversación predeterminada activa y vacía. Ponle nombre o archívala antes de usar este título",
+    restoreConflict:
+      "Ya hay una conversación predeterminada activa y vacía. Úsala, cámbiale el nombre o archívala antes de restaurar esta",
     scheduleNotFound: "La tarea programada no existe",
     actionFailed: "La acción falló",
     gadgetUsageUnavailable: "Los datos de uso no están disponibles ahora",
@@ -230,7 +254,8 @@ export const http: typeof zh = {
     uploadMissing: "Falta el nombre o el contenido del archivo",
     uploadTooLarge: "Los archivos no pueden superar 25 MB",
     uploadDirFailed: "No se pudo crear la carpeta de adjuntos",
-    uploadDirUnverified: "El comando se ejecutó, pero no se pudo confirmar la carpeta de adjuntos en el entorno aislado",
+    uploadDirUnverified:
+      "El comando se ejecutó, pero no se pudo confirmar la carpeta de adjuntos en el entorno aislado",
     uploadFailed: "No se pudo subir",
     missingPath: "Falta la ruta",
     relativePath: "La ruta debe ser absoluta dentro del entorno aislado",
@@ -248,7 +273,8 @@ export const http: typeof zh = {
     terminalCreateFailed: "No se pudo crear la terminal. Inténtalo de nuevo",
     badTerminal: "ID de sesión de terminal no válido",
     terminalGone: "La terminal no existe o ya terminó",
-    terminalCloseFailed: "No se pudo cerrar la terminal. Es posible que la sesión siga en ejecución; actualiza y compruébalo",
+    terminalCloseFailed:
+      "No se pudo cerrar la terminal. Es posible que la sesión siga en ejecución; actualiza y compruébalo",
   },
   maps: {
     badQuery: "Falta una dirección válida",
@@ -265,12 +291,22 @@ export const http: typeof zh = {
   profile: {
     invalid: "El perfil no tiene el formato correcto",
     tooLong: (field: string, max: number) => `${field} admite como máximo ${max} caracteres`,
-    sensitive: "El perfil parece contener una contraseña, un código, un documento o un número de tarjeta; quítalo y guarda de nuevo",
-    fields: { nickname: "Apodo", preferredName: "Cómo llamarte", location: "Ubicación o zona horaria", language: "Idiomas", occupation: "Ocupación o rol", interests: "Intereses", notes: "Lo que el asistente debe tener en cuenta" } as Record<string, string>,
+    sensitive:
+      "El perfil parece contener una contraseña, un código, un documento o un número de tarjeta; quítalo y guarda de nuevo",
+    fields: {
+      nickname: "Apodo",
+      preferredName: "Cómo llamarte",
+      location: "Ubicación o zona horaria",
+      language: "Idiomas",
+      occupation: "Ocupación o rol",
+      interests: "Intereses",
+      notes: "Lo que el asistente debe tener en cuenta",
+    } as Record<string, string>,
     anonymous: (code: string) => `Usuario de Sharepage ${code}`,
     memory: {
       title: (who: string) => `Perfil de ${who}`,
-      summary: (who: string) => `Lo que ${who} escribió sobre sí en la página de configuración; prevalece y se actualiza cada vez que lo cambia.`,
+      summary: (who: string) =>
+        `Lo que ${who} escribió sobre sí en la página de configuración; prevalece y se actualiza cada vez que lo cambia.`,
       claims: {
         nickname: (who: string, v: string) => `El apodo de ${who} es «${v}»`,
         preferredName: (who: string, v: string) => `${who} prefiere que le llamen «${v}»`,

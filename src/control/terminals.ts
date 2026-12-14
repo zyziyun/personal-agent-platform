@@ -49,7 +49,10 @@ export class TerminalRegistry {
     try {
       const parsed = JSON.parse(row?.value ?? "[]") as unknown;
       return Array.isArray(parsed)
-        ? parsed.filter((t): t is TerminalRecord => typeof t?.id === "string" && TERMINAL_ID.test(t.id) && typeof t?.createdAt === "number")
+        ? parsed.filter(
+            (t): t is TerminalRecord =>
+              typeof t?.id === "string" && TERMINAL_ID.test(t.id) && typeof t?.createdAt === "number",
+          )
         : [];
     } catch {
       return [];
@@ -57,7 +60,9 @@ export class TerminalRegistry {
   }
 
   #write(list: TerminalRecord[]): void {
-    this.db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(KEY, JSON.stringify(list));
+    this.db
+      .prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(KEY, JSON.stringify(list));
   }
 }
 
@@ -69,7 +74,11 @@ class TerminalBusy extends Error {}
  * Resolves "gone" when the sandbox no longer has it; rejects when it could not
  * be reached, so the caller never reports a close that did not happen.
  */
-export async function exitTerminal(backend: SandboxBackend, id: string, opts: { attempts?: number; retryMs?: number; timeoutMs?: number } = {}): Promise<"exited" | "gone"> {
+export async function exitTerminal(
+  backend: SandboxBackend,
+  id: string,
+  opts: { attempts?: number; retryMs?: number; timeoutMs?: number } = {},
+): Promise<"exited" | "gone"> {
   const attempts = opts.attempts ?? 6;
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -111,7 +120,9 @@ function exitOnce(backend: SandboxBackend, id: string, timeoutMs: number): Promi
         else finish(new Error(text || "terminal refused"));
       } else if (message.type === "terminal_restored" || message.type === "ready") {
         // Attached ("ready" only for a brand-new session). Ctrl-C first, so a running command does not swallow the exit.
-        ws.send(JSON.stringify({ type: "input", data: "\u0003exit\n" }), (err) => (err ? finish(err) : finish(null, "exited")));
+        ws.send(JSON.stringify({ type: "input", data: "\u0003exit\n" }), (err) =>
+          err ? finish(err) : finish(null, "exited"),
+        );
       }
     });
     ws.on("error", (err) => finish(err));

@@ -5,7 +5,11 @@ import path from "node:path";
 export function appVersion(): string {
   if (process.env.PA_VERSION) return process.env.PA_VERSION;
   try {
-    return (JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "package.json"), "utf8")) as { version: string }).version;
+    return (
+      JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "package.json"), "utf8")) as {
+        version: string;
+      }
+    ).version;
   } catch {
     return "dev";
   }

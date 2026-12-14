@@ -9,7 +9,9 @@ describe("PaClient capability inventory", () => {
     const sandbox = {
       fetch: async (pathname: string) => {
         if (pathname === "/v1/openapi.json") fetches += 1;
-        return new Response(JSON.stringify({ info: { version: "1.2.3" }, paths: { "/v1/shell/exec": { post: { summary: "Run" } } } }));
+        return new Response(
+          JSON.stringify({ info: { version: "1.2.3" }, paths: { "/v1/shell/exec": { post: { summary: "Run" } } } }),
+        );
       },
     };
     const client = new PaClient(new Logger("error"), sandbox);
@@ -28,6 +30,9 @@ describe("parseHttpUrl", () => {
   it("refuses links that are not plain http/https, in the reader's language", () => {
     expect(parseHttpUrl("https://example.com/a")).toEqual({ ok: true, url: "https://example.com/a" });
     expect(parseHttpUrl("javascript:alert(1)")).toEqual({ ok: false, message: "Only http/https links are allowed" });
-    expect(runInLocale("zh-CN", () => parseHttpUrl("https://u:p@example.com"))).toEqual({ ok: false, message: "链接不能包含用户名或密码" });
+    expect(runInLocale("zh-CN", () => parseHttpUrl("https://u:p@example.com"))).toEqual({
+      ok: false,
+      message: "链接不能包含用户名或密码",
+    });
   });
 });

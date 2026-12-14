@@ -2,7 +2,12 @@ import type { userBrowser as zh } from "../zh/userBrowser";
 
 export const userBrowser: typeof zh = {
   task: {
-    states: { request: "Needs you in AI Chrome", human: "You're using AI Chrome", ai: "AI is using Chrome on your Mac", done: "AI Chrome on your Mac" },
+    states: {
+      request: "Needs you in AI Chrome",
+      human: "You're using AI Chrome",
+      ai: "AI is using Chrome on your Mac",
+      done: "AI Chrome on your Mac",
+    },
     group: (label: string) => `AI Chrome: ${label}`,
     takeOver: "Take over",
     done: "Done, continue",
@@ -15,8 +20,10 @@ export const userBrowser: typeof zh = {
     openLabel: "Open the live view",
     unavailable: "No picture right now: that Mac is offline, or its AI Chrome hasn't started.",
     pausedHint: "The AI is paused on this page. When you're done, tap Hand back to AI.",
-    requestHint: "Tap Take over to do this step here (signing in, for example), then tap Done, continue. Sign-ins stay saved in AI Chrome.",
-    continueHint: "Do what's needed in this page and hand it back to the AI: the task carries on by itself, no reply needed.",
+    requestHint:
+      "Tap Take over to do this step here (signing in, for example), then tap Done, continue. Sign-ins stay saved in AI Chrome.",
+    continueHint:
+      "Do what's needed in this page and hand it back to the AI: the task carries on by itself, no reply needed.",
     dialog: "AI Chrome on your Mac",
     close: "Close",
     failed: "That didn't work",
@@ -33,12 +40,17 @@ export const userBrowser: typeof zh = {
     task: (title: string) => (title ? `Task: ${title}` : "Task"),
     close: (place: string) => `Close ${place}`,
     loading: "Reading AI Chrome on your Mac…",
-    unlinked: "No Mac is linked yet. On a Mac with the Personal Agent app, open Phone → Phones and browser on a Mac and link it; the AI then uses a Chrome of its own on that Mac.",
+    unlinked:
+      "No Mac is linked yet. On a Mac with the Personal Agent app, open Phone → Phones and browser on a Mac and link it; the AI then uses a Chrome of its own on that Mac.",
     linkMac: "Link a Mac",
     offline: "The linked Mac is offline: the app on it is closed, or the Mac is asleep.",
     unavailable: "AI Chrome didn't start on the Mac: that Mac needs Google Chrome installed.",
-    empty: "No pages are open. Pages the AI opens for its tasks show up here; you can also type an address above and sign in to the sites the AI will use first. Sign-ins stay saved.",
-    taskWatch: (title: string) => (title ? `This page belongs to the task “${title}”: view only. Tap Take over to use it.` : "This page belongs to a task: view only. Tap Take over to use it."),
+    empty:
+      "No pages are open. Pages the AI opens for its tasks show up here; you can also type an address above and sign in to the sites the AI will use first. Sign-ins stay saved.",
+    taskWatch: (title: string) =>
+      title
+        ? `This page belongs to the task “${title}”: view only. Tap Take over to use it.`
+        : "This page belongs to a task: view only. Tap Take over to use it.",
     note: "The AI's own Chrome: it runs in the background on your Mac, with no pop-ups, stays off your screen, and never touches your own Chrome.",
     failed: "That didn't work",
   },

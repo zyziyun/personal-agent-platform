@@ -6,7 +6,9 @@ export const auth: typeof zh = {
   brand: "Personal Agent",
   heading: { login: "Leave it to Personal Agent", register: "Meet your Personal Agent", invite: "One invite away" },
   passwordAlternative: "or use your email and password",
-  intro: { openRegistration: "You can register without an invite for now. An invite is required once 30 accounts have been active in the last 30 days.",
+  intro: {
+    openRegistration:
+      "You can register without an invite for now. An invite is required once 30 accounts have been active in the last 30 days.",
     login: "Log in and pick up where you left off with your AI assistant.",
     register: "Create an account and put your AI assistant to work.",
   },
@@ -24,9 +26,17 @@ export const auth: typeof zh = {
     emailCodeHint: "6 digits",
   },
   passwordMismatch: "The passwords don't match",
-  emailCode: { send: "Send code", sending: "Sending…", resend: (seconds: number) => `Resend in ${seconds}s`, sent: (email: string) => `We sent a code to ${email}. It works for 10 minutes; if it doesn't arrive, check your spam folder.` },
-  suspended: "This account has been stopped due to unusual activity. If you have questions, email feedback@personalagent.example",
-  google: { activateOpen: "Register and continue",
+  emailCode: {
+    send: "Send code",
+    sending: "Sending…",
+    resend: (seconds: number) => `Resend in ${seconds}s`,
+    sent: (email: string) =>
+      `We sent a code to ${email}. It works for 10 minutes; if it doesn't arrive, check your spam folder.`,
+  },
+  suspended:
+    "This account has been stopped due to unusual activity. If you have questions, email feedback@personalagent.example",
+  google: {
+    activateOpen: "Register and continue",
     button: "Sign in / sign up with Google",
     inviteIntro: "The first time, you need an invite code. Once it's verified, you're in.",
     verified: "Google account verified",
@@ -37,8 +47,13 @@ export const auth: typeof zh = {
     cancel: "Use another sign-in method",
     retry: "Try Google sign-in again",
   },
-  apple: { button: "Sign in with Apple", verified: "Apple ID verified", failed: "Sign in with Apple didn't finish. Please try again." },
-  invite: { quotaReached: "The places for registration without an invite are full. Please enter an invite code.",
+  apple: {
+    button: "Sign in with Apple",
+    verified: "Apple ID verified",
+    failed: "Sign in with Apple didn't finish. Please try again.",
+  },
+  invite: {
+    quotaReached: "The places for registration without an invite are full. Please enter an invite code.",
     askBefore: "Need an invite? Contact ",
     askAfter: " to request one.",
     mailSubject: "Personal Agent invite code request",
@@ -46,7 +61,12 @@ export const auth: typeof zh = {
   },
   sessionUnverified: "Can't verify your session right now. We'll retry once you're back online.",
   /** The console opened without reaching the server (no network, or the service is down). */
-  offline: { title: "Can't reach Personal Agent", noNetwork: "This device is offline. The app opens by itself once you're back online.", unreachable: "The server can't be reached right now. The app opens by itself once it's back.", retry: "Try again" },
+  offline: {
+    title: "Can't reach Personal Agent",
+    noNetwork: "This device is offline. The app opens by itself once you're back online.",
+    unreachable: "The server can't be reached right now. The app opens by itself once it's back.",
+    retry: "Try again",
+  },
   submit: {
     register: "Sign up and log in",
     registering: "Signing up…",

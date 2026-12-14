@@ -1,4 +1,4 @@
-import { support } from './support';
+import { support } from "./support";
 import type { Messages } from "../zh";
 import { common } from "./common";
 import { app } from "./app";
@@ -28,4 +28,33 @@ import { sharepages } from "./sharepages";
 import { cards } from "./cards";
 import { profile } from "./profile";
 
-export const en: Messages = { support, common, app, auth, nav, time, voice, usage, analytics, gadget, chat, feed, dispatch, workspace, browser, phone, userBrowser, macTerminal, settings, tasks, schedules, vault, knowledge, files, library, sharepages, cards, profile };
+export const en: Messages = {
+  support,
+  common,
+  app,
+  auth,
+  nav,
+  time,
+  voice,
+  usage,
+  analytics,
+  gadget,
+  chat,
+  feed,
+  dispatch,
+  workspace,
+  browser,
+  phone,
+  userBrowser,
+  macTerminal,
+  settings,
+  tasks,
+  schedules,
+  vault,
+  knowledge,
+  files,
+  library,
+  sharepages,
+  cards,
+  profile,
+};

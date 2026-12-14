@@ -115,7 +115,8 @@ export const knowledge = {
       failed: "创建失败",
     },
     join: {
-      invited: (inviter: string, name: string, members: number) => `${inviter} 邀请你加入共享库「${name}」（现有 ${members} 位成员）。`,
+      invited: (inviter: string, name: string, members: number) =>
+        `${inviter} 邀请你加入共享库「${name}」（现有 ${members} 位成员）。`,
       explain: "加入后，你的知识管家会把符合这个库规则的内容放进去，你也能看到、编辑其他成员放进来的内容。",
       accept: "加入",
       decline: "不了",

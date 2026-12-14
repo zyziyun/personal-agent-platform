@@ -60,7 +60,8 @@ export const app: typeof zh = {
   },
   push: {
     label: "Phone notifications",
-    description: "Get notified on this device when a task finishes or needs your input or confirmation. Each device is turned on separately.",
+    description:
+      "Get notified on this device when a task finishes or needs your input or confirmation. Each device is turned on separately.",
     install: "Add this app to your home screen to turn on phone notifications here",
     denied: "Notifications are blocked. Allow Personal Agent to send notifications in your system settings",
     on: "On",
@@ -68,7 +69,8 @@ export const app: typeof zh = {
     unavailable: "Notifications aren't available right now",
     enableFailed: "Couldn't turn on notifications",
     disableFailed: "Couldn't turn off notifications",
-    nudge: "Turn on phone notifications? You'll be told when a task finishes or needs your input, so you don't have to keep checking.",
+    nudge:
+      "Turn on phone notifications? You'll be told when a task finishes or needs your input, so you don't have to keep checking.",
     nudgeEnable: "Turn on",
     nudgeLater: "Not now",
     nudgeOk: "Got it",
@@ -76,10 +78,13 @@ export const app: typeof zh = {
   },
   iphone: {
     label: "iPhone abilities",
-    description: "Let the AI use this iPhone's Photos, Reminders and Calendar when you ask. Only the account signed in here gets them, and only while the app is open.",
-    descriptionWeb: "Turn them on in the Sharepage app on an iPhone, and the AI can use that iPhone's Photos, Reminders and Calendar when you ask. iPhones you linked are listed here.",
+    description:
+      "Let the AI use this iPhone's Photos, Reminders and Calendar when you ask. Only the account signed in here gets them, and only while the app is open.",
+    descriptionWeb:
+      "Turn them on in the Sharepage app on an iPhone, and the AI can use that iPhone's Photos, Reminders and Calendar when you ask. iPhones you linked are listed here.",
     browser: "Browser and the app's folder",
-    browserHint: "Pages the AI opens show in the app, where you can watch or close them; it asks you before ordering or paying. The folder is also in the Files app",
+    browserHint:
+      "Pages the AI opens show in the app, where you can watch or close them; it asks you before ordering or paying. The folder is also in the Files app",
     abilities: { photos: "Photos", reminders: "Reminders", calendar: "Calendar" },
     hints: {
       photos: "Finds photos and gives the AI the few it needs, downscaled; your library is never uploaded",
@@ -94,7 +99,13 @@ export const app: typeof zh = {
       notDetermined: "iOS will ask when you turn it on",
     },
     openSettings: "Open Settings",
-    state: { off: "Not connected", connecting: "Connecting", online: "Connected", offline: "Disconnected; reconnects when the app is back on screen", revoked: "Removed" },
+    state: {
+      off: "Not connected",
+      connecting: "Connecting",
+      online: "Connected",
+      offline: "Disconnected; reconnects when the app is back on screen",
+      revoked: "Removed",
+    },
     background: "While the app is in the background or closed, the AI can't reach this iPhone.",
     separator: ", ",
     unnamed: "Unnamed iPhone",
@@ -108,16 +119,23 @@ export const app: typeof zh = {
   },
   android: {
     label: "Android phone",
-    description: "Turn it on and the AI can open web pages in this phone's browser and keep files in the Sharepage app's own folder when you ask. Only the account signed in here gets it.",
-    descriptionWeb: "Turn it on in the Sharepage app on an Android phone, and the AI can use that phone's browser and the app's folder when you ask. Android phones you linked are listed here.",
+    description:
+      "Turn it on and the AI can open web pages in this phone's browser and keep files in the Sharepage app's own folder when you ask. Only the account signed in here gets it.",
+    descriptionWeb:
+      "Turn it on in the Sharepage app on an Android phone, and the AI can use that phone's browser and the app's folder when you ask. Android phones you linked are listed here.",
     toggle: "Let the AI use this phone's browser and the app's folder",
     hint: "Pages the AI opens show in the app, where you can watch or close them; it asks you before ordering or paying",
     abilities: { photos: "Photos", calendar: "Calendar" },
     hints: {
-      photos: "Only the photos you pick: choose them in the system photo picker; the AI sees those and nothing else of your gallery",
+      photos:
+        "Only the photos you pick: choose them in the system photo picker; the AI sees those and nothing else of your gallery",
       calendar: "Reads your schedule and adds events; asks you before adding one you didn't ask for",
     },
-    permission: { authorized: "Allowed", denied: "Not allowed in the phone's settings", notDetermined: "Android will ask when you turn it on" },
+    permission: {
+      authorized: "Allowed",
+      denied: "Not allowed in the phone's settings",
+      notDetermined: "Android will ask when you turn it on",
+    },
     openSettings: "Open settings",
     photosShared: (count: number) => `${count} shared`,
     photosNone: "No photos shared yet",
@@ -126,23 +144,39 @@ export const app: typeof zh = {
     photoAlt: "Photo shared with the AI",
     videoAlt: "Video shared with the AI",
     filesApp: "The app's folder is also in the phone's own Files app, as Personal Agent.",
-    state: { off: "Not connected", connecting: "Connecting", online: "Connected", offline: "Disconnected; reconnects when the app is back on screen", revoked: "Removed" },
+    state: {
+      off: "Not connected",
+      connecting: "Connecting",
+      online: "Connected",
+      offline: "Disconnected; reconnects when the app is back on screen",
+      revoked: "Removed",
+    },
     foreground: "Works only while the app is on screen; in the background or closed, the AI can't reach this phone.",
     control: {
       title: "Other apps and the screen",
-      description: "Once paired, the AI can open this phone's other apps, read the screen, tap and type when you ask, also while the app is in the background. While it runs a notification says so; Stop there ends it any time. You type passwords yourself. Needs Android 11 or later.",
-      steps: "First turn on Developer options: tap Build number 7 times in Settings → About phone. Pair opens Developer options: turn on Wireless debugging, tap \"Pair device with pairing code\", then tap \"Enter code\" in the notification and type the six digits.",
+      description:
+        "Once paired, the AI can open this phone's other apps, read the screen, tap and type when you ask, also while the app is in the background. While it runs a notification says so; Stop there ends it any time. You type passwords yourself. Needs Android 11 or later.",
+      steps:
+        'First turn on Developer options: tap Build number 7 times in Settings → About phone. Pair opens Developer options: turn on Wireless debugging, tap "Pair device with pairing code", then tap "Enter code" in the notification and type the six digits.',
       pair: "Pair",
       start: "Start",
       stop: "Stop",
-      state: { off: "Not paired", pairing: "Waiting for the pairing code in the notification", connecting: "Connecting", running: "Running: the AI can use other apps and the screen", stopped: "Stopped" },
+      state: {
+        off: "Not paired",
+        pairing: "Waiting for the pairing code in the notification",
+        connecting: "Connecting",
+        running: "Running: the AI can use other apps and the screen",
+        stopped: "Stopped",
+      },
       errors: {
         code: "The pairing code is six digits; type it again",
         pairing: "That did not pair: open the pairing dialog again and type the new code",
-        pairing_port: "The pairing dialog was not found: tap \"Pair device with pairing code\" in Wireless debugging, then type the code",
+        pairing_port:
+          'The pairing dialog was not found: tap "Pair device with pairing code" in Wireless debugging, then type the code',
         not_paired: "Not paired yet",
         wireless_debugging: "Wireless debugging is off: turn it on in Developer options",
-        no_adb: "Could not reach this phone's wireless debugging: check that it is on Wi‑Fi and wireless debugging is on",
+        no_adb:
+          "Could not reach this phone's wireless debugging: check that it is on Wi‑Fi and wireless debugging is on",
         not_shell: "Wireless debugging did not give the access needed",
         adb: "Something went wrong talking to wireless debugging",
         helper: "The control program did not start",
@@ -164,7 +198,8 @@ export const app: typeof zh = {
   },
   debug: {
     title: "Debug mode",
-    description: "When on, each message in the main chat gets a \"Dispatch log\" button showing how it was assigned: the main-chat timeline, candidate tasks, Jev's judgment, every round of the dispatcher's prompts and replies, and the final plan. Applies to this browser only.",
+    description:
+      "When on, each message in the main chat gets a \"Dispatch log\" button showing how it was assigned: the main-chat timeline, candidate tasks, Jev's judgment, every round of the dispatcher's prompts and replies, and the final plan. Applies to this browser only.",
     on: "On",
     off: "Off",
   },
@@ -178,11 +213,14 @@ export const app: typeof zh = {
     noArchived: "No archived conversations.",
     noConversations: "No conversations yet. Use the button above to start one.",
     agentNotReady: "Agent not ready",
-    hostAuthError: (error: string | null) => `Codex login on the host failed: ${error ?? "unknown reason"}. Run codex login again on the Mac.`,
-    sandboxNotReady: "The sandbox container isn't ready; trying to recover. Workspace features may be unavailable for now.",
+    hostAuthError: (error: string | null) =>
+      `Codex login on the host failed: ${error ?? "unknown reason"}. Run codex login again on the Mac.`,
+    sandboxNotReady:
+      "The sandbox container isn't ready; trying to recover. Workspace features may be unavailable for now.",
     sessionNotReady: (error: string | null) => `Agent session not ready: ${error ?? "starting"}`,
     emptyTitle: "No conversations yet",
-    archivedHint: "Restore conversations to the active list here. Archiving only affects the sidebar; it doesn't clear sandbox files or remote Codex data.",
+    archivedHint:
+      "Restore conversations to the active list here. Archiving only affects the sidebar; it doesn't clear sandbox files or remote Codex data.",
     emptyHint: "Create a conversation to start working with your always-on agent.",
     bottomNav: {
       conversations: "Chats",

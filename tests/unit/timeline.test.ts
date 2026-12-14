@@ -98,7 +98,10 @@ describe("timeline reducer", () => {
     const rolledBack = removeBlock(state, "user:pending:cm-2");
     expect(rolledBack.blocks.length).toBe(0);
     // A later real event for the same id must still create a fresh block.
-    const after = buildTimeline([ev("turn.queued", { turnId: "t2", clientMessageId: "cm-2", text: "失败", attachments: [] })], rolledBack);
+    const after = buildTimeline(
+      [ev("turn.queued", { turnId: "t2", clientMessageId: "cm-2", text: "失败", attachments: [] })],
+      rolledBack,
+    );
     expect(after.blocks.filter((b) => b.kind === "user").length).toBe(1);
   });
 
@@ -109,7 +112,10 @@ describe("timeline reducer", () => {
       ev("stream.delta", { itemId: "i1", kind: "item/agentMessage/delta", delta: "_OK" }),
       ev("item/completed", { item: { id: "i1", type: "agentMessage", text: "PROBE_OK" } }),
     ]);
-    const assistants = state.blocks.filter((b) => b.kind === "assistant") as Array<{ text: string; streaming: boolean }>;
+    const assistants = state.blocks.filter((b) => b.kind === "assistant") as Array<{
+      text: string;
+      streaming: boolean;
+    }>;
     expect(assistants.length).toBe(1);
     expect(assistants[0]!.text).toBe("PROBE_OK");
     expect(assistants[0]!.streaming).toBe(false);
@@ -129,7 +135,9 @@ describe("timeline reducer", () => {
     const state = feed([
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "uname -a", cwd: "/home/gem" } }),
       ev("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "Linux\n" }),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "Linux\n" } }),
+      ev("item/completed", {
+        item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "Linux\n" },
+      }),
     ]);
     const tool = tools(state)[0]!;
     expect(tool.detail).toContain("uname -a");
@@ -149,7 +157,11 @@ describe("timeline reducer", () => {
 
   it("resolves approval cards by request id", () => {
     const state = feed([
-      ev("approval.requested", { requestId: "r1", method: "item/commandExecution/requestApproval", params: { command: "ls" } }),
+      ev("approval.requested", {
+        requestId: "r1",
+        method: "item/commandExecution/requestApproval",
+        params: { command: "ls" },
+      }),
       ev("approval.resolved", { requestId: "r1", decision: "accept" }),
     ]);
     const approval = state.blocks.find((b) => b.kind === "approval") as { status: string; decision?: string };
@@ -176,7 +188,9 @@ describe("timeline reducer", () => {
   it("renders a completed reasoning item from its summary array only", () => {
     const state = feed([
       ev("item/started", { item: { id: "r1", type: "reasoning", summary: [], content: [] } }),
-      ev("item/completed", { item: { id: "r1", type: "reasoning", summary: ["先确认目标", "再执行"], content: ["RAW COT"] } }),
+      ev("item/completed", {
+        item: { id: "r1", type: "reasoning", summary: ["先确认目标", "再执行"], content: ["RAW COT"] },
+      }),
     ]);
     const reasoning = reasonings(state);
     expect(reasoning).toHaveLength(1);
@@ -226,7 +240,9 @@ describe("working groups", () => {
       ev("turn.queued", { turnId: "t1", text: "第一轮" }),
       ev("turn.started", { turnId: "t1" }),
       ev("item/started", { item: { id: "a1", type: "commandExecution", command: "ls" } }),
-      ev("item/completed", { item: { id: "a1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" } }),
+      ev("item/completed", {
+        item: { id: "a1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" },
+      }),
       ev("item/completed", { item: { id: "r1", type: "reasoning", summary: ["先看目录"] } }),
       ev("turn.finished", { turnId: "t1", status: "completed" }),
       ev("turn.queued", { turnId: "t2", text: "第二轮" }),
@@ -293,8 +309,20 @@ describe("working groups", () => {
     // observed turn to attach them to they land in one stable `untracked` group
     // that stays static: no animation, no invented success.
     const state = feed([
-      { id: 998, type: "item/completed", turnId: null, createdAt: Date.now(), payload: { item: { id: "old1", type: "commandExecution", status: "completed" } } },
-      { id: 999, type: "item/completed", turnId: null, createdAt: Date.now(), payload: { item: { id: "old2", type: "commandExecution", status: "completed" } } },
+      {
+        id: 998,
+        type: "item/completed",
+        turnId: null,
+        createdAt: Date.now(),
+        payload: { item: { id: "old1", type: "commandExecution", status: "completed" } },
+      },
+      {
+        id: 999,
+        type: "item/completed",
+        turnId: null,
+        createdAt: Date.now(),
+        payload: { item: { id: "old2", type: "commandExecution", status: "completed" } },
+      },
     ]);
     const gs = groups(state);
     expect(gs).toHaveLength(1);
@@ -408,8 +436,27 @@ describe("working groups", () => {
   it("shows the model service's own errors only as the service being under maintenance, and none while Codex retries", () => {
     const state = feed([
       ev("turn.started", { turnId: "t1" }, "t1"),
-      ev("error", { error: { message: "Reconnecting... 1/5", codexErrorInfo: { responseStreamDisconnected: {} } }, willRetry: true, turnId: "t1" }, "t1"),
-      ev("error", { error: { message: "You've hit your usage limit. Visit https://chatgpt.com/settings/usage", codexErrorInfo: "usageLimitExceeded" }, willRetry: false, turnId: "t1" }, "t1"),
+      ev(
+        "error",
+        {
+          error: { message: "Reconnecting... 1/5", codexErrorInfo: { responseStreamDisconnected: {} } },
+          willRetry: true,
+          turnId: "t1",
+        },
+        "t1",
+      ),
+      ev(
+        "error",
+        {
+          error: {
+            message: "You've hit your usage limit. Visit https://chatgpt.com/settings/usage",
+            codexErrorInfo: "usageLimitExceeded",
+          },
+          willRetry: false,
+          turnId: "t1",
+        },
+        "t1",
+      ),
     ]);
     const notices = state.blocks.filter((b) => b.kind === "status") as Array<{ level: string; text: string }>;
     expect(notices).toHaveLength(1);
@@ -421,13 +468,20 @@ describe("working groups", () => {
   it("marks a turn that failed for want of a browser, whatever language its message is in", () => {
     const state = feed([
       ev("turn.started", { turnId: "t1" }, "t1"),
-      ev("turn.browser_unavailable", { turnId: "t1", message: "Couldn't restore the browser; the snapshot is kept" }, "t1"),
+      ev(
+        "turn.browser_unavailable",
+        { turnId: "t1", message: "Couldn't restore the browser; the snapshot is kept" },
+        "t1",
+      ),
       ev("turn.failed", { turnId: "t1", message: "Couldn't restore the browser; the snapshot is kept" }, "t1"),
       ev("turn.started", { turnId: "t2" }, "t2"),
       ev("turn.failed", { turnId: "t2", message: "boom" }, "t2"),
     ]);
     const notices = state.blocks.filter((b) => b.kind === "status") as Array<{ id: string; browser?: boolean }>;
-    expect(notices.map((n) => [n.id, n.browser ?? false])).toEqual([["fail:t1", true], ["fail:t2", false]]);
+    expect(notices.map((n) => [n.id, n.browser ?? false])).toEqual([
+      ["fail:t1", true],
+      ["fail:t2", false],
+    ]);
     // The mark survives the copy the console renders from.
     expect((cloneTimeline(state).blocks.find((b) => b.kind === "status") as { browser?: boolean }).browser).toBe(true);
   });
@@ -447,9 +501,7 @@ describe("working groups", () => {
   });
 
   it("does not animate a completed tool that never saw a lifecycle event", () => {
-    const state = feed([
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed" } }),
-    ]);
+    const state = feed([ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed" } })]);
     const g = groups(state)[0]!;
     expect(g.turnId).toBe("untracked");
     expect(isWorkingActive(g.status)).toBe(false);
@@ -628,9 +680,7 @@ describe("working group presence", () => {
       ev("turn.finished", { turnId: "t1", status: "completed" }, "t1"),
     ]);
     // The row exists while the turn is live, so the header appears immediately...
-    const live = groups(
-      feed([ev("turn.started", { turnId: "t1" }, "t1")]),
-    )[0]!;
+    const live = groups(feed([ev("turn.started", { turnId: "t1" }, "t1")]))[0]!;
     expect(live.status).toBe("running");
     expect(isWorkingActive(live.status)).toBe(true);
     // ...but a settled turn with nothing recorded leaves no empty "执行 0 项操作"
@@ -745,7 +795,10 @@ describe("working group presence", () => {
     expect(gs[0]!.children.map((c) => c.id)).toEqual(["item:a1"]);
     expect(gs[1]!.children).toHaveLength(0);
     // A late tool for the settled first turn joins its own row, not the live one.
-    applyEvent(state, ev("item/completed", { item: { id: "late", type: "commandExecution", status: "completed" } }, "t1"));
+    applyEvent(
+      state,
+      ev("item/completed", { item: { id: "late", type: "commandExecution", status: "completed" } }, "t1"),
+    );
     expect(groups(state)[0]!.children.map((c) => c.id)).toEqual(["item:a1", "item:late"]);
     expect(groups(state)[1]!.children).toHaveLength(0);
     expect(assistants(state).map((b) => b.id)).toEqual(["item:m2"]);
@@ -773,19 +826,22 @@ describe("interleaved activity segments", () => {
       ev("turn.started", { turnId: "t1" }, "t1"),
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "第一段" } }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a" } },
+        "t1",
+      ),
       ev("item/completed", { item: { id: "m2", type: "agentMessage", text: "第二段" } }, "t1"),
       ev("item/started", { item: { id: "c2", type: "commandExecution", command: "pwd" } }, "t1"),
     ]);
     // Rendered order: 文本1 — 执行1 — 文本2 — 进行中. The placeholder row opened
     // by turn.started held nothing, so the first boundary pruned it instead of
     // leaving an empty line at the top of the turn.
-    expect(state.blocks.map((b) => (b.kind === "working" ? `working(${b.children.length})` : `${b.kind}:${b.id.split(":").pop()}`))).toEqual([
-      "assistant:m1",
-      "working(1)",
-      "assistant:m2",
-      "working(1)",
-    ]);
+    expect(
+      state.blocks.map((b) =>
+        b.kind === "working" ? `working(${b.children.length})` : `${b.kind}:${b.id.split(":").pop()}`,
+      ),
+    ).toEqual(["assistant:m1", "working(1)", "assistant:m2", "working(1)"]);
     // Exactly one row is the current one, and it is the last block.
     const active = groups(state).filter((g) => segmentIsActive(g));
     expect(active).toHaveLength(1);
@@ -813,7 +869,11 @@ describe("interleaved activity segments", () => {
     }
     applyEvent(state, ev("item/completed", { item: { id: "m3", type: "agentMessage", text: "再一段" } }, "t1"));
     expect(state.groupIndex.get(closedId)).toBe(closedBefore);
-    expect(groups(state).find((g) => g.id === closedId)!.children.map((c) => c.id)).toEqual(["item:c1"]);
+    expect(
+      groups(state)
+        .find((g) => g.id === closedId)!
+        .children.map((c) => c.id),
+    ).toEqual(["item:c1"]);
     expect(assistants(state).find((b) => b.id === "item:m2")!.text).toBe("正文继续输出");
     expectExactIndexes(state);
   });
@@ -824,12 +884,23 @@ describe("interleaved activity segments", () => {
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "slow" } }, "t1"),
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "先说话" } }, "t1"),
       ev("item/started", { item: { id: "c2", type: "commandExecution", command: "fast" } }, "t1"),
-      ev("item/completed", { item: { id: "c2", type: "commandExecution", status: "completed", aggregatedOutput: "fast" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c2", type: "commandExecution", status: "completed", aggregatedOutput: "fast" } },
+        "t1",
+      ),
     ]);
     const ids = segmentIds(state, "t1");
     expect(ids).toHaveLength(2);
     // c1's completion lands while c2's segment is the live one.
-    applyEvent(state, ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "slow-done" } }, "t1"));
+    applyEvent(
+      state,
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "slow-done" } },
+        "t1",
+      ),
+    );
     const first = groups(state).find((g) => g.id === ids[0]!)!;
     const newest = groups(state).find((g) => g.id === ids[1]!)!;
     expect(first.children.map((c) => c.id)).toEqual(["item:c1"]);
@@ -848,7 +919,10 @@ describe("interleaved activity segments", () => {
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "等待中" } }, "t1"),
     ]);
     const ownerId = state.segmentOf.get("item:c1")!;
-    applyEvent(state, ev("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "late-log" }, "t1"));
+    applyEvent(
+      state,
+      ev("stream.delta", { itemId: "c1", kind: "item/commandExecution/outputDelta", delta: "late-log" }, "t1"),
+    );
     expect(state.segmentOf.get("item:c1")).toBe(ownerId);
     const owner = groups(state).find((g) => g.id === ownerId)!;
     expect((owner.children[0] as ToolBlock).output).toBe("late-log");
@@ -868,8 +942,16 @@ describe("interleaved activity segments", () => {
     // The closed segment keeps its own identity (and therefore its own expand
     // state) even as the live segment grows.
     applyEvent(state, ev("item/started", { item: { id: "c2", type: "commandExecution", command: "pwd" } }, "t1"));
-    expect(groups(state).find((g) => g.id === ids[0]!)!.children.map((c) => c.id)).toEqual(["item:c1"]);
-    expect(groups(state).find((g) => g.id === ids[1]!)!.children.map((c) => c.id)).toEqual(["item:c2"]);
+    expect(
+      groups(state)
+        .find((g) => g.id === ids[0]!)!
+        .children.map((c) => c.id),
+    ).toEqual(["item:c1"]);
+    expect(
+      groups(state)
+        .find((g) => g.id === ids[1]!)!
+        .children.map((c) => c.id),
+    ).toEqual(["item:c2"]);
     expect(segmentIsActive(first)).toBe(false);
   });
 
@@ -878,7 +960,11 @@ describe("interleaved activity segments", () => {
       ev("turn.started", { turnId: "t1" }, "t1"),
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "第一段" } }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "x" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "x" } },
+        "t1",
+      ),
       ev("item/completed", { item: { id: "m2", type: "agentMessage", text: "第二段" } }, "t1"),
       ev("turn.finished", { turnId: "t1", status: "completed" }, "t1"),
     ];
@@ -886,7 +972,9 @@ describe("interleaved activity segments", () => {
     const incremental = emptyTimeline();
     for (const event of events) applyEvent(incremental, event);
     const shape = (state: TimelineState) =>
-      state.blocks.map((b) => (b.kind === "working" ? `working:${b.children.map((c) => c.id).join(",")}` : `${b.kind}:${b.id}`));
+      state.blocks.map((b) =>
+        b.kind === "working" ? `working:${b.children.map((c) => c.id).join(",")}` : `${b.kind}:${b.id}`,
+      );
     expect(shape(incremental)).toEqual(shape(replayed));
   });
 
@@ -906,10 +994,22 @@ describe("interleaved activity segments", () => {
     expect(t1).toHaveLength(1);
     expect(t2).toHaveLength(1);
     expect(t1).not.toContain(t2[0]);
-    expect(groups(state).find((g) => g.id === t1[0]!)!.children.map((c) => c.id)).toEqual(["item:a1"]);
-    expect(groups(state).find((g) => g.id === t2[0]!)!.children.map((c) => c.id)).toEqual(["item:b1"]);
+    expect(
+      groups(state)
+        .find((g) => g.id === t1[0]!)!
+        .children.map((c) => c.id),
+    ).toEqual(["item:a1"]);
+    expect(
+      groups(state)
+        .find((g) => g.id === t2[0]!)!
+        .children.map((c) => c.id),
+    ).toEqual(["item:b1"]);
     // Only the live second turn's row is current.
-    expect(groups(state).filter((g) => segmentIsActive(g)).map((g) => g.turnId)).toEqual(["t2"]);
+    expect(
+      groups(state)
+        .filter((g) => segmentIsActive(g))
+        .map((g) => g.turnId),
+    ).toEqual(["t2"]);
     expectExactIndexes(state);
   });
 
@@ -941,11 +1041,11 @@ describe("interleaved activity segments", () => {
     ]);
     // Nothing was materialised for the blank start: the tool is the only child of
     // the still-live first segment, and the prose follows it.
-    expect(state.blocks.map((b) => (b.kind === "working" ? `working(${b.children.length})` : `${b.kind}:${b.id.split(":").pop()}`))).toEqual([
-      "working(1)",
-      "assistant:m1",
-      "working(0)",
-    ]);
+    expect(
+      state.blocks.map((b) =>
+        b.kind === "working" ? `working(${b.children.length})` : `${b.kind}:${b.id.split(":").pop()}`,
+      ),
+    ).toEqual(["working(1)", "assistant:m1", "working(0)"]);
     expect(tools(state).map((t) => t.id)).toEqual(["item:c1"]);
     const active = groups(state).filter((g) => segmentIsActive(g));
     expect(active).toHaveLength(1);
@@ -975,14 +1075,21 @@ describe("interleaved activity segments", () => {
     const state = feed([
       ev("turn.started", { turnId: "t1" }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "rm" } }, "t1"),
-      ev("approval.requested", { requestId: "r1", method: "item/commandExecution/requestApproval", params: { command: "rm" } }, "t1"),
+      ev(
+        "approval.requested",
+        { requestId: "r1", method: "item/commandExecution/requestApproval", params: { command: "rm" } },
+        "t1",
+      ),
     ]);
     const approval = state.blocks.find((b) => b.kind === "approval")!;
     const live = state.blocks[state.blocks.length - 1]!;
     // The card is a top-level block, before the live row, and never hidden.
     expect(approval).toBeDefined();
     expect(state.index.get(approval.id)!).toBeLessThan(state.index.get(live.id)!);
-    expect(state.blocks.filter((b) => b.kind === "working").map((g) => (g as WorkingBlock).closed)).toEqual([true, false]);
+    expect(state.blocks.filter((b) => b.kind === "working").map((g) => (g as WorkingBlock).closed)).toEqual([
+      true,
+      false,
+    ]);
     expect(segmentIsActive(groups(state)[1]!)).toBe(true);
     expectExactIndexes(state);
   });
@@ -1107,7 +1214,11 @@ describe("blank agentMessage items", () => {
       ev("item/started", { item: { id: "blank1", type: "agentMessage" } }, "t1"),
       ev("item/completed", { item: { id: "blank1", type: "agentMessage", text: "" } }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" } },
+        "t1",
+      ),
     ]);
     expect(assistants(state)).toHaveLength(0);
     expect(state.index.has("item:blank1")).toBe(false);
@@ -1276,7 +1387,11 @@ describe("blank agentMessage items", () => {
       ev("turn.started", { turnId: "t1" }, "t1"),
       ev("item/started", { item: { id: "m1", type: "agentMessage", text: "" } }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "ok" } },
+        "t1",
+      ),
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "" } }, "t1"),
       ev("turn.finished", { turnId: "t1", status: "completed" }, "t1"),
     ]);
@@ -1297,7 +1412,11 @@ describe("blank agentMessage items", () => {
       ev("item/started", { item: { id: "b1", type: "agentMessage" } }, "t1"),
       ev("item/completed", { item: { id: "b1", type: "agentMessage", text: "" } }, "t1"),
       ev("item/started", { item: { id: "c1", type: "commandExecution", command: "ls" } }, "t1"),
-      ev("item/completed", { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a\nb" } }, "t1"),
+      ev(
+        "item/completed",
+        { item: { id: "c1", type: "commandExecution", status: "completed", aggregatedOutput: "a\nb" } },
+        "t1",
+      ),
       ev("item/completed", { item: { id: "m1", type: "agentMessage", text: "最终回答" } }, "t1"),
       ev("turn.finished", { turnId: "t1", status: "completed" }, "t1"),
     ]);

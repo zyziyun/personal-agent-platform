@@ -33,7 +33,10 @@ beforeAll(async () => {
   h = await startHarness();
   const lookup = (sql: string, v: string) => (h.ctx.db.prepare(sql).get(v) as { v: string } | undefined)?.v ?? null;
   store = new ShareStore({
-    cfg: h.ctx.cfg, port: 0, data: new SharepageData(h.ctx.cfg.dataDir), history: { accountBytes: ACCOUNT_BYTES },
+    cfg: h.ctx.cfg,
+    port: 0,
+    data: new SharepageData(h.ctx.cfg.dataDir),
+    history: { accountBytes: ACCOUNT_BYTES },
     usernameOf: (id) => lookup("SELECT username AS v FROM owners WHERE id=?", id),
     userIdOf: (name) => lookup("SELECT id AS v FROM owners WHERE username=?", name),
   });
@@ -41,7 +44,11 @@ beforeAll(async () => {
   h.ctx.tasks.setSharepages((id) => store.list(id));
   gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
   await gateway.start();
-  const owner = { ...h.ctx.cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") } as never as Parameters<ShareStore["provision"]>[0];
+  const owner = {
+    ...h.ctx.cfg,
+    runtimeUserId: "owner_1",
+    dataDir: path.join(h.dataDir, "owner-runtime"),
+  } as never as Parameters<ShareStore["provision"]>[0];
   store.provision(owner);
   ownerToken = owner.share!.token;
   const member = await createMember(h.ctx.db, "cora", "member-password-123");
@@ -53,7 +60,10 @@ beforeAll(async () => {
   tool = path.join(toolRoot, "pa-share");
   fs.mkdirSync(tool);
   fs.writeFileSync(path.join(tool, "pa-share.py"), SHARE_CLI_PY);
-  fs.writeFileSync(path.join(tool, "config.json"), JSON.stringify({ token: ownerToken, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }));
+  fs.writeFileSync(
+    path.join(tool, "config.json"),
+    JSON.stringify({ token: ownerToken, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }),
+  );
   session = await login(h);
 });
 afterAll(async () => {
@@ -62,15 +72,29 @@ afterAll(async () => {
   await h?.shutdown();
 });
 
-const cli = (...args: string[]) => promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then((r) => JSON.parse(r.stdout), (e) => JSON.parse(e.stdout));
+const cli = (...args: string[]) =>
+  promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then(
+    (r) => JSON.parse(r.stdout),
+    (e) => JSON.parse(e.stdout),
+  );
 /** The account's sandbox, through the member gateway. */
 const gw = (pathname: string, init: { method?: string; body?: unknown; token?: string; userId?: string } = {}) =>
   fetch(`http://127.0.0.1:${gateway.port}/share/${init.userId ?? "owner_1"}/pages${pathname}`, {
-    method: init.method ?? "GET", headers: { authorization: `Bearer ${init.token ?? ownerToken}`, "content-type": "application/json" },
+    method: init.method ?? "GET",
+    headers: { authorization: `Bearer ${init.token ?? ownerToken}`, "content-type": "application/json" },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-const publish = async (name: string, html: string, extra: Record<string, unknown> = {}, opts: { token?: string; userId?: string } = {}) => {
-  const res = await gw(`/${name}`, { method: "POST", body: { title: html.replace(/<[^>]+>/g, ""), files: [{ path: "index.html", data: b64(html) }], ...extra }, ...opts });
+const publish = async (
+  name: string,
+  html: string,
+  extra: Record<string, unknown> = {},
+  opts: { token?: string; userId?: string } = {},
+) => {
+  const res = await gw(`/${name}`, {
+    method: "POST",
+    body: { title: html.replace(/<[^>]+>/g, ""), files: [{ path: "index.html", data: b64(html) }], ...extra },
+    ...opts,
+  });
   expect(res.status).toBe(200);
   return (await res.json()) as SharePage;
 };
@@ -83,12 +107,28 @@ const setCover = async (name: string, data: Buffer) => {
 const console_ = (pathname: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
   h.request(`/api/sharepages${pathname}`, {
     method: init.method,
-    headers: init.headers ?? { cookie: session.cookie, "x-csrf-token": session.csrf, "content-type": "application/json" },
+    headers: init.headers ?? {
+      cookie: session.cookie,
+      "x-csrf-token": session.csrf,
+      "content-type": "application/json",
+    },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
 const pub = (pathname: string, headers: Record<string, string> = {}, method = "GET", body?: unknown) =>
-  h.request(pathname, { host: "workspace", method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-type Version = { at: number; title: string; files: number; bytes: number; updatedBy: string | null; restoredFrom: number | null };
+  h.request(pathname, {
+    host: "workspace",
+    method,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+type Version = {
+  at: number;
+  title: string;
+  files: number;
+  bytes: number;
+  updatedBy: string | null;
+  restoredFrom: number | null;
+};
 const versionsOf = async (name: string) => {
   const res = await console_(`/${name}/versions`);
   expect(res.status).toBe(200);
@@ -108,14 +148,31 @@ it("keeps every replaced version, and restores one as a new version: files and t
 
   // Newest first, each as it was published.
   expect(await versionsOf("site")).toEqual([
-    { at: v2.updatedAt, title: "v2more", files: 1, bytes: Buffer.byteLength("<h1>v2</h1><p>more</p>"), updatedBy: null, restoredFrom: null },
-    { at: v1.updatedAt, title: "v1", files: 1, bytes: Buffer.byteLength("<h1>v1</h1>"), updatedBy: null, restoredFrom: null },
+    {
+      at: v2.updatedAt,
+      title: "v2more",
+      files: 1,
+      bytes: Buffer.byteLength("<h1>v2</h1><p>more</p>"),
+      updatedBy: null,
+      restoredFrom: null,
+    },
+    {
+      at: v1.updatedAt,
+      title: "v1",
+      files: 1,
+      bytes: Buffer.byteLength("<h1>v1</h1>"),
+      updatedBy: null,
+      restoredFrom: null,
+    },
   ]);
 
   // A collaborator's version says who published it once it is replaced.
   const collaborator = store.data!.addCollaborator("owner_1", "site", "Rui's agent");
   const auth = { authorization: `Bearer ${collaborator.token}` };
-  const v4res = await pub("/u/owner/share/site/.api", auth, "POST", { baseUpdatedAt: v3.updatedAt, files: [{ path: "index.html", data: b64("<h1>v4 broken</h1>") }] });
+  const v4res = await pub("/u/owner/share/site/.api", auth, "POST", {
+    baseUpdatedAt: v3.updatedAt,
+    files: [{ path: "index.html", data: b64("<h1>v4 broken</h1>") }],
+  });
   expect(v4res.status).toBe(200);
   const v4 = JSON.parse(await v4res.text()) as SharePage;
   expect((await versionsOf("site"))[0]).toMatchObject({ at: v3.updatedAt, updatedBy: null });
@@ -126,11 +183,20 @@ it("keeps every replaced version, and restores one as a new version: files and t
   expect(before.updatedAt).toBe(v5.updatedAt);
   const seen = await pub("/u/owner/share/site/");
   expect(await seen.text()).toBe("<h1>v5</h1>");
-  const etag = seen.headers.get("etag")!, lastModified = seen.headers.get("last-modified")!;
+  const etag = seen.headers.get("etag")!,
+    lastModified = seen.headers.get("last-modified")!;
   const tables = records("site");
 
   // Without CSRF the console refuses.
-  expect((await console_(`/site/versions/${v1.updatedAt}/restore`, { method: "POST", body: {}, headers: { cookie: session.cookie, "content-type": "application/json" } })).status).toBe(403);
+  expect(
+    (
+      await console_(`/site/versions/${v1.updatedAt}/restore`, {
+        method: "POST",
+        body: {},
+        headers: { cookie: session.cookie, "content-type": "application/json" },
+      })
+    ).status,
+  ).toBe(403);
   const res = await console_(`/site/versions/${v1.updatedAt}/restore`, { method: "POST", body: {} });
   expect(res.status).toBe(200);
   const restored = JSON.parse(await res.text()) as SharePage;
@@ -159,8 +225,18 @@ it("keeps every replaced version, and restores one as a new version: files and t
   expect(store.data!.get("owner_1", "site", "votes", "alice", { owner: true })).toMatchObject({ value: { pick: "a" } });
 
   // Whoever holds the replaced version must pull first: a collaborator, and the owner naming it.
-  expect((await pub("/u/owner/share/site/.api", auth, "POST", { baseUpdatedAt: v5.updatedAt, files: [{ path: "index.html", data: b64("<h1>stale</h1>") }] })).status).toBe(409);
-  const stale = await gw("/site", { method: "POST", body: { baseUpdatedAt: v5.updatedAt, files: [{ path: "index.html", data: b64("<h1>stale</h1>") }] } });
+  expect(
+    (
+      await pub("/u/owner/share/site/.api", auth, "POST", {
+        baseUpdatedAt: v5.updatedAt,
+        files: [{ path: "index.html", data: b64("<h1>stale</h1>") }],
+      })
+    ).status,
+  ).toBe(409);
+  const stale = await gw("/site", {
+    method: "POST",
+    body: { baseUpdatedAt: v5.updatedAt, files: [{ path: "index.html", data: b64("<h1>stale</h1>") }] },
+  });
   expect(stale.status).toBe(409);
   expect(await (await pub("/u/owner/share/site/")).text()).toBe("<h1>v1</h1>");
 
@@ -186,7 +262,12 @@ it("a version restored without a cover has none: the current version's cover doe
 it("keeps the 5 most recent versions of a page, and the account's history within its size, dropping the oldest first", async () => {
   const published: SharePage[] = [];
   for (let i = 1; i <= 8; i++) published.push(await publish("many", `<h1>m${i}</h1>`));
-  expect((await versionsOf("many")).map((v) => v.at)).toEqual(published.slice(2, 7).map((p) => p.updatedAt).reverse());
+  expect((await versionsOf("many")).map((v) => v.at)).toEqual(
+    published
+      .slice(2, 7)
+      .map((p) => p.updatedAt)
+      .reverse(),
+  );
 
   // Another account (whose history is its own): two pages of 20 KB each, published in turn.
   const big = (n: string) => `<h1>${n}</h1>${"x".repeat(20_000)}`;
@@ -203,15 +284,25 @@ it("keeps the 5 most recent versions of a page, and the account's history within
   expect(store.versions(memberId, "alpha")!.map((v) => v.at)).toEqual([a2.updatedAt]);
   expect(store.versions(memberId, "beta")!.map((v) => v.at)).toEqual([b2.updatedAt, b1.updatedAt]);
   // The owner's history is not touched by another account's.
-  expect((await versionsOf("many"))).toHaveLength(5);
+  expect(await versionsOf("many")).toHaveLength(5);
 });
 
 it("the account's history drops the versions replaced longest ago: a page left alone keeps the version a bad publish replaced", () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-sharepage-versions-age-"));
   try {
     // Two 20 KB versions fit; a third does not.
-    const own = new ShareStore({ cfg: { ...h.ctx.cfg, dataDir }, port: 0, usernameOf: () => null, userIdOf: () => null, history: { accountBytes: 50_000 } });
-    const put = (name: string, n: string) => own.publish("acct", name, { title: n, files: [{ path: "index.html", data: b64(`<h1>${n}</h1>${"x".repeat(20_000)}`) }] });
+    const own = new ShareStore({
+      cfg: { ...h.ctx.cfg, dataDir },
+      port: 0,
+      usernameOf: () => null,
+      userIdOf: () => null,
+      history: { accountBytes: 50_000 },
+    });
+    const put = (name: string, n: string) =>
+      own.publish("acct", name, {
+        title: n,
+        files: [{ path: "index.html", data: b64(`<h1>${n}</h1>${"x".repeat(20_000)}`) }],
+      });
     const good = put("stable", "good");
     for (let i = 1; i <= 4; i++) put("busy", `b${i}`);
     expect(own.versions("acct", "busy")).toHaveLength(2);
@@ -233,8 +324,18 @@ it("versions replaced in the same millisecond keep their order: the one replaced
   // A fast machine: every publish and restore lands in the same millisecond.
   const clock = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
   try {
-    const own = new ShareStore({ cfg: { ...h.ctx.cfg, dataDir }, port: 0, usernameOf: () => null, userIdOf: () => null, history: { accountBytes: 50_000 } });
-    const put = (name: string, n: string) => own.publish("acct", name, { title: n, files: [{ path: "index.html", data: b64(`<h1>${n}</h1>${"x".repeat(20_000)}`) }] });
+    const own = new ShareStore({
+      cfg: { ...h.ctx.cfg, dataDir },
+      port: 0,
+      usernameOf: () => null,
+      userIdOf: () => null,
+      history: { accountBytes: 50_000 },
+    });
+    const put = (name: string, n: string) =>
+      own.publish("acct", name, {
+        title: n,
+        files: [{ path: "index.html", data: b64(`<h1>${n}</h1>${"x".repeat(20_000)}`) }],
+      });
     const good = put("stable", "good");
     for (let i = 1; i <= 4; i++) put("busy", `b${i}`);
     const bad = put("stable", "bad");
@@ -250,15 +351,26 @@ it("versions replaced in the same millisecond keep their order: the one replaced
 it("a page whose metadata has a time that is no version time is not kept: nothing the history cannot list or prune is left behind", () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-sharepage-versions-damaged-"));
   try {
-    const own = new ShareStore({ cfg: { ...h.ctx.cfg, dataDir }, port: 0, usernameOf: () => null, userIdOf: () => null });
-    const put = (n: string) => own.publish("acct", "damaged", { title: n, files: [{ path: "index.html", data: b64(`<h1>${n}</h1>`) }] });
+    const own = new ShareStore({
+      cfg: { ...h.ctx.cfg, dataDir },
+      port: 0,
+      usernameOf: () => null,
+      userIdOf: () => null,
+    });
+    const put = (n: string) =>
+      own.publish("acct", "damaged", { title: n, files: [{ path: "index.html", data: b64(`<h1>${n}</h1>`) }] });
     put("d1");
     const root = path.join(dataDir, "shares", "acct");
-    fs.writeFileSync(path.join(root, "damaged", ".meta.json"), JSON.stringify({ title: "damaged", files: 1, bytes: 9, updatedAt: 1_700_000_000 }));
+    fs.writeFileSync(
+      path.join(root, "damaged", ".meta.json"),
+      JSON.stringify({ title: "damaged", files: 1, bytes: 9, updatedAt: 1_700_000_000 }),
+    );
     put("d2");
     const kept = path.join(root, ".versions", "damaged");
     expect(fs.existsSync(kept) ? fs.readdirSync(kept) : []).toEqual([]);
-    expect(fs.readdirSync(root).filter((n) => n.startsWith("."))).toEqual(fs.existsSync(path.join(root, ".versions")) ? [".versions"] : []);
+    expect(fs.readdirSync(root).filter((n) => n.startsWith("."))).toEqual(
+      fs.existsSync(path.join(root, ".versions")) ? [".versions"] : [],
+    );
     expect(own.versions("acct", "damaged")).toEqual([]);
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -283,7 +395,13 @@ it("refuses versions that are not there, and the history never shows on a public
   const missingList = await console_("/nowhere/versions");
   expect(missingList.status).toBe(404);
   expect(JSON.parse(await missingList.text()).error).toBe("PAGE_NOT_FOUND");
-  expect(((await (await gw(`/nowhere/versions/${s1.updatedAt}/restore`, { method: "POST", body: {} })).json()) as { code: string }).code).toBe("PAGE_NOT_FOUND");
+  expect(
+    (
+      (await (await gw(`/nowhere/versions/${s1.updatedAt}/restore`, { method: "POST", body: {} })).json()) as {
+        code: string;
+      }
+    ).code,
+  ).toBe("PAGE_NOT_FOUND");
   expect((await gw("/nowhere/versions")).status).toBe(404);
   // Only GET the list and POST a restore.
   expect((await gw("/guarded/versions", { method: "DELETE" })).status).toBe(405);
@@ -291,7 +409,15 @@ it("refuses versions that are not there, and the history never shows on a public
   expect((await gw(`/guarded/versions/${s1.updatedAt}/undo`, { method: "POST", body: {} })).status).toBe(405);
 
   // The history is on disk, but not on any public path, nor in the list.
-  const kept = path.join(h.ctx.cfg.dataDir, "shares", "owner_1", ".versions", "guarded", String(s1.updatedAt), "index.html");
+  const kept = path.join(
+    h.ctx.cfg.dataDir,
+    "shares",
+    "owner_1",
+    ".versions",
+    "guarded",
+    String(s1.updatedAt),
+    "index.html",
+  );
   expect(fs.readFileSync(kept, "utf8")).toBe("<h1>g1</h1>");
   expect((await pub(`/u/owner/share/.versions/guarded/${s1.updatedAt}/index.html`)).status).toBe(404);
   expect((await pub("/u/owner/share/guarded/.versions/")).status).toBe(404);
@@ -300,7 +426,9 @@ it("refuses versions that are not there, and the history never shows on a public
   const listed = JSON.parse(await (await console_("")).text()).pages as Array<{ name: string }>;
   expect(listed.map((p) => p.name)).toContain("guarded");
   expect(listed.some((p) => p.name.startsWith("."))).toBe(false);
-  expect(((await (await gw("")).json()) as { pages: Array<{ name: string }> }).pages.some((p) => p.name.startsWith("."))).toBe(false);
+  expect(
+    ((await (await gw("")).json()) as { pages: Array<{ name: string }> }).pages.some((p) => p.name.startsWith(".")),
+  ).toBe(false);
 });
 
 it("deleting a page deletes its history; the same name starts from none", async () => {
@@ -320,7 +448,9 @@ it("only the account's own sandbox and console reach the history; never a collab
   // The gateway: its runtime's token only, for its own account only.
   expect((await gw("/closed/versions", { token: "f".repeat(64) })).status).toBe(403);
   expect((await gw("/closed/versions", { token: memberToken })).status).toBe(403);
-  expect((await gw(`/closed/versions/${k1.updatedAt}/restore`, { method: "POST", body: {}, token: memberToken })).status).toBe(403);
+  expect(
+    (await gw(`/closed/versions/${k1.updatedAt}/restore`, { method: "POST", body: {}, token: memberToken })).status,
+  ).toBe(403);
   const listed = await gw("/closed/versions");
   expect(listed.status).toBe(200);
   expect(await listed.json()).toMatchObject({ name: "closed", versions: [{ at: k1.updatedAt }] });
@@ -334,13 +464,37 @@ it("only the account's own sandbox and console reach the history; never a collab
 
   // The console: signed in, and only the account's own pages.
   expect((await h.request("/api/sharepages/closed/versions")).status).toBe(401);
-  expect((await h.request(`/api/sharepages/closed/versions/${k1.updatedAt}/restore`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(401);
-  const signin = await h.request("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "cora", password: "member-password-123" }) });
+  expect(
+    (
+      await h.request(`/api/sharepages/closed/versions/${k1.updatedAt}/restore`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status,
+  ).toBe(401);
+  const signin = await h.request("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "cora", password: "member-password-123" }),
+  });
   expect(signin.status).toBe(200);
   const cookies = (signin.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]!);
-  const memberHeaders = { cookie: cookies.join("; "), "x-csrf-token": decodeURIComponent(cookies.find((c) => c.startsWith("pa_csrf="))!.slice(8)), "content-type": "application/json" };
+  const memberHeaders = {
+    cookie: cookies.join("; "),
+    "x-csrf-token": decodeURIComponent(cookies.find((c) => c.startsWith("pa_csrf="))!.slice(8)),
+    "content-type": "application/json",
+  };
   expect((await h.request("/api/sharepages/closed/versions", { headers: memberHeaders })).status).toBe(404);
-  expect((await h.request(`/api/sharepages/closed/versions/${k1.updatedAt}/restore`, { method: "POST", headers: memberHeaders, body: "{}" })).status).toBe(404);
+  expect(
+    (
+      await h.request(`/api/sharepages/closed/versions/${k1.updatedAt}/restore`, {
+        method: "POST",
+        headers: memberHeaders,
+        body: "{}",
+      })
+    ).status,
+  ).toBe(404);
   expect(await (await pub("/u/owner/share/closed/")).text()).toBe("<h1>k2</h1>");
 });
 
@@ -355,37 +509,73 @@ it("the sandbox CLI lists versions and restores one, leaving the folder's versio
   expect(c2).toMatchObject({ ok: true });
 
   const listed = await cli("versions", "cli-page");
-  expect(listed).toMatchObject({ name: "cli-page", versions: [{ at: c1.updatedAt, title: "cli-page", files: 1, updatedBy: null, restoredFrom: null }] });
+  expect(listed).toMatchObject({
+    name: "cli-page",
+    versions: [{ at: c1.updatedAt, title: "cli-page", files: 1, updatedBy: null, restoredFrom: null }],
+  });
   expect(listed.versions[0].published).toBe(new Date(c1.updatedAt).toISOString().replace(/\.\d{3}Z$/, "Z"));
   expect(listed.versions[0].published).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
   const state = fs.readFileSync(path.join(dir, ".sharepage.json"), "utf8");
-  expect(await cli("restore", "cli-page", "abc")).toMatchObject({ ok: false, error: expect.stringContaining("Not a version") });
+  expect(await cli("restore", "cli-page", "abc")).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("Not a version"),
+  });
   const restored = await cli("restore", "cli-page", String(c1.updatedAt));
-  expect(restored).toMatchObject({ ok: true, name: "cli-page", restoredFrom: c1.updatedAt, updatedBy: null, next: expect.stringContaining("pull cli-page --force") });
+  expect(restored).toMatchObject({
+    ok: true,
+    name: "cli-page",
+    restoredFrom: c1.updatedAt,
+    updatedBy: null,
+    next: expect.stringContaining("pull cli-page --force"),
+  });
   expect(await (await pub("/u/owner/share/cli-page/")).text()).toBe("<h1>c1</h1>");
   expect(fs.readFileSync(path.join(dir, ".sharepage.json"), "utf8")).toBe(state);
 
   // The old folder would replace the restore: refused as a version conflict.
   fs.writeFileSync(path.join(dir, "index.html"), "<h1>c3 from the old folder</h1>");
-  expect(await cli("publish", dir, "--no-cover")).toMatchObject({ ok: false, error: expect.stringContaining("changed since") });
+  expect(await cli("publish", dir, "--no-cover")).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("changed since"),
+  });
   expect(await (await pub("/u/owner/share/cli-page/")).text()).toBe("<h1>c1</h1>");
 
   // A collaborator's folder cannot list or restore the history.
   const remote = path.join(toolRoot, "remote-page");
   fs.mkdirSync(remote);
-  fs.writeFileSync(path.join(remote, ".sharepage.json"), JSON.stringify({ name: "cli-page", updatedAt: c2.updatedAt, api: `${h.baseUrl}/u/owner/share/cli-page/.api`, token: "cpc_x", owner: "owner" }));
-  expect(await cli("--remote", remote, "restore", "cli-page", String(c1.updatedAt))).toMatchObject({ ok: false, error: expect.stringContaining("Only the page's owner") });
-  expect(await cli("--remote", remote, "versions", "cli-page")).toMatchObject({ ok: false, error: expect.stringContaining("Only the page's owner") });
+  fs.writeFileSync(
+    path.join(remote, ".sharepage.json"),
+    JSON.stringify({
+      name: "cli-page",
+      updatedAt: c2.updatedAt,
+      api: `${h.baseUrl}/u/owner/share/cli-page/.api`,
+      token: "cpc_x",
+      owner: "owner",
+    }),
+  );
+  expect(await cli("--remote", remote, "restore", "cli-page", String(c1.updatedAt))).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("Only the page's owner"),
+  });
+  expect(await cli("--remote", remote, "versions", "cli-page")).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("Only the page's owner"),
+  });
 });
 
 it("tells the executor a page was restored, and from which version", async () => {
   const r1 = await publish("habit", "<h1>r1</h1>");
   await publish("habit", "<h1>r2</h1>");
   expect((await console_(`/habit/versions/${r1.updatedAt}/restore`, { method: "POST", body: {} })).status).toBe(200);
-  Object.assign(h.codex, { planTask: async () => JSON.stringify({ title: "改打卡页", related: [], dependencies: [], resources: [] }) });
+  Object.assign(h.codex, {
+    planTask: async () => JSON.stringify({ title: "改打卡页", related: [], dependencies: [], resources: [] }),
+  });
   const before = h.codex.startedTurns.length;
-  await h.request("/api/tasks", { method: "POST", headers: { cookie: session.cookie, "x-csrf-token": session.csrf, "content-type": "application/json" }, body: JSON.stringify({ text: "把打卡页改回去", clientMessageId: "sharepage-restored-note" }) });
+  await h.request("/api/tasks", {
+    method: "POST",
+    headers: { cookie: session.cookie, "x-csrf-token": session.csrf, "content-type": "application/json" },
+    body: JSON.stringify({ text: "把打卡页改回去", clientMessageId: "sharepage-restored-note" }),
+  });
   await vi.waitFor(() => expect(h.codex.startedTurns.length).toBeGreaterThan(before));
   const prompt = h.codex.startedTurns.at(-1)!.text;
   const line = prompt.split("\n").find((l) => l.startsWith("- habit "))!;

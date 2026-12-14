@@ -64,7 +64,7 @@ export function parseForm(value: unknown): FormSpec | null {
     const label = short(f.label, MAX_LABEL);
     const type = (typeof f.type === "string" ? f.type : "text") as FormFieldType;
     if (!label || !FORM_FIELD_TYPES.includes(type)) return null;
-    const name = (typeof f.name === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(f.name) ? f.name : `f${fields.length + 1}`);
+    const name = typeof f.name === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(f.name) ? f.name : `f${fields.length + 1}`;
     if (names.has(name)) return null;
     names.add(name);
     const field: FormField = { name, label, type, required: f.required === true };
@@ -105,9 +105,11 @@ export function formAnswerText(spec: FormSpec, values: Record<string, string | s
 
 /** Fields the person must still fill in before the form can be sent. */
 export function missingFields(spec: FormSpec, values: Record<string, string | string[]>): string[] {
-  return spec.fields.filter((f) => {
-    if (!f.required) return false;
-    const value = values[f.name];
-    return Array.isArray(value) ? value.length === 0 : !(value ?? "").trim();
-  }).map((f) => f.label);
+  return spec.fields
+    .filter((f) => {
+      if (!f.required) return false;
+      const value = values[f.name];
+      return Array.isArray(value) ? value.length === 0 : !(value ?? "").trim();
+    })
+    .map((f) => f.label);
 }

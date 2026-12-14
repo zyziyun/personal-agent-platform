@@ -28,9 +28,15 @@ const SUFFIX = "abcdefghijkmnpqrstuvwxyz23456789";
 
 /** A free lowercase username from the email's local part (`Jane.Doe+x@...` → `jane-doe-x`, or `jane-doe-x-k3fp` when taken). */
 export function usernameFromEmail(db: Db, email: string): string {
-  let base = email.split("@")[0]!.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+  let base = email
+    .split("@")[0]!
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
   if (base.length < 2) base = "user";
-  const free = (name: string) => !RESERVED.has(name) && !db.prepare("SELECT 1 FROM owners WHERE lower(username)=?").get(name);
+  const free = (name: string) =>
+    !RESERVED.has(name) && !db.prepare("SELECT 1 FROM owners WHERE lower(username)=?").get(name);
   if (free(base)) return base;
   for (;;) {
     let tail = "";
@@ -41,6 +47,7 @@ export function usernameFromEmail(db: Db, email: string): string {
 
 /** The email the person sees for their account: null for a hidden placeholder. */
 export function visibleEmail(db: Db, userId: string): string | null {
-  const row = db.prepare("SELECT email,email_placeholder FROM owners WHERE id=?").get(userId) as { email: string | null; email_placeholder: number } | undefined;
+  const row = db.prepare("SELECT email,email_placeholder FROM owners WHERE id=?").get(userId) as
+    { email: string | null; email_placeholder: number } | undefined;
   return row?.email && !row.email_placeholder ? row.email : null;
 }

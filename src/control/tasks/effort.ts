@@ -33,9 +33,11 @@ export interface EffortDecision {
 
 const MEANING: Record<string, string> = {
   low: "Quick: a direct answer from general knowledge, a greeting or casual reply, a single simple lookup, or one small, obvious action",
-  medium: "Moderate: a few steps or tool calls, a short comparison, a routine edit, or a focused search with a clear target",
+  medium:
+    "Moderate: a few steps or tool calls, a short comparison, a routine edit, or a focused search with a clear target",
   high: "Deep: multi-step research across several sources, planning with constraints, non-trivial coding or debugging, or careful analysis where a mistake is costly",
-  xhigh: "Very deep: a long, open-ended investigation or complex engineering that needs sustained reasoning and repeated verification",
+  xhigh:
+    "Very deep: a long, open-ended investigation or complex engineering that needs sustained reasoning and repeated verification",
 };
 
 /** Jev's question: how hard and deep is the work this message asks for. */
@@ -58,8 +60,17 @@ export function effortQuestion(levels: string[]): JevQuestion {
  * the account's fallback.
  */
 export function decideEffort(auto: AutoEffort, answer: JevAnswer | null | undefined, error?: string): EffortDecision {
-  const usable = answer && auto.levels.includes(answer.choice) && auto.levels.every((level) => level in answer.probabilities) ? answer : null;
+  const usable =
+    answer && auto.levels.includes(answer.choice) && auto.levels.every((level) => level in answer.probabilities)
+      ? answer
+      : null;
   if (usable && confident(usable)) return { effort: usable.choice, source: "jev", levels: auto.levels, answer: usable };
   // Not sure, or no usable answer (kept only when it was usable but below the bar).
-  return { effort: auto.fallback, source: "fallback", levels: auto.levels, ...(usable ? { answer: usable } : {}), ...(error ? { error } : {}) };
+  return {
+    effort: auto.fallback,
+    source: "fallback",
+    levels: auto.levels,
+    ...(usable ? { answer: usable } : {}),
+    ...(error ? { error } : {}),
+  };
 }

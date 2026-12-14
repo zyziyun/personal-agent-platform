@@ -40,7 +40,13 @@ function problems(file: string): string[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const found: string[] = [];
   const visit = (node: ts.Node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line;
       if (CJK.test(node.text) && !exempt(line)) found.push(at(line, node.text));
     }
@@ -56,7 +62,9 @@ it("keeps every word the server writes for people in the locale files", () => {
 
 it("gives every language every message", () => {
   const shape = (value: unknown): unknown =>
-    typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)])) : typeof value;
+    typeof value === "object" && value !== null
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)]))
+      : typeof value;
   const [reference, ...others] = Object.values(MESSAGES);
   for (const messages of others) expect(shape(messages)).toEqual(shape(reference));
 });
@@ -83,14 +91,34 @@ it("speaks Japanese to a Japanese console or browser", () => {
 /** A task row as an older account has them (only the columns a row needs). */
 function addTask(db: ReturnType<typeof openDb>): void {
   db.exec("PRAGMA foreign_keys=OFF");
-  db.prepare("INSERT INTO tasks (id,client_message_id,conversation_id,title,input_text,created_at) VALUES ('t1','m1','c1','hi','hi',1)").run();
+  db.prepare(
+    "INSERT INTO tasks (id,client_message_id,conversation_id,title,input_text,created_at) VALUES ('t1','m1','c1','hi','hi',1)",
+  ).run();
 }
 
 it("work started from a timer is written in the account's language; a request keeps its own", async () => {
   // A timer callback carries no language: without the fallback it would fall to English.
-  const fromTimer = await new Promise<string>((resolve) => setTimeout(() => resolve(runInLocaleOr(() => "zh-CN", () => currentLocale())), 0));
+  const fromTimer = await new Promise<string>((resolve) =>
+    setTimeout(
+      () =>
+        resolve(
+          runInLocaleOr(
+            () => "zh-CN",
+            () => currentLocale(),
+          ),
+        ),
+      0,
+    ),
+  );
   expect(fromTimer).toBe("zh-CN");
-  expect(runInLocale("es", () => runInLocaleOr(() => "zh-CN", () => currentLocale()))).toBe("es");
+  expect(
+    runInLocale("es", () =>
+      runInLocaleOr(
+        () => "zh-CN",
+        () => currentLocale(),
+      ),
+    ),
+  ).toBe("es");
 });
 
 it("keeps Simplified Chinese for accounts that had tasks before English became the default, once", () => {

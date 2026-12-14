@@ -18,7 +18,8 @@ const NAMES_TTL_MS = 6 * 60 * 60_000;
 const NAMES_RETRY_MS = 5 * 60_000;
 const NAMES_FIRST_WAIT_MS = 1_000;
 // People's names on the knowledge base's labelled photos; one seen this rarely is more likely a mislabel.
-const NAMES_SQL = "SELECT json_extract(j.value,'$.name') AS name, count(*) AS n FROM v_media, json_each(v_media.people) j GROUP BY 1 HAVING n >= 10 ORDER BY n DESC LIMIT 40";
+const NAMES_SQL =
+  "SELECT json_extract(j.value,'$.name') AS name, count(*) AS n FROM v_media, json_each(v_media.people) j GROUP BY 1 HAVING n >= 10 ORDER BY n DESC LIMIT 40";
 
 const POLISH_PROMPT = /* i18n-exempt: Mandarin misrecognitions shown to the model as examples */ `You are the polisher for a voice input method. <transcript> is the raw output of a speech recognizer (mostly Mandarin, often mixed with English terms); the user wants it entered as if they had typed it themselves.
 The recognizer gets words wrong by sound: it writes a homophone or near-homophone that does not fit the sentence (原码 for 源码, 部属 for 部署, 在见 for 再见), turns English words, brand names, acronyms and codes into Chinese characters or broken pieces (get hub → GitHub, 派森 → Python, 三W → 3W), and repeats words after a slip of the tongue.
@@ -38,7 +39,10 @@ const NAMES_PROMPT = `<names> lists the people in the user's family and circle, 
 const TERMS_PROMPT = `<terms> lists words the user often says (brands, places, products), spelled as the user writes them. The recognizer often turns them into similar-sounding Chinese characters or broken English: when a word in the transcript is clearly such a misrecognition of one of them, write it as given here. Never put one in where the speaker did not say it.`;
 
 export class DictationError extends Error {
-  constructor(readonly code: "not_configured" | "not_trusted" | "bridge_unavailable", message: string) {
+  constructor(
+    readonly code: "not_configured" | "not_trusted" | "bridge_unavailable",
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -72,7 +76,10 @@ export class Dictation {
    * `names`: the speaker may read the knowledge base, so its people's names help.
    * `terms`: the speech server's vocabulary (its hotwords), which it may still have misheard.
    */
-  async polish(text: string, opts: { names?: boolean; terms?: string[] } = {}): Promise<{ text: string; polished: boolean }> {
+  async polish(
+    text: string,
+    opts: { names?: boolean; terms?: string[] } = {},
+  ): Promise<{ text: string; polished: boolean }> {
     const state = this.#claude.status();
     if (!state.enabled || !state.secret) return { text, polished: false };
     const names = opts.names ? await this.#familyNames() : [];
@@ -87,22 +94,34 @@ export class Dictation {
         { type: "text", text: "You are Claude Code, Anthropic's official CLI for Claude." },
         { type: "text", text: POLISH_PROMPT },
         ...(names.length ? [{ type: "text", text: `${NAMES_PROMPT}\n<names>\n${names.join("\n")}\n</names>` }] : []),
-        ...(opts.terms?.length ? [{ type: "text", text: `${TERMS_PROMPT}\n<terms>\n${opts.terms.join("\n")}\n</terms>` }] : []),
+        ...(opts.terms?.length
+          ? [{ type: "text", text: `${TERMS_PROMPT}\n<terms>\n${opts.terms.join("\n")}\n</terms>` }]
+          : []),
       ],
       messages: [{ role: "user", content: `<transcript>\n${text}\n</transcript>` }],
     });
     const headers = {
       "content-type": "application/json",
       "anthropic-version": "2023-06-01",
-      ...(oauth ? { authorization: `Bearer ${state.secret}`, "anthropic-beta": OAUTH_BETA } : { "x-api-key": state.secret }),
+      ...(oauth
+        ? { authorization: `Bearer ${state.secret}`, "anthropic-beta": OAUTH_BETA }
+        : { "x-api-key": state.secret }),
     };
     const done = new AbortController();
     const signal = AbortSignal.any([done.signal, AbortSignal.timeout(POLISH_TIMEOUT_MS)]);
     const ask = async (): Promise<string> => {
-      const res = await fetch(`${this.#cfg.claudeCode.apiBaseUrl.replace(/\/$/, "")}/v1/messages`, { method: "POST", headers, body, signal });
+      const res = await fetch(`${this.#cfg.claudeCode.apiBaseUrl.replace(/\/$/, "")}/v1/messages`, {
+        method: "POST",
+        headers,
+        body,
+        signal,
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const answer = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
-      const reply = (answer.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+      const reply = (answer.content ?? [])
+        .filter((c) => c.type === "text")
+        .map((c) => c.text ?? "")
+        .join("");
       const out = [...reply.matchAll(TIDIED)].at(-1)?.[1]?.trim();
       if (!out) throw new Error(reply.trim() ? "no <text> block" : "empty");
       return out;
@@ -112,15 +131,43 @@ export class Dictation {
       const first = ask();
       // A slow first request gets a twin; whichever answers first is used.
       const twin = new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => { hedged = true; ask().then(resolve, reject); }, POLISH_HEDGE_MS);
-        first.then(() => clearTimeout(timer), () => { clearTimeout(timer); if (!hedged) reject(new Error("first failed")); });
-        signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+        const timer = setTimeout(() => {
+          hedged = true;
+          ask().then(resolve, reject);
+        }, POLISH_HEDGE_MS);
+        first.then(
+          () => clearTimeout(timer),
+          () => {
+            clearTimeout(timer);
+            if (!hedged) reject(new Error("first failed"));
+          },
+        );
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            reject(signal.reason);
+          },
+          { once: true },
+        );
       });
-      const out = await Promise.any([first, twin]).catch((err: unknown) => { throw err instanceof AggregateError ? err.errors[0] : err; });
-      this.#log.info("polished", { ms: Date.now() - started, chars: text.length, out: out.length, names: names.length, hedged });
+      const out = await Promise.any([first, twin]).catch((err: unknown) => {
+        throw err instanceof AggregateError ? err.errors[0] : err;
+      });
+      this.#log.info("polished", {
+        ms: Date.now() - started,
+        chars: text.length,
+        out: out.length,
+        names: names.length,
+        hedged,
+      });
       return { text: out, polished: true };
     } catch (err) {
-      this.#log.warn("polish failed; typing the transcript as heard", { error: err instanceof Error ? err.message : String(err), ms: Date.now() - started, hedged });
+      this.#log.warn("polish failed; typing the transcript as heard", {
+        error: err instanceof Error ? err.message : String(err),
+        ms: Date.now() - started,
+        hedged,
+      });
       return { text, polished: false };
     } finally {
       done.abort();
@@ -130,9 +177,12 @@ export class Dictation {
   /** The knowledge base's names, re-read in the background; only the first polish waits, briefly, for them. */
   async #familyNames(): Promise<string[]> {
     if (!this.#names || Date.now() - this.#names.at > NAMES_TTL_MS) {
-      this.#loadingNames ??= this.#loadNames().finally(() => { this.#loadingNames = null; });
+      this.#loadingNames ??= this.#loadNames().finally(() => {
+        this.#loadingNames = null;
+      });
     }
-    if (!this.#names && this.#loadingNames) await Promise.race([this.#loadingNames, new Promise((r) => setTimeout(r, NAMES_FIRST_WAIT_MS))]);
+    if (!this.#names && this.#loadingNames)
+      await Promise.race([this.#loadingNames, new Promise((r) => setTimeout(r, NAMES_FIRST_WAIT_MS))]);
     return this.#names?.list ?? [];
   }
 
@@ -145,7 +195,9 @@ export class Dictation {
     } catch (err) {
       // Keep what was read before, and try again a little later.
       this.#names = { list: this.#names?.list ?? [], at: Date.now() - NAMES_TTL_MS + NAMES_RETRY_MS };
-      this.#log.warn("names from the knowledge base unavailable", { error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("names from the knowledge base unavailable", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -165,7 +217,8 @@ export class Dictation {
     } catch {
       throw new DictationError("bridge_unavailable", "keyboard bridge unreachable");
     }
-    if (res.status === 403) throw new DictationError("not_trusted", "PA Keyboard has no Accessibility permission on the Mac yet");
+    if (res.status === 403)
+      throw new DictationError("not_trusted", "PA Keyboard has no Accessibility permission on the Mac yet");
     if (!res.ok) throw new DictationError("bridge_unavailable", `keyboard bridge answered ${res.status}`);
   }
 }

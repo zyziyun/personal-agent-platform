@@ -1,21 +1,37 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockConsole } from "./mock-api";
 
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const inbox = (page: Page) => page.getByRole("heading", { name: "主会话", exact: true });
 type Answer = { status: number; json: Record<string, unknown> };
 
 /** Signed out on a deployment that emails a registration code (`emailCode`); each call's answer can be scripted. */
-async function signedOut(page: Page, opts: { emailCode?: boolean; send?: Answer[]; register?: Answer[]; googlePending?: boolean } = {}) {
+async function signedOut(
+  page: Page,
+  opts: { emailCode?: boolean; send?: Answer[]; register?: Answer[]; googlePending?: boolean } = {},
+) {
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   let user: string | null = null;
   const sends: unknown[] = [];
   const registers: Array<Record<string, string>> = [];
   await page.route("**/api/auth/session", (r) =>
-    r.fulfill({ json: user ? { authenticated: true, username: user, role: "member" } : { authenticated: false, username: null, registrationRequiresInvite: false, inviteEmail: null, emailCode: opts.emailCode ?? true } }),
+    r.fulfill({
+      json: user
+        ? { authenticated: true, username: user, role: "member" }
+        : {
+            authenticated: false,
+            username: null,
+            registrationRequiresInvite: false,
+            inviteEmail: null,
+            emailCode: opts.emailCode ?? true,
+          },
+    }),
   );
-  await page.route("**/api/auth/google/pending", (r) => r.fulfill({ json: { enabled: true, pending: opts.googlePending ? { email: "member@example.com" } : null } }));
+  await page.route("**/api/auth/google/pending", (r) =>
+    r.fulfill({ json: { enabled: true, pending: opts.googlePending ? { email: "member@example.com" } : null } }),
+  );
   await page.route("**/api/auth/register/code", (r) => {
     sends.push(r.request().postDataJSON());
     const answer = opts.send?.shift() ?? { status: 200, json: { ok: true, retryAfter: 60 } };
@@ -67,7 +83,10 @@ test("sends the code, counts down a minute, and registers with it", async ({ pag
   await expect(code).toHaveValue("123456");
   await expect(submit).toBeEnabled();
 
-  for (const [name, width] of [["", 0], ["-360", 360]] as const) {
+  for (const [name, width] of [
+    ["", 0],
+    ["-360", 360],
+  ] as const) {
     if (width && info.project.name === "desktop") continue;
     if (width) await page.setViewportSize({ width, height: 800 });
     await page.screenshot({ path: info.outputPath(`email-code${name}.png`), fullPage: true });
@@ -84,13 +103,28 @@ test("sends the code, counts down a minute, and registers with it", async ({ pag
   await expect(page.getByRole("button", { name: "发送验证码" })).toBeEnabled();
   await submit.click();
   await expect(inbox(page)).toBeVisible();
-  expect(registers).toEqual([{ email: "carol@example.com", password: "carol-password-123", inviteCode: "", emailCode: "123456", timeZone: expect.any(String) }]);
+  expect(registers).toEqual([
+    {
+      email: "carol@example.com",
+      password: "carol-password-123",
+      inviteCode: "",
+      emailCode: "123456",
+      timeZone: expect.any(String),
+    },
+  ]);
 });
 
-test("shows the server's refusals: too frequent with its wait, a wrong code, and a used-up one cleared", async ({ page }) => {
+test("shows the server's refusals: too frequent with its wait, a wrong code, and a used-up one cleared", async ({
+  page,
+}) => {
   await page.clock.install();
   const { registers } = await signedOut(page, {
-    send: [{ status: 429, json: { error: "email_code_cooldown", message: "验证码发送太频繁，请在 42 秒后再试", retryAfter: 42 } }],
+    send: [
+      {
+        status: 429,
+        json: { error: "email_code_cooldown", message: "验证码发送太频繁，请在 42 秒后再试", retryAfter: 42 },
+      },
+    ],
     register: [
       { status: 400, json: { error: "email_code_invalid", message: "验证码不正确" } },
       { status: 400, json: { error: "email_code_expired", message: "验证码已过期，请重新获取" } },
@@ -139,8 +173,19 @@ test("the login form and a pending Google registration ask for no code", async (
 
 test("the code step reads well in every language", async ({ page }, info) => {
   await signedOut(page);
-  for (const [lang, send] of [["en", "Send code"], ["es", "Enviar código"], ["ja", "コードを送信"], ["zh-TW", "傳送驗證碼"]] as const) {
-    await page.addInitScript((l) => { try { localStorage.setItem("pa.locale", l); } catch { /* storage may be off */ } }, lang);
+  for (const [lang, send] of [
+    ["en", "Send code"],
+    ["es", "Enviar código"],
+    ["ja", "コードを送信"],
+    ["zh-TW", "傳送驗證碼"],
+  ] as const) {
+    await page.addInitScript((l) => {
+      try {
+        localStorage.setItem("pa.locale", l);
+      } catch {
+        /* storage may be off */
+      }
+    }, lang);
     await page.goto("/register");
     await expect(page.getByRole("button", { name: send })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`email-code-${lang}.png`), fullPage: true });

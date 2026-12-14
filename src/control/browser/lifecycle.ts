@@ -171,11 +171,7 @@ export interface BrowserRuntimeLike {
    * plane passes the identity it verified before the stop so the runtime can
    * re-check ownership immediately before signalling.
    */
-  stop(opts?: {
-    timeoutMs?: number;
-    sourcePid?: number | null;
-    sourceStarttime?: number | null;
-  }): Promise<StopOutcome>;
+  stop(opts?: { timeoutMs?: number; sourcePid?: number | null; sourceStarttime?: number | null }): Promise<StopOutcome>;
   /** Start the browser and rebuild tabs from the snapshot when one exists. */
   wake(opts?: { timeoutMs?: number }): Promise<WakeOutcome>;
 }
@@ -468,7 +464,7 @@ export class BrowserLifecycle {
    * never moves the idle deadline, so polling this is free and cannot keep the
    * browser alive.
    */
-status(): BrowserLifecycleStatus {
+  status(): BrowserLifecycleStatus {
     const now = this.#clock.now();
     return {
       enabled: this.#enabled,
@@ -485,7 +481,13 @@ status(): BrowserLifecycleStatus {
       restoredSnapshotAt: this.#restoredSnapshotAt,
       restorePending: this.#pendingRestore,
       lastSnapshotWarnings: this.#warningReason
-        ? [{ code: this.#warningReason as SnapshotWarning["code"], message: blockMessage(this.#warningReason) ?? errorMessage("snapshot_blocked"), tabIndex: null }]
+        ? [
+            {
+              code: this.#warningReason as SnapshotWarning["code"],
+              message: blockMessage(this.#warningReason) ?? errorMessage("snapshot_blocked"),
+              tabIndex: null,
+            },
+          ]
         : this.#warnings,
       unrestoredTabCount: this.#unrestoredTabCount,
       browserRunning: this.#browserRunning,
@@ -770,7 +772,6 @@ status(): BrowserLifecycleStatus {
     this.#snapshotHasStorage = res.snapshotHasStorage === true;
     this.#storageCounts = res.storageCounts ?? null;
     if (typeof res.restoredSnapshotAt === "number") this.#restoredSnapshotAt = res.restoredSnapshotAt;
-
   }
 
   #reconcileError(code: LifecycleErrorCode, raw?: unknown): Error {
@@ -880,7 +881,7 @@ status(): BrowserLifecycleStatus {
    */
   releaseViewer(id: string, generation?: number, sessionId?: string): void {
     // Omitted session is reserved for trusted in-process cleanup. HTTP always supplies it.
-    const owner = sessionId ?? [...this.#viewers.values()].find(v => v.id === id)?.sessionId;
+    const owner = sessionId ?? [...this.#viewers.values()].find((v) => v.id === id)?.sessionId;
     if (!owner) return;
     const key = JSON.stringify([owner, id]);
     const viewer = this.#viewers.get(key);
@@ -903,7 +904,10 @@ status(): BrowserLifecycleStatus {
       return;
     }
     this.#viewers.delete(key);
-    this.#viewerTombstones.set(key, { generation: Math.max(viewer.generation, generation ?? 0), at: this.#clock.now() });
+    this.#viewerTombstones.set(key, {
+      generation: Math.max(viewer.generation, generation ?? 0),
+      at: this.#clock.now(),
+    });
     this.#emit("lease.released", "viewer released");
     this.#onHolderRemoved();
     this.#armExpiry();
@@ -1182,7 +1186,10 @@ status(): BrowserLifecycleStatus {
   /** What went wrong last, worded when it is read: a status poll is answered in its reader's language. */
   #errorText(): string | null {
     if (this.#lastErrorCode === null) return null;
-    return (this.#lastErrorReason !== null ? blockMessage(this.#lastErrorReason) : undefined) ?? errorMessage(this.#lastErrorCode);
+    return (
+      (this.#lastErrorReason !== null ? blockMessage(this.#lastErrorReason) : undefined) ??
+      errorMessage(this.#lastErrorCode)
+    );
   }
 
   /**
@@ -1470,16 +1477,24 @@ status(): BrowserLifecycleStatus {
       // case: Chromium is up but its tabs still have to be rebuilt.
       const intoRunning = !this.#asleep;
       this.#setState("restoring");
-      this.#emit("wake.started", intoRunning ? "restoring the snapshot into the running browser" : "starting and restoring the browser");
+      this.#emit(
+        "wake.started",
+        intoRunning ? "restoring the snapshot into the running browser" : "starting and restoring the browser",
+      );
       let failure: WakeFailureReason = "other";
       try {
         let res = await this.#runtime.wake({ timeoutMs: this.#wakeTimeoutMs });
         // Only tabs failed (a sign-in page that no longer takes its saved session, say), the browser
         // MCP was not answering yet once the tabs were back, or the budget ran out: try again now; the
         // runtime resumes the restore where it stopped and gives a failing tab up on its last try.
-        const resumable = (r: typeof res) => !r.ok && (r.reason === "deadline_exceeded" || r.reason === "mcp_unready" || (r.failedTabs ?? 0) > 0);
+        const resumable = (r: typeof res) =>
+          !r.ok && (r.reason === "deadline_exceeded" || r.reason === "mcp_unready" || (r.failedTabs ?? 0) > 0);
         for (let tries = 1; resumable(res) && tries < WAKE_TAB_TRIES; tries++) {
-          this.#log.warn?.("browser restore unfinished; trying again", { reason: res.reason ?? "tabs", failedTabs: res.failedTabs, attempt: tries + 1 });
+          this.#log.warn?.("browser restore unfinished; trying again", {
+            reason: res.reason ?? "tabs",
+            failedTabs: res.failedTabs,
+            attempt: tries + 1,
+          });
           res = await this.#runtime.wake({ timeoutMs: this.#wakeTimeoutMs });
         }
         if (!res.ok) {
@@ -1587,7 +1602,9 @@ status(): BrowserLifecycleStatus {
       const now = this.#clock.now();
       this.#dirtySince ??= now;
       if (now - this.#dirtySince >= this.#dirtyInputGraceMs) {
-        this.#log.info?.("releasing despite unsubmitted input", { blockedSeconds: Math.round((now - this.#dirtySince) / 1000) });
+        this.#log.info?.("releasing despite unsubmitted input", {
+          blockedSeconds: Math.round((now - this.#dirtySince) / 1000),
+        });
         snap = await this.#runtime.snapshot({ timeoutMs: this.#snapshotTimeoutMs, policy: "warn" });
       }
     }
@@ -1633,14 +1650,20 @@ status(): BrowserLifecycleStatus {
     this.#storageCounts = snap.storageCounts ?? null;
     this.#dirtySince = null;
     this.#clearError();
-    if (snap.orphansDropped) this.#log.info?.("left pages nobody owns out of the snapshot", { dropped: snap.orphansDropped });
+    if (snap.orphansDropped)
+      this.#log.info?.("left pages nobody owns out of the snapshot", { dropped: snap.orphansDropped });
 
     // A shutdown mid-snapshot must not start a stop: the cycle no longer owns
     // the browser's fate and shutting the control plane down is not a reason to
     // release a browser the operator may still be using.
     if (this.#disposed) {
       this.#emit("sleep.cancelled", "lifecycle disposed; release cancelled");
-      return { verdict: "cancelled", message: "lifecycle disposed; release cancelled", warnings: this.#warnings, savedAt: this.#snapshotAt };
+      return {
+        verdict: "cancelled",
+        message: "lifecycle disposed; release cancelled",
+        warnings: this.#warnings,
+        savedAt: this.#snapshotAt,
+      };
     }
 
     // Re-check holders *after* the snapshot: a lease that arrived while we were
@@ -1650,7 +1673,12 @@ status(): BrowserLifecycleStatus {
       this.#clearError();
       this.#setState("awake");
       this.#emit("sleep.cancelled", "browser held again during the snapshot; release cancelled");
-      return { verdict: "cancelled", message: "browser held again during the snapshot; release cancelled", warnings: this.#warnings, savedAt: this.#snapshotAt };
+      return {
+        verdict: "cancelled",
+        message: "browser held again during the snapshot; release cancelled",
+        warnings: this.#warnings,
+        savedAt: this.#snapshotAt,
+      };
     }
 
     // Prove *which* browser is about to be released before asking for the stop.
@@ -1663,7 +1691,12 @@ status(): BrowserLifecycleStatus {
       this.#clearError();
       this.#setState("awake");
       this.#emit("sleep.cancelled", "browser held again while it was being checked; release cancelled");
-      return { verdict: "cancelled", message: "browser held again while it was being checked; release cancelled", warnings: this.#warnings, savedAt: this.#snapshotAt };
+      return {
+        verdict: "cancelled",
+        message: "browser held again while it was being checked; release cancelled",
+        warnings: this.#warnings,
+        savedAt: this.#snapshotAt,
+      };
     }
     if (source.kind === "already-gone") {
       // The release already happened; nothing is left to signal. Record it and let

@@ -18,7 +18,8 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
   const db = h.ctx.db;
   const lookup = (sql: string, v: string) => (db.prepare(sql).get(v) as { v: string } | undefined)?.v ?? null;
   const store = new ShareStore({
-    cfg: h.ctx.cfg, port: 0,
+    cfg: h.ctx.cfg,
+    port: 0,
     usernameOf: (id) => lookup("SELECT username AS v FROM owners WHERE id=?", id),
     userIdOf: (name) => lookup("SELECT id AS v FROM owners WHERE username=?", name),
   });
@@ -36,13 +37,21 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
 
     const api = (userId: string, rest: string, token: string, method = "GET", body?: unknown) =>
       fetch(`http://127.0.0.1:${gateway.port}/share/${userId}/pages${rest}`, {
-        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        method,
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    const publish = (files: Array<{ path: string; data: string }>, name = "trip", token = owner.share!.token, userId = "owner_1") =>
-      api(userId, `/${name}`, token, "POST", { title: "东京行程", files });
+    const publish = (
+      files: Array<{ path: string; data: string }>,
+      name = "trip",
+      token = owner.share!.token,
+      userId = "owner_1",
+    ) => api(userId, `/${name}`, token, "POST", { title: "东京行程", files });
     const page = [
-      { path: "index.html", data: b64('<!doctype html><title>t</title><img src="img/a.png"><script>document.title="ok"</script>') },
+      {
+        path: "index.html",
+        data: b64('<!doctype html><title>t</title><img src="img/a.png"><script>document.title="ok"</script>'),
+      },
       { path: "img/a.png", data: b64(Buffer.from([0x89, 0x50, 0x4e, 0x47])) },
     ];
 
@@ -56,14 +65,22 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
       [...page, { path: "../escape.html", data: b64("x") }],
       [...page, { path: ".env", data: b64("SECRET=1") }],
       [...page, { path: "a\\b.html", data: b64("x") }],
-    ]) expect((await publish(bad)).status).toBe(400);
+    ])
+      expect((await publish(bad)).status).toBe(400);
     expect((await publish(page, "Bad_Name")).status).toBe(400);
     expect((await api("owner_1", "", owner.share!.token).then((r) => r.json())).pages).toEqual([]);
 
     const created = await publish(page);
     expect(created.status).toBe(200);
-    expect(await created.json()).toMatchObject({ name: "trip", title: "东京行程", files: 2, url: `https://${h.ctx.cfg.workspaceHost}/u/owner/share/trip/` });
-    expect((await api("owner_1", "", owner.share!.token).then((r) => r.json())).pages.map((p: { name: string }) => p.name)).toEqual(["trip"]);
+    expect(await created.json()).toMatchObject({
+      name: "trip",
+      title: "东京行程",
+      files: 2,
+      url: `https://${h.ctx.cfg.workspaceHost}/u/owner/share/trip/`,
+    });
+    expect(
+      (await api("owner_1", "", owner.share!.token).then((r) => r.json())).pages.map((p: { name: string }) => p.name),
+    ).toEqual(["trip"]);
 
     // Public, no session, sandboxed into an opaque origin.
     const html = await h.request("/u/owner/share/trip/", { host: "workspace" });
@@ -96,15 +113,21 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
       "/u/owner/share/missing/",
       "/u/nobody/share/trip/",
       "/u/cora/share/trip/",
-    ]) expect((await h.request(probe, { host: "workspace" })).status, probe).toBe(404);
-    expect(await (await h.request("/u/owner/share/trip/", { host: "primary" })).text()).not.toContain('document.title="ok"');
+    ])
+      expect((await h.request(probe, { host: "workspace" })).status, probe).toBe(404);
+    expect(await (await h.request("/u/owner/share/trip/", { host: "primary" })).text()).not.toContain(
+      'document.title="ok"',
+    );
 
     // Every load asks whether the file changed: an unchanged one answers 304 (still sandboxed), never a stale copy.
     expect(html.headers.get("cache-control")).toBe("private, no-cache");
     const etag = html.headers.get("etag")!;
     expect(etag).toMatch(/^W\/"[0-9a-z]+-[0-9a-z]+"$/);
     expect(html.headers.get("last-modified")).toBeTruthy();
-    const unchanged = await h.request("/u/owner/share/trip/", { host: "workspace", headers: { "if-none-match": etag } });
+    const unchanged = await h.request("/u/owner/share/trip/", {
+      host: "workspace",
+      headers: { "if-none-match": etag },
+    });
     expect(unchanged.status).toBe(304);
     expect(unchanged.headers.get("content-security-policy")).toMatch(/^sandbox /);
     expect(await unchanged.text()).toBe("");
@@ -119,9 +142,15 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
     // Where a CDN drops the ETag, Last-Modified does the same job: each version a whole second apart,
     // even when published within the same second, so the copy a browser holds is never taken for the new one.
     const v2Modified = fresh.headers.get("last-modified")!;
-    expect((await h.request("/u/owner/share/trip/", { host: "workspace", headers: { "if-modified-since": v2Modified } })).status).toBe(304);
+    expect(
+      (await h.request("/u/owner/share/trip/", { host: "workspace", headers: { "if-modified-since": v2Modified } }))
+        .status,
+    ).toBe(304);
     expect((await publish([{ path: "index.html", data: b64("<p>v3</p>") }])).status).toBe(200);
-    const v3 = await h.request("/u/owner/share/trip/", { host: "workspace", headers: { "if-modified-since": v2Modified } });
+    const v3 = await h.request("/u/owner/share/trip/", {
+      host: "workspace",
+      headers: { "if-modified-since": v2Modified },
+    });
     expect(v3.status).toBe(200);
     expect(await v3.text()).toBe("<p>v3</p>");
     expect(Date.parse(v3.headers.get("last-modified")!)).toBeGreaterThan(Date.parse(v2Modified));
@@ -143,7 +172,12 @@ it("publishes a page from the sandbox channel and serves it publicly, sandboxed,
 
 it("the sandbox pa-share CLI publishes, lists and deletes through the gateway", async () => {
   const h = await startHarness();
-  const store = new ShareStore({ cfg: h.ctx.cfg, port: 0, usernameOf: () => "owner", userIdOf: (n) => (n === "owner" ? "owner_1" : null) });
+  const store = new ShareStore({
+    cfg: h.ctx.cfg,
+    port: 0,
+    usernameOf: () => "owner",
+    userIdOf: (n) => (n === "owner" ? "owner_1" : null),
+  });
   h.ctx.share = store;
   const gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
   await gateway.start();
@@ -152,21 +186,35 @@ it("the sandbox pa-share CLI publishes, lists and deletes through the gateway", 
     const owner = { ...h.ctx.cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") };
     store.provision(owner);
     fs.writeFileSync(path.join(tool, "pa-share.py"), SHARE_CLI_PY);
-    fs.writeFileSync(path.join(tool, "config.json"), JSON.stringify({ ...owner.share, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }));
+    fs.writeFileSync(
+      path.join(tool, "config.json"),
+      JSON.stringify({ ...owner.share, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }),
+    );
     const dir = path.join(tool, "Trip Plan");
     fs.mkdirSync(path.join(dir, "img"), { recursive: true });
     fs.writeFileSync(path.join(dir, "index.html"), "<h1>行程</h1>");
     fs.writeFileSync(path.join(dir, "img", "a.png"), "png");
     fs.writeFileSync(path.join(dir, ".env"), "SECRET=1");
-    const run = (...args: string[]) => promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then((r) => JSON.parse(r.stdout));
+    const run = (...args: string[]) =>
+      promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then((r) => JSON.parse(r.stdout));
 
     const page = await run("publish", dir, "--title", "行程");
-    expect(page).toMatchObject({ ok: true, name: "trip-plan", title: "行程", files: 2, url: `https://${h.ctx.cfg.workspaceHost}/u/owner/share/trip-plan/` });
+    expect(page).toMatchObject({
+      ok: true,
+      name: "trip-plan",
+      title: "行程",
+      files: 2,
+      url: `https://${h.ctx.cfg.workspaceHost}/u/owner/share/trip-plan/`,
+    });
     expect(await (await h.request("/u/owner/share/trip-plan/", { host: "workspace" })).text()).toBe("<h1>行程</h1>");
     expect((await h.request("/u/owner/share/trip-plan/.env", { host: "workspace" })).status).toBe(404);
     expect((await run("list")).pages.map((p: { name: string }) => p.name)).toEqual(["trip-plan"]);
     expect(await run("delete", "trip-plan")).toEqual({ ok: true, deleted: "trip-plan" });
-    const missing = await promisify(execFile)("python3", [path.join(tool, "pa-share.py"), "publish", path.join(tool, "img-only")]).catch((e) => e);
+    const missing = await promisify(execFile)("python3", [
+      path.join(tool, "pa-share.py"),
+      "publish",
+      path.join(tool, "img-only"),
+    ]).catch((e) => e);
     expect(JSON.parse(missing.stdout)).toMatchObject({ ok: false });
   } finally {
     fs.rmSync(tool, { recursive: true, force: true });

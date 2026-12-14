@@ -37,7 +37,10 @@ export function parseWidget(code: string): WidgetSpec | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.component !== "string" || !WIDGET_NAME.test(r.component)) return null;
-  const title = typeof r.title === "string" && r.title.trim() ? [...r.title.trim().replace(/\s+/g, " ")].slice(0, 80).join("") : null;
+  const title =
+    typeof r.title === "string" && r.title.trim()
+      ? [...r.title.trim().replace(/\s+/g, " ")].slice(0, 80).join("")
+      : null;
   return { component: r.component, data: r.data ?? null, title };
 }
 

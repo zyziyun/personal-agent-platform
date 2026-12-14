@@ -33,7 +33,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | void
 }
 
 export interface SandboxScript {
-  shellSessionMutation?: {success:boolean};
+  shellSessionMutation?: { success: boolean };
   /** Terminal sessions the fake terminal websocket knows (`?session_id=`); input sent to each is recorded. */
   terminals?: Map<string, string[]>;
   /** Terminals whose single websocket slot is taken (a frame still attached). */
@@ -89,7 +89,11 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
         "content-type": "text/html",
         "x-frame-options": "DENY",
         "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
-        "set-cookie": ["jupyter_token=abc; Path=/; HttpOnly", "pa_session=evil; Path=/", "code=1; Domain=example.com; Path=/"],
+        "set-cookie": [
+          "jupyter_token=abc; Path=/; HttpOnly",
+          "pa_session=evil; Path=/",
+          "code=1; Domain=example.com; Path=/",
+        ],
       });
       res.end("<html><body>sandbox page</body></html>");
       return;
@@ -98,12 +102,21 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
       const id = `term-${requests.length}`;
       (sandboxScript.terminals ??= new Map()).set(id, []);
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify(sandboxScript.shellSessionMutation?.success === false ? { success: false } : { success: true, data: `http://127.0.0.1/terminal?session_id=${id}` }));
+      res.end(
+        JSON.stringify(
+          sandboxScript.shellSessionMutation?.success === false
+            ? { success: false }
+            : { success: true, data: `http://127.0.0.1/terminal?session_id=${id}` },
+        ),
+      );
       return;
     }
-    if (req.url === "/v1/shell/sessions/create" || (req.method === "DELETE" && req.url?.startsWith("/v1/shell/sessions/"))) {
-      res.writeHead(200, {"content-type":"application/json"});
-      res.end(JSON.stringify(sandboxScript.shellSessionMutation ?? {success:true}));
+    if (
+      req.url === "/v1/shell/sessions/create" ||
+      (req.method === "DELETE" && req.url?.startsWith("/v1/shell/sessions/"))
+    ) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(sandboxScript.shellSessionMutation ?? { success: true }));
       return;
     }
     if (req.url === "/v1/shell/exec") {
@@ -120,7 +133,10 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
             /* body was not JSON; nothing to model */
           }
         }
-        const scripted = sandboxScript.shell ?? { success: true, data: { status: "completed", exit_code: 0, output: "" } };
+        const scripted = sandboxScript.shell ?? {
+          success: true,
+          data: { status: "completed", exit_code: 0, output: "" },
+        };
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify(typeof scripted === "function" ? scripted(body) : scripted));
       });
@@ -129,7 +145,9 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
     if (req.url === "/v1/shell/view") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
-        JSON.stringify(sandboxScript.shellView ?? { success: true, data: { status: "completed", exit_code: 0, output: "" } }),
+        JSON.stringify(
+          sandboxScript.shellView ?? { success: true, data: { status: "completed", exit_code: 0, output: "" } },
+        ),
       );
       return;
     }
@@ -155,7 +173,11 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
         res.end(
           exists
             ? JSON.stringify({ success: true, data: { path: target, files: [] } })
-            : JSON.stringify({ success: false, message: "No such path", data: { error_type: "not_found", path: target } }),
+            : JSON.stringify({
+                success: false,
+                message: "No such path",
+                data: { error_type: "not_found", path: target },
+              }),
         );
       });
       return;
@@ -168,7 +190,10 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(
           sandboxScript.writeError
-            ? JSON.stringify({ success: true, data: { error_type: "permission_denied", message: "EACCES", path: target } })
+            ? JSON.stringify({
+                success: true,
+                data: { error_type: "permission_denied", message: "EACCES", path: target },
+              })
             : JSON.stringify({ success: true, data: { file: target, bytes_written: 0 } }),
         );
       });
@@ -208,7 +233,7 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
   const upgraded = new Set<Duplex>();
   // The terminal websocket as the sandbox speaks it: an unknown session gets an error, a known one "ready".
   const terminalWs = new WebSocketServer({ noServer: true });
-  const busyTerminals = sandboxScript.busyTerminals ??= new Set<string>();
+  const busyTerminals = (sandboxScript.busyTerminals ??= new Set<string>());
   server.on("upgrade", (req, socket, head) => {
     const sessionId = new URL(req.url ?? "/", "http://x").searchParams.get("session_id");
     if (req.url?.startsWith("/v1/shell/ws") && sessionId) {
@@ -216,9 +241,20 @@ export async function startFakeSandbox(): Promise<FakeSandbox> {
       socket.on("close", () => upgraded.delete(socket));
       terminalWs.handleUpgrade(req, socket, head, (ws) => {
         const inputs = sandboxScript.terminals?.get(sessionId);
-        if (!inputs) { ws.send(JSON.stringify({ type: "error", data: "Session not found" })); ws.close(); return; }
-        if (busyTerminals.has(sessionId)) { ws.send(JSON.stringify({ type: "error", data: "Session already has an active WebSocket connection" })); ws.close(); return; }
-        ws.on("message", (raw) => { const m = JSON.parse(String(raw)) as { type: string; data: string }; if (m.type === "input") inputs.push(m.data); });
+        if (!inputs) {
+          ws.send(JSON.stringify({ type: "error", data: "Session not found" }));
+          ws.close();
+          return;
+        }
+        if (busyTerminals.has(sessionId)) {
+          ws.send(JSON.stringify({ type: "error", data: "Session already has an active WebSocket connection" }));
+          ws.close();
+          return;
+        }
+        ws.on("message", (raw) => {
+          const m = JSON.parse(String(raw)) as { type: string; data: string };
+          if (m.type === "input") inputs.push(m.data);
+        });
         ws.send(JSON.stringify({ type: "terminal_restored", data: `Session ${sessionId.slice(0, 8)} restored` }));
       });
       return;
@@ -365,7 +401,12 @@ export class FakeCodex implements CodexSessionLike {
     opts: { model?: string; modelProvider?: string; cwd?: string },
   ): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string | null }> {
     const forkedId = `thread_${++this.#threadSeq}`;
-    this.forkedThreads.push({ from: threadId, threadId: forkedId, model: opts.model, modelProvider: opts.modelProvider });
+    this.forkedThreads.push({
+      from: threadId,
+      threadId: forkedId,
+      model: opts.model,
+      modelProvider: opts.modelProvider,
+    });
     this.threadProviders.set(forkedId, opts.modelProvider ?? null);
     return {
       threadId: forkedId,
@@ -424,7 +465,10 @@ export class FakeCodex implements CodexSessionLike {
   }
 
   completeTurn(turnId: string, status = "completed"): void {
-    this.#notificationHandler?.("turn/completed", { threadId: this.#threadForTurn(turnId), turn: { id: turnId, status } });
+    this.#notificationHandler?.("turn/completed", {
+      threadId: this.#threadForTurn(turnId),
+      turn: { id: turnId, status },
+    });
   }
 
   /** Hold a turn open until the test releases it (simulates a long-running agent). */
@@ -639,7 +683,12 @@ export async function startHarness(
     log,
     // The browser runtime is always scripted: the real adapter shells into the
     // sandbox, which a unit/integration test must never touch.
-    overrides: { codex, container: containerStub, browserRuntime, ...(options.mailer ? { mailer: options.mailer } : {}) },
+    overrides: {
+      codex,
+      container: containerStub,
+      browserRuntime,
+      ...(options.mailer ? { mailer: options.mailer } : {}),
+    },
   });
   const app = createApp(ctx);
   const server = http.createServer(app);
@@ -690,7 +739,11 @@ export async function startHarness(
 }
 
 /** Open a raw TCP connection and send a WebSocket upgrade request. */
-export function rawUpgrade(port: number, pathname: string, headers: Record<string, string>): Promise<{ statusLine: string; data: string }> {
+export function rawUpgrade(
+  port: number,
+  pathname: string,
+  headers: Record<string, string>,
+): Promise<{ statusLine: string; data: string }> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(port, "127.0.0.1", () => {
       const lines = [
@@ -700,7 +753,9 @@ export function rawUpgrade(port: number, pathname: string, headers: Record<strin
         "Upgrade: websocket",
         "Sec-WebSocket-Version: 13",
         "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
-        ...Object.entries(headers).filter(([k])=>k.toLowerCase()!=="host").map(([k, v]) => `${k}: ${v}`),
+        ...Object.entries(headers)
+          .filter(([k]) => k.toLowerCase() !== "host")
+          .map(([k, v]) => `${k}: ${v}`),
         "",
         "",
       ];
@@ -723,7 +778,10 @@ export function rawUpgrade(port: number, pathname: string, headers: Record<strin
   });
 }
 
-export async function login(h: TestHarness, password = "correct horse battery staple"): Promise<{ cookie: string; csrf: string }> {
+export async function login(
+  h: TestHarness,
+  password = "correct horse battery staple",
+): Promise<{ cookie: string; csrf: string }> {
   // Tests share one loopback IP; clear any lockout from a rate-limit test.
   h.ctx.db.prepare("DELETE FROM login_failures").run();
   const res = await h.request("/api/auth/login", {

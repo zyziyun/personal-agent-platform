@@ -2,7 +2,30 @@ import { SHAREPAGE_SDK_JS } from "../../src/control/sandbox/sharepageSdk.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { SandboxContainer } from "../../src/control/sandbox/container.js";
-import { CODEX_CONFIG_TOML, DOCUMENT_SKILL_DIR, DOCUMENT_SKILL_MD, GRAPHIC_RENDER_PY, GRAPHIC_SKILL_MD, MAIL_BINARIES, MARKET_CLI_PY, MARKET_SKILL_MD, PHOTO_CLI_PY, PHOTO_REFERENCES, PHOTO_SKILL_MD, MAIL_INSTALL_SH, MAIL_RO_SH, MAIL_SETUP_PY, MAIL_SKILL_MD, SHARE_CLI_PY, SHARE_REFERENCES, SHARE_SKILL_MD, WORKSPACE_AGENTS_BEGIN, WORKSPACE_AGENTS_END, WORKSPACE_AGENTS_MD, refreshWorkspaceAgents } from "../../src/control/sandbox/seed.js";
+import {
+  CODEX_CONFIG_TOML,
+  DOCUMENT_SKILL_DIR,
+  DOCUMENT_SKILL_MD,
+  GRAPHIC_RENDER_PY,
+  GRAPHIC_SKILL_MD,
+  MAIL_BINARIES,
+  MARKET_CLI_PY,
+  MARKET_SKILL_MD,
+  PHOTO_CLI_PY,
+  PHOTO_REFERENCES,
+  PHOTO_SKILL_MD,
+  MAIL_INSTALL_SH,
+  MAIL_RO_SH,
+  MAIL_SETUP_PY,
+  MAIL_SKILL_MD,
+  SHARE_CLI_PY,
+  SHARE_REFERENCES,
+  SHARE_SKILL_MD,
+  WORKSPACE_AGENTS_BEGIN,
+  WORKSPACE_AGENTS_END,
+  WORKSPACE_AGENTS_MD,
+  refreshWorkspaceAgents,
+} from "../../src/control/sandbox/seed.js";
 import { Logger } from "../../src/common/logger.js";
 import { testConfig, testNode } from "../helpers/harness.js";
 
@@ -72,7 +95,9 @@ describe("sandbox workspace seed", () => {
       }) as typeof container.writeFileInSandbox;
       container.execInSandbox = (async (argv: string[]) =>
         argv[0] === "cat" && argv[1]!.endsWith("/AGENTS.md")
-          ? existing === null ? { code: 1, stdout: "", stderr: "No such file" } : { code: 0, stdout: existing, stderr: "" }
+          ? existing === null
+            ? { code: 1, stdout: "", stderr: "No such file" }
+            : { code: 0, stdout: existing, stderr: "" }
           : { code: 0, stdout: "", stderr: "" }) as typeof container.execInSandbox;
       await container.seedWorkspace();
       expect(isolation).toHaveBeenCalledOnce();
@@ -110,16 +135,25 @@ describe("sandbox workspace seed", () => {
 
     // Both executors: Codex skills and the Claude Code config directory.
     const skills = calls.filter((c) => c.path.endsWith(`/${DOCUMENT_SKILL_DIR}/SKILL.md`));
-    expect(skills.map((c) => c.path)).toEqual([`${cfg.sandbox.containerCodexHome}/${DOCUMENT_SKILL_DIR}/SKILL.md`, `${cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}/SKILL.md`]);
+    expect(skills.map((c) => c.path)).toEqual([
+      `${cfg.sandbox.containerCodexHome}/${DOCUMENT_SKILL_DIR}/SKILL.md`,
+      `${cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}/SKILL.md`,
+    ]);
     for (const c of skills) expect(c.content).toBe(DOCUMENT_SKILL_MD);
     const skill = skills[0];
     // Managed, not `onlyIfAbsent`: a tool-path change must reach existing
     // sandboxes. AGENTS.md/config.toml keep the user's own edits, this does not
     // overwrite any other skill.
     expect(skill?.opts ?? {}).not.toMatchObject({ onlyIfAbsent: true });
-    expect(execCalls.some((argv) => argv[0] === "mkdir" && argv[1] === "-p" && argv[2].endsWith(DOCUMENT_SKILL_DIR) && argv[3] === `${cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}`)).toBe(
-      true,
-    );
+    expect(
+      execCalls.some(
+        (argv) =>
+          argv[0] === "mkdir" &&
+          argv[1] === "-p" &&
+          argv[2].endsWith(DOCUMENT_SKILL_DIR) &&
+          argv[3] === `${cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}`,
+      ),
+    ).toBe(true);
   });
 
   it("gives both executors the share skill, the CLI and this runtime's token only when sharing is provisioned", async () => {
@@ -132,7 +166,10 @@ describe("sandbox workspace seed", () => {
         calls.push({ path: filePath, content });
       }) as typeof container.writeFileInSandbox;
       const execCalls: string[][] = [];
-      container.execInSandbox = (async (argv: string[]) => (execCalls.push(argv), { code: 0, stdout: "", stderr: "" })) as typeof container.execInSandbox;
+      container.execInSandbox = (async (argv: string[]) => (
+        execCalls.push(argv),
+        { code: 0, stdout: "", stderr: "" }
+      )) as typeof container.execInSandbox;
       await container.seedWorkspace();
       return { cfg, calls, execCalls };
     };
@@ -143,33 +180,62 @@ describe("sandbox workspace seed", () => {
     const share = { endpoint: "http://host.docker.internal:4996/share/owner_1", token: "a".repeat(64) };
     const { cfg, calls, execCalls } = await seed(share);
     const skills = calls.filter((c) => c.path.endsWith("/skills/sharepages/SKILL.md"));
-    expect(skills.map((c) => c.path).sort()).toEqual([
-      `${cfg.claudeCode.configDir}/skills/sharepages/SKILL.md`,
-      `${cfg.sandbox.containerCodexHome}/skills/sharepages/SKILL.md`,
-    ].sort());
+    expect(skills.map((c) => c.path).sort()).toEqual(
+      [
+        `${cfg.claudeCode.configDir}/skills/sharepages/SKILL.md`,
+        `${cfg.sandbox.containerCodexHome}/skills/sharepages/SKILL.md`,
+      ].sort(),
+    );
     for (const s of skills) expect(s.content).toBe(SHARE_SKILL_MD);
     expect(SHARE_SKILL_MD).toMatch(/^---\nname: sharepages\n/);
     // Pages came out wordy (tagline, sync/privacy lines, long labels): the design rules keep copy to content and controls.
-    expect(SHARE_SKILL_MD).toContain("- **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.** The page is the content and the controls");
+    expect(SHARE_SKILL_MD).toContain(
+      "- **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.** The page is the content and the controls",
+    );
     expect(SHARE_SKILL_MD).toContain("an eyebrow or a subtitle, not both");
     // The publish check's TABLE_NOT_FOUND is also a private table: the page changes, the table's permission never loosens for the check.
     const check = SHARE_SKILL_MD.slice(SHARE_SKILL_MD.indexOf("also prints a **check**"));
-    expect(check).toMatch(/if it does, the table is private, which visitors cannot see: change the page to read that table only when `cp\.owner`/);
+    expect(check).toMatch(
+      /if it does, the table is private, which visitors cannot see: change the page to read that table only when `cp\.owner`/,
+    );
     expect(check).toContain("**Never loosen a private table's permission just to pass the check.**");
     // A game came out as a dashboard (tabs, stat tiles, a "next turn" button): the skill sends games to their own reference, beside it for both executors.
-    expect(SHARE_SKILL_MD).toContain("**read \`references/games.md\` next to this SKILL.md before building or changing one**");
+    expect(SHARE_SKILL_MD).toContain(
+      "**read \`references/games.md\` next to this SKILL.md before building or changing one**",
+    );
     expect(SHARE_SKILL_MD).toContain("are for pages and apps, not for a game's play field");
-    for (const s of skills) expect(calls.find((c) => c.path === s.path.replace("SKILL.md", "references/games.md"))?.content).toBe(SHARE_REFERENCES["games.md"]);
-    expect(execCalls.some((argv) => argv[0] === "mkdir" && argv.includes(`${cfg.sandbox.containerCodexHome}/skills/sharepages/references`) && argv.includes(`${cfg.claudeCode.configDir}/skills/sharepages/references`))).toBe(true);
+    for (const s of skills)
+      expect(calls.find((c) => c.path === s.path.replace("SKILL.md", "references/games.md"))?.content).toBe(
+        SHARE_REFERENCES["games.md"],
+      );
+    expect(
+      execCalls.some(
+        (argv) =>
+          argv[0] === "mkdir" &&
+          argv.includes(`${cfg.sandbox.containerCodexHome}/skills/sharepages/references`) &&
+          argv.includes(`${cfg.claudeCode.configDir}/skills/sharepages/references`),
+      ),
+    ).toBe(true);
     expect(SHARE_REFERENCES["games.md"]).toContain("## Turning a form-like game into a game");
     expect(SHARE_REFERENCES["games.md"]).toContain("window.__game");
     // The skill's earlier name goes, so the executor never sees both.
-    expect(execCalls).toContainEqual(["rm", "-rf", `${cfg.sandbox.containerCodexHome}/skills/pa-share`, `${cfg.claudeCode.configDir}/skills/pa-share`]);
+    expect(execCalls).toContainEqual([
+      "rm",
+      "-rf",
+      `${cfg.sandbox.containerCodexHome}/skills/pa-share`,
+      `${cfg.claudeCode.configDir}/skills/pa-share`,
+    ]);
     expect(calls.some((c) => c.path.includes("/skills/pa-share/"))).toBe(false);
     expect(calls.find((c) => c.path.endsWith("/tools/pa-share/pa-share.py"))?.content).toBe(SHARE_CLI_PY);
     expect(calls.find((c) => c.path.endsWith("/tools/pa-share/sharepage-sdk.js"))?.content).toBe(SHAREPAGE_SDK_JS);
     // Pages without a cover get one in the background once the tools are in place.
-    expect(execCalls).toContainEqual(["bash", "-c", 'nohup python3 "$1" cover --missing >/tmp/pa-share-cover.log 2>&1 </dev/null &', "covers", `${cfg.sandbox.containerCodexHome}/tools/pa-share/pa-share.py`]);
+    expect(execCalls).toContainEqual([
+      "bash",
+      "-c",
+      'nohup python3 "$1" cover --missing >/tmp/pa-share-cover.log 2>&1 </dev/null &',
+      "covers",
+      `${cfg.sandbox.containerCodexHome}/tools/pa-share/pa-share.py`,
+    ]);
     const config = calls.find((c) => c.path.endsWith("/tools/pa-share/config.json"));
     expect(JSON.parse(config!.content)).toEqual(share);
     expect(execCalls).toContainEqual(["chmod", "600", config!.path]);
@@ -186,12 +252,16 @@ describe("sandbox workspace seed", () => {
     container.execInSandbox = (async () => ({ code: 0, stdout: "", stderr: "" })) as typeof container.execInSandbox;
     await container.seedWorkspace();
     const skills = calls.filter((c) => c.path.endsWith("/skills/pa-graphic/SKILL.md"));
-    expect(skills.map((c) => c.path).sort()).toEqual([
-      `${cfg.claudeCode.configDir}/skills/pa-graphic/SKILL.md`,
-      `${cfg.sandbox.containerCodexHome}/skills/pa-graphic/SKILL.md`,
-    ].sort());
+    expect(skills.map((c) => c.path).sort()).toEqual(
+      [
+        `${cfg.claudeCode.configDir}/skills/pa-graphic/SKILL.md`,
+        `${cfg.sandbox.containerCodexHome}/skills/pa-graphic/SKILL.md`,
+      ].sort(),
+    );
     for (const s of skills) expect(s.content).toBe(GRAPHIC_SKILL_MD);
-    expect(calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-graphic/pa-render.py`)?.content).toBe(GRAPHIC_RENDER_PY);
+    expect(
+      calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-graphic/pa-render.py`)?.content,
+    ).toBe(GRAPHIC_RENDER_PY);
     // The skill names the renderer at the path it is written to, and keeps text edits away from image_generate.
     expect(GRAPHIC_SKILL_MD).toContain("python3 /home/gem/.codex/tools/pa-graphic/pa-render.py");
     expect(GRAPHIC_SKILL_MD).toMatch(/^---\nname: pa-graphic\ndescription: /);
@@ -209,15 +279,22 @@ describe("sandbox workspace seed", () => {
       calls.push({ path: filePath, content });
     }) as typeof container.writeFileInSandbox;
     const execs: string[][] = [];
-    container.execInSandbox = (async (argv: string[]) => (execs.push(argv), { code: 0, stdout: "", stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[]) => (
+      execs.push(argv),
+      { code: 0, stdout: "", stderr: "" }
+    )) as typeof container.execInSandbox;
     await container.seedWorkspace();
     const skills = calls.filter((c) => c.path.endsWith("/skills/pa-market/SKILL.md"));
-    expect(skills.map((c) => c.path).sort()).toEqual([
-      `${cfg.claudeCode.configDir}/skills/pa-market/SKILL.md`,
-      `${cfg.sandbox.containerCodexHome}/skills/pa-market/SKILL.md`,
-    ].sort());
+    expect(skills.map((c) => c.path).sort()).toEqual(
+      [
+        `${cfg.claudeCode.configDir}/skills/pa-market/SKILL.md`,
+        `${cfg.sandbox.containerCodexHome}/skills/pa-market/SKILL.md`,
+      ].sort(),
+    );
     for (const s of skills) expect(s.content).toBe(MARKET_SKILL_MD);
-    expect(calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-market/pa-market.py`)?.content).toBe(MARKET_CLI_PY);
+    expect(
+      calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-market/pa-market.py`)?.content,
+    ).toBe(MARKET_CLI_PY);
     // The libraries are installed by the CLI on first use, never on the sandbox start path.
     expect(execs.some((argv) => argv.join(" ").includes("pip"))).toBe(false);
     expect(MARKET_SKILL_MD).toMatch(/^---\nname: pa-market\ndescription: /);
@@ -241,15 +318,22 @@ describe("sandbox workspace seed", () => {
       calls.push({ path: filePath, content });
     }) as typeof container.writeFileInSandbox;
     const execs: string[][] = [];
-    container.execInSandbox = (async (argv: string[]) => (execs.push(argv), { code: 0, stdout: "", stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[]) => (
+      execs.push(argv),
+      { code: 0, stdout: "", stderr: "" }
+    )) as typeof container.execInSandbox;
     await container.seedWorkspace();
     const skills = calls.filter((c) => c.path.endsWith("/skills/pa-photo/SKILL.md"));
-    expect(skills.map((c) => c.path).sort()).toEqual([
-      `${cfg.claudeCode.configDir}/skills/pa-photo/SKILL.md`,
-      `${cfg.sandbox.containerCodexHome}/skills/pa-photo/SKILL.md`,
-    ].sort());
+    expect(skills.map((c) => c.path).sort()).toEqual(
+      [
+        `${cfg.claudeCode.configDir}/skills/pa-photo/SKILL.md`,
+        `${cfg.sandbox.containerCodexHome}/skills/pa-photo/SKILL.md`,
+      ].sort(),
+    );
     for (const s of skills) expect(s.content).toBe(PHOTO_SKILL_MD);
-    expect(calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-photo/pa-photo.py`)?.content).toBe(PHOTO_CLI_PY);
+    expect(calls.find((c) => c.path === `${cfg.sandbox.containerCodexHome}/tools/pa-photo/pa-photo.py`)?.content).toBe(
+      PHOTO_CLI_PY,
+    );
     expect(execs.some((argv) => argv.join(" ").includes("pip"))).toBe(false);
     expect(PHOTO_SKILL_MD).toMatch(/^---\nname: pa-photo\ndescription: /);
     expect(PHOTO_SKILL_MD).toContain("python3 /home/gem/.codex/tools/pa-photo/pa-photo.py retouch");
@@ -262,7 +346,9 @@ describe("sandbox workspace seed", () => {
     // A full-size photo delivered as PNG (24.7 MB) could not be shown in the conversation.
     expect(PHOTO_SKILL_MD).toContain("never deliver a full-size photo as PNG");
     // Pinned libraries that still install on the sandbox's Python 3.10, OpenCV 4 for the face detector, its model by hash.
-    expect(PHOTO_CLI_PY).toMatch(/REQUIREMENTS = \["rembg==2\.0\.69", "onnxruntime==1\.23\.2", "opencv-python-headless==4\.[\d.]+"\]/);
+    expect(PHOTO_CLI_PY).toMatch(
+      /REQUIREMENTS = \["rembg==2\.0\.69", "onnxruntime==1\.23\.2", "opencv-python-headless==4\.[\d.]+"\]/,
+    );
     expect(PHOTO_CLI_PY).toMatch(/FACE_MODEL_SHA256 = "[0-9a-f]{64}"/);
     expect(PHOTO_CLI_PY).toContain('"people": "u2net_human_seg"');
     // Every account develops with the same LightCraft release, checked by hash for both processors.
@@ -270,14 +356,18 @@ describe("sandbox workspace seed", () => {
     expect(PHOTO_CLI_PY).toMatch(/"x86_64": "[0-9a-f]{64}",\s+"aarch64": "[0-9a-f]{64}"/);
     const flat = PHOTO_SKILL_MD.replace(/\s+/g, " ");
     expect(flat).toContain("**Every photo is developed with LightCraft**");
-    expect(flat).toContain("do not install or call another copy, and do not adjust light or color with your own scripts");
+    expect(flat).toContain(
+      "do not install or call another copy, and do not adjust light or color with your own scripts",
+    );
     expect(PHOTO_CLI_PY).toContain('r.add_argument("--engine", choices=["lightcraft", "basic"], default="lightcraft"');
     // Results go back as a before/after comparison, the original always on the before side.
     expect(PHOTO_SKILL_MD).toContain("```compare");
     expect(PHOTO_SKILL_MD).toContain("`before` is always the original");
     expect(PHOTO_SKILL_MD).toContain("--soften 0..1");
     // What retouching cannot fix goes to image_generate at once; composites are blended by it, not by hand-written pixel scripts.
-    expect(flat).toContain("Anything that has to be added, removed or redrawn goes to image_generate, in the first attempt");
+    expect(flat).toContain(
+      "Anything that has to be added, removed or redrawn goes to image_generate, in the first attempt",
+    );
     expect(flat).toContain("the next attempt is image_generate on that part, not another retouch");
     expect(flat).toContain("everything that makes a paste look pasted is image_generate's work");
     // A composite starts from a clean background, and no edited photo goes out before a flaw review comes back clean.
@@ -286,19 +376,32 @@ describe("sandbox workspace seed", () => {
     expect(flat).toContain("**Deliver only a clean list.**");
     // The reference files go next to SKILL.md for both executors, and SKILL.md says when to read each one.
     const names = Object.keys(PHOTO_REFERENCES).sort();
-    expect(names).toEqual(["background-compositing.md", "id-photos.md", "lightcraft-controls.md", "local-retouch.md", "looks-and-grading.md",
-      "scene-playbook.md", "sources.md", "workflow-and-quality.md"]);
+    expect(names).toEqual([
+      "background-compositing.md",
+      "id-photos.md",
+      "lightcraft-controls.md",
+      "local-retouch.md",
+      "looks-and-grading.md",
+      "scene-playbook.md",
+      "sources.md",
+      "workflow-and-quality.md",
+    ]);
     for (const dir of [cfg.sandbox.containerCodexHome, cfg.claudeCode.configDir]) {
       for (const name of names) {
-        expect(calls.find((c) => c.path === `${dir}/skills/pa-photo/references/${name}`)?.content).toBe(PHOTO_REFERENCES[name]);
+        expect(calls.find((c) => c.path === `${dir}/skills/pa-photo/references/${name}`)?.content).toBe(
+          PHOTO_REFERENCES[name],
+        );
         expect(PHOTO_SKILL_MD).toContain(`\`${name}\``);
       }
     }
-    expect(execs.some((argv) => argv[0] === "mkdir" && argv.some((a) => a.endsWith("skills/pa-photo/references")))).toBe(true);
+    expect(
+      execs.some((argv) => argv[0] === "mkdir" && argv.some((a) => a.endsWith("skills/pa-photo/references"))),
+    ).toBe(true);
     // Model-facing text is English; relative links between references resolve.
     for (const [name, text] of Object.entries(PHOTO_REFERENCES)) {
       expect(text, name).toMatch(/^# [A-Z]/);
-      for (const link of text.matchAll(/\]\(([a-z-]+\.md)\)/g)) expect(names, `${name} links ${link[1]}`).toContain(link[1]);
+      for (const link of text.matchAll(/\]\(([a-z-]+\.md)\)/g))
+        expect(names, `${name} links ${link[1]}`).toContain(link[1]);
     }
     // Every option the skill names exists in the CLI.
     for (const option of ["--local", "--heal", "--blemishes", "--wb-pick", "--crop", "--id-photo", "--manual"]) {
@@ -312,13 +415,20 @@ describe("sandbox workspace seed", () => {
     const container = new SandboxContainer(cfg, new Logger("error", undefined, false), testNode());
     const execs: Array<{ argv: string[]; timeoutMs?: number }> = [];
     let stdout = JSON.stringify({ ok: true, installed: true });
-    container.execInSandbox = (async (argv: string[], opts?: { timeoutMs?: number }) => (execs.push({ argv, timeoutMs: opts?.timeoutMs }), { code: 0, stdout, stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[], opts?: { timeoutMs?: number }) => (
+      execs.push({ argv, timeoutMs: opts?.timeoutMs }),
+      { code: 0, stdout, stderr: "" }
+    )) as typeof container.execInSandbox;
     expect(await container.ensurePhotoLibraries()).toBe(true);
     expect(execs[0].argv).toEqual(["python3", `${cfg.sandbox.containerCodexHome}/tools/pa-photo/pa-photo.py`, "setup"]);
     expect(execs[0].timeoutMs).toBeGreaterThanOrEqual(900_000);
     stdout = JSON.stringify({ ok: true, installed: false });
     expect(await container.ensurePhotoLibraries()).toBe(false);
-    container.execInSandbox = (async () => ({ code: 1, stdout: JSON.stringify({ ok: false, error: "pip failed" }), stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async () => ({
+      code: 1,
+      stdout: JSON.stringify({ ok: false, error: "pip failed" }),
+      stderr: "",
+    })) as typeof container.execInSandbox;
     await expect(container.ensurePhotoLibraries()).rejects.toThrow("pip failed");
   });
 
@@ -327,14 +437,25 @@ describe("sandbox workspace seed", () => {
     const container = new SandboxContainer(cfg, new Logger("error", undefined, false), testNode());
     const execs: Array<{ argv: string[]; timeoutMs?: number }> = [];
     let stdout = JSON.stringify({ ok: true, installed: true });
-    container.execInSandbox = (async (argv: string[], opts?: { timeoutMs?: number }) => (execs.push({ argv, timeoutMs: opts?.timeoutMs }), { code: 0, stdout, stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[], opts?: { timeoutMs?: number }) => (
+      execs.push({ argv, timeoutMs: opts?.timeoutMs }),
+      { code: 0, stdout, stderr: "" }
+    )) as typeof container.execInSandbox;
     expect(await container.ensureMarketLibraries()).toBe(true);
-    expect(execs[0].argv).toEqual(["python3", `${cfg.sandbox.containerCodexHome}/tools/pa-market/pa-market.py`, "setup"]);
+    expect(execs[0].argv).toEqual([
+      "python3",
+      `${cfg.sandbox.containerCodexHome}/tools/pa-market/pa-market.py`,
+      "setup",
+    ]);
     // pip in a fresh sandbox takes about a minute; the call must not time out first.
     expect(execs[0].timeoutMs).toBeGreaterThanOrEqual(600_000);
     stdout = JSON.stringify({ ok: true, installed: false });
     expect(await container.ensureMarketLibraries()).toBe(false);
-    container.execInSandbox = (async () => ({ code: 1, stdout: JSON.stringify({ ok: false, error: "pip failed" }), stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async () => ({
+      code: 1,
+      stdout: JSON.stringify({ ok: false, error: "pip failed" }),
+      stderr: "",
+    })) as typeof container.execInSandbox;
     await expect(container.ensureMarketLibraries()).rejects.toThrow("pip failed");
     // An installed venv is answered from its stamp; importing the libraries is only for --verify or a fresh install.
     expect(MARKET_CLI_PY).toContain("if installed or args.verify:");
@@ -349,22 +470,36 @@ describe("sandbox workspace seed", () => {
       calls.push({ path: filePath, content });
     }) as typeof container.writeFileInSandbox;
     const execs: Array<{ argv: string[]; user?: string }> = [];
-    container.execInSandbox = (async (argv: string[], opts?: { user?: string }) => (execs.push({ argv, user: opts?.user }), { code: 0, stdout: "", stderr: "" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[], opts?: { user?: string }) => (
+      execs.push({ argv, user: opts?.user }),
+      { code: 0, stdout: "", stderr: "" }
+    )) as typeof container.execInSandbox;
     await container.seedWorkspace();
 
     const toolDir = `${cfg.sandbox.containerCodexHome}/tools/himalaya-email`;
     const skills = calls.filter((c) => c.path.endsWith("/skills/himalaya-email/SKILL.md"));
-    expect(skills.map((c) => c.path).sort()).toEqual([`${cfg.claudeCode.configDir}/skills/himalaya-email/SKILL.md`, `${cfg.sandbox.containerCodexHome}/skills/himalaya-email/SKILL.md`].sort());
+    expect(skills.map((c) => c.path).sort()).toEqual(
+      [
+        `${cfg.claudeCode.configDir}/skills/himalaya-email/SKILL.md`,
+        `${cfg.sandbox.containerCodexHome}/skills/himalaya-email/SKILL.md`,
+      ].sort(),
+    );
     for (const c of skills) expect(c.content).toBe(MAIL_SKILL_MD);
     expect(calls.find((c) => c.path === `${toolDir}/mail-ro`)?.content).toBe(MAIL_RO_SH);
     expect(calls.find((c) => c.path === `${toolDir}/setup_accounts.py`)?.content).toBe(MAIL_SETUP_PY);
     // Installed as the sandbox user into the volume, then linked onto PATH as root.
     expect(execs).toContainEqual({ argv: ["sh", "-c", MAIL_INSTALL_SH, "mail-install", toolDir], user: undefined });
     const link = execs.find((e) => e.user === "root" && e.argv.join(" ").includes("/usr/local/bin/himalaya"));
-    expect(link?.argv[2]).toBe(`ln -sfn ${toolDir}/bin/himalaya /usr/local/bin/himalaya && ln -sfn ${toolDir}/bin/ortie /usr/local/bin/ortie`);
+    expect(link?.argv[2]).toBe(
+      `ln -sfn ${toolDir}/bin/himalaya /usr/local/bin/himalaya && ln -sfn ${toolDir}/bin/ortie /usr/local/bin/ortie`,
+    );
 
     // A failed download degrades the mail skill only, never the sandbox.
-    container.execInSandbox = (async (argv: string[]) => ({ code: argv[0] === "sh" && argv[3] === "mail-install" ? 1 : 0, stdout: "", stderr: "curl: (6)" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async (argv: string[]) => ({
+      code: argv[0] === "sh" && argv[3] === "mail-install" ? 1 : 0,
+      stdout: "",
+      stderr: "curl: (6)",
+    })) as typeof container.execInSandbox;
     await expect(container.seedWorkspace()).resolves.toBeUndefined();
   });
 
@@ -393,7 +528,11 @@ describe("sandbox workspace seed", () => {
     container.writeFileInSandbox = (async (filePath: string) => {
       written.push(filePath);
     }) as typeof container.writeFileInSandbox;
-    container.execInSandbox = (async () => ({ code: 1, stdout: "", stderr: "permission denied" })) as typeof container.execInSandbox;
+    container.execInSandbox = (async () => ({
+      code: 1,
+      stdout: "",
+      stderr: "permission denied",
+    })) as typeof container.execInSandbox;
 
     await expect(container.seedWorkspace()).resolves.toBeUndefined();
     expect(written.some((p) => p.endsWith("/AGENTS.md"))).toBe(true);
@@ -413,9 +552,17 @@ describe("sandbox workspace seed", () => {
   });
 
   it("fails startup when the managed isolation policy cannot be installed", async () => {
-    const container = new SandboxContainer(testConfig("/tmp/pa-policy-test", 1), new Logger("error", undefined, false), testNode());
+    const container = new SandboxContainer(
+      testConfig("/tmp/pa-policy-test", 1),
+      new Logger("error", undefined, false),
+      testNode(),
+    );
     vi.spyOn(container, "writeFileInSandbox").mockResolvedValue();
-    vi.spyOn(container, "execInSandbox").mockResolvedValue({ code: 1, stdout: "", stderr: "Existing unmanaged Codex requirements; merge policy explicitly" });
+    vi.spyOn(container, "execInSandbox").mockResolvedValue({
+      code: 1,
+      stdout: "",
+      stderr: "Existing unmanaged Codex requirements; merge policy explicitly",
+    });
     await expect(container.seedWorkspace()).rejects.toThrow("Cannot enforce sandbox Codex MCP isolation");
   });
 });

@@ -26,7 +26,9 @@ beforeAll(async () => {
   h = await startHarness();
   const lookup = (sql: string, v: string) => (h.ctx.db.prepare(sql).get(v) as { v: string } | undefined)?.v ?? null;
   store = new ShareStore({
-    cfg: h.ctx.cfg, port: 0, data: new SharepageData(h.ctx.cfg.dataDir),
+    cfg: h.ctx.cfg,
+    port: 0,
+    data: new SharepageData(h.ctx.cfg.dataDir),
     usernameOf: (id) => lookup("SELECT username AS v FROM owners WHERE id=?", id),
     userIdOf: (name) => lookup("SELECT id AS v FROM owners WHERE username=?", name),
   });
@@ -34,7 +36,11 @@ beforeAll(async () => {
   h.ctx.tasks.setSharepages((id) => store.list(id));
   gateway = new MemberModelGateway({ ...h.ctx.cfg, memberModelPort: 0 }, h.ctx.log, store);
   await gateway.start();
-  const owner = { ...h.ctx.cfg, runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") } as never as Parameters<ShareStore["provision"]>[0];
+  const owner = {
+    ...h.ctx.cfg,
+    runtimeUserId: "owner_1",
+    dataDir: path.join(h.dataDir, "owner-runtime"),
+  } as never as Parameters<ShareStore["provision"]>[0];
   store.provision(owner);
   ownerToken = owner.share!.token;
   await createMember(h.ctx.db, "cora", "member-password-123");
@@ -42,11 +48,21 @@ beforeAll(async () => {
   tool = path.join(toolRoot, "pa-share");
   fs.mkdirSync(tool);
   fs.writeFileSync(path.join(tool, "pa-share.py"), SHARE_CLI_PY);
-  fs.writeFileSync(path.join(tool, "config.json"), JSON.stringify({ token: ownerToken, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }));
+  fs.writeFileSync(
+    path.join(tool, "config.json"),
+    JSON.stringify({ token: ownerToken, endpoint: `http://127.0.0.1:${gateway.port}/share/owner_1` }),
+  );
   session = await login(h);
-  const signin = await h.request("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "cora", password: "member-password-123" }) });
+  const signin = await h.request("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "cora", password: "member-password-123" }),
+  });
   const cookies = signin.headers.getSetCookie?.() ?? [];
-  member = { cookie: cookies.map((c) => c.split(";")[0]).join("; "), csrf: decodeURIComponent(/pa_csrf=([^;]+)/.exec(cookies.join(";"))?.[1] ?? "") };
+  member = {
+    cookie: cookies.map((c) => c.split(";")[0]).join("; "),
+    csrf: decodeURIComponent(/pa_csrf=([^;]+)/.exec(cookies.join(";"))?.[1] ?? ""),
+  };
 });
 afterAll(async () => {
   fs.rmSync(toolRoot, { recursive: true, force: true });
@@ -55,29 +71,48 @@ afterAll(async () => {
 });
 
 /** The sandbox's CLI (no renderer here: a cover it tries to make fails with coverError). */
-const cli = (...args: string[]) => promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then((r) => JSON.parse(r.stdout), (e) => JSON.parse(e.stdout));
+const cli = (...args: string[]) =>
+  promisify(execFile)("python3", [path.join(tool, "pa-share.py"), ...args]).then(
+    (r) => JSON.parse(r.stdout),
+    (e) => JSON.parse(e.stdout),
+  );
 const gw = (pathname: string, init: { method?: string; body?: unknown } = {}) =>
   fetch(`http://127.0.0.1:${gateway.port}/share/owner_1/pages${pathname}`, {
-    method: init.method ?? "GET", headers: { authorization: `Bearer ${ownerToken}`, "content-type": "application/json" },
+    method: init.method ?? "GET",
+    headers: { authorization: `Bearer ${ownerToken}`, "content-type": "application/json" },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
 const publish = async (name: string, html: string) => {
-  const res = await gw(`/${name}`, { method: "POST", body: { title: html.replace(/<[^>]+>/g, ""), files: [{ path: "index.html", data: b64(html) }] } });
+  const res = await gw(`/${name}`, {
+    method: "POST",
+    body: { title: html.replace(/<[^>]+>/g, ""), files: [{ path: "index.html", data: b64(html) }] },
+  });
   expect(res.status).toBe(200);
   return (await res.json()) as SharePage;
 };
 /** The console, signed in as the owner (or as someone else). */
-const console_ = (pathname: string, init: { method?: string; body?: unknown; as?: { cookie: string; csrf: string } | null; csrf?: string } = {}) => {
+const console_ = (
+  pathname: string,
+  init: { method?: string; body?: unknown; as?: { cookie: string; csrf: string } | null; csrf?: string } = {},
+) => {
   const who = init.as === undefined ? session : init.as;
   return h.request(`/api/sharepages${pathname}`, {
     method: init.method,
-    headers: { ...(who ? { cookie: who.cookie, "x-csrf-token": init.csrf ?? who.csrf } : {}), "content-type": "application/json" },
+    headers: {
+      ...(who ? { cookie: who.cookie, "x-csrf-token": init.csrf ?? who.csrf } : {}),
+      "content-type": "application/json",
+    },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
 };
 const setOffline = (name: string, offline: boolean) => console_(`/${name}`, { method: "PATCH", body: { offline } });
 const pub = (pathname: string, headers: Record<string, string> = {}, method = "GET", body?: unknown) =>
-  h.request(pathname, { host: "workspace", method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  h.request(pathname, {
+    host: "workspace",
+    method,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 /** Every way someone other than the owner reaches a page, and what each answers. */
 const reach = async (name: string, collaborator: string, visitor: string) => {
   const status = async (p: Promise<{ status: number }>) => (await p).status;
@@ -87,8 +122,15 @@ const reach = async (name: string, collaborator: string, visitor: string) => {
     short: await status(pub(`/u/owner/share/${name}`)),
     data: await status(pub(`/u/owner/share/${name}/.data/votes`)),
     auth: await status(pub(`/u/owner/share/${name}/.auth`, { authorization: `Bearer ${visitor}` })),
-    ai: await status(pub(`/u/owner/share/${name}/.ai`, { authorization: `Bearer ${visitor}` }, "POST", { input: "hi" })),
-    decide: await status(pub(`/u/owner/share/${name}/.decide`, { authorization: `Bearer ${visitor}` }, "POST", { question: "q", options: { a: "A", b: "B" } })),
+    ai: await status(
+      pub(`/u/owner/share/${name}/.ai`, { authorization: `Bearer ${visitor}` }, "POST", { input: "hi" }),
+    ),
+    decide: await status(
+      pub(`/u/owner/share/${name}/.decide`, { authorization: `Bearer ${visitor}` }, "POST", {
+        question: "q",
+        options: { a: "A", b: "B" },
+      }),
+    ),
     api: await status(pub(`/u/owner/share/${name}/.api`, { authorization: `Bearer ${collaborator}` })),
     sso: await status(h.request(`/api/sharepage-sso/authorize?owner=owner&page=${name}&silent=1`)),
   };
@@ -123,32 +165,62 @@ it("takes a page offline for everyone but its owner, keeps everything, and puts 
   expect(offline.offlineAt).toEqual(expect.any(Number));
 
   // Every public address answers as if the page did not exist; a collaborator is told why.
-  expect(await reach("poll", collaborator, visitor)).toEqual({ page: 404, file: 404, short: 404, data: 404, auth: 404, ai: 404, decide: 404, api: 404, sso: 404 });
+  expect(await reach("poll", collaborator, visitor)).toEqual({
+    page: 404,
+    file: 404,
+    short: 404,
+    data: 404,
+    auth: 404,
+    ai: 404,
+    decide: 404,
+    api: 404,
+    sso: 404,
+  });
   expect(await (await pub("/u/owner/share/poll/.data/votes")).json()).toMatchObject({ error: "PAGE_NOT_FOUND" });
-  expect(await (await pub("/u/owner/share/poll/.api", { authorization: `Bearer ${collaborator}` })).json()).toMatchObject({ error: "PAGE_OFFLINE" });
+  expect(
+    await (await pub("/u/owner/share/poll/.api", { authorization: `Bearer ${collaborator}` })).json(),
+  ).toMatchObject({ error: "PAGE_OFFLINE" });
   // A wrong token still learns nothing.
   expect((await pub("/u/owner/share/poll/.api", { authorization: "Bearer cpc_wrong" })).status).toBe(401);
 
   // The owner still sees it all: the list, its data and history, and the sandbox too.
   const listed = (JSON.parse(await (await console_("")).text()) as { pages: SharePage[] }).pages;
-  expect(listed.find((p) => p.name === "poll")).toMatchObject({ offlineAt: offline.offlineAt, tables: [{ name: "votes", records: 1 }], collaborators: 1 });
+  expect(listed.find((p) => p.name === "poll")).toMatchObject({
+    offlineAt: offline.offlineAt,
+    tables: [{ name: "votes", records: 1 }],
+    collaborators: 1,
+  });
   expect((await console_("/poll/tables/votes")).status).toBe(200);
-  expect(((await (await gw("")).json()) as { pages: SharePage[] }).pages.find((p) => p.name === "poll")!.offlineAt).toBe(offline.offlineAt);
+  expect(
+    ((await (await gw("")).json()) as { pages: SharePage[] }).pages.find((p) => p.name === "poll")!.offlineAt,
+  ).toBe(offline.offlineAt);
   // Taking it offline again changes nothing.
   expect(((await (await setOffline("poll", true)).json()) as SharePage).offlineAt).toBe(offline.offlineAt);
 
   // Publishing, by the sandbox or a restore, keeps it offline: only the owner puts it back.
   const republished = await publish("poll", "<h1>Lunch poll v2</h1>");
   expect(republished.offlineAt).toBe(offline.offlineAt);
-  const restored = await gw(`/poll/versions/${(await store.versions("owner_1", "poll"))![0]!.at}/restore`, { method: "POST", body: {} });
+  const restored = await gw(`/poll/versions/${(await store.versions("owner_1", "poll"))![0]!.at}/restore`, {
+    method: "POST",
+    body: {},
+  });
   expect(((await restored.json()) as SharePage).offlineAt).toBe(offline.offlineAt);
   expect((await pub("/u/owner/share/poll/")).status).toBe(404);
   // The executor is told.
-  Object.assign(h.codex, { planTask: async () => JSON.stringify({ title: "改投票页", related: [], dependencies: [], resources: [] }) });
+  Object.assign(h.codex, {
+    planTask: async () => JSON.stringify({ title: "改投票页", related: [], dependencies: [], resources: [] }),
+  });
   const before = h.codex.startedTurns.length;
-  await h.request("/api/tasks", { method: "POST", headers: { cookie: session.cookie, "x-csrf-token": session.csrf, "content-type": "application/json" }, body: JSON.stringify({ text: "改一下投票页", clientMessageId: "sharepage-offline-note" }) });
+  await h.request("/api/tasks", {
+    method: "POST",
+    headers: { cookie: session.cookie, "x-csrf-token": session.csrf, "content-type": "application/json" },
+    body: JSON.stringify({ text: "改一下投票页", clientMessageId: "sharepage-offline-note" }),
+  });
   await vi.waitFor(() => expect(h.codex.startedTurns.length).toBeGreaterThan(before));
-  const line = h.codex.startedTurns.at(-1)!.text.split("\n").find((l) => l.startsWith("- poll "))!;
+  const line = h.codex.startedTurns
+    .at(-1)!
+    .text.split("\n")
+    .find((l) => l.startsWith("- poll "))!;
   expect(line).toMatch(/OFFLINE since .*only the user can put it back online/);
 
   // Online again: as it was, with its data, collaborators and sign-ins.
@@ -168,7 +240,12 @@ it("the sandbox's CLI keeps an offline page offline: publishing says so, and no 
   expect((await setOffline("notes", true)).status).toBe(200);
 
   const out = await cli("publish", dir);
-  expect(out).toMatchObject({ ok: true, name: "notes", offlineAt: expect.any(Number), offline: expect.stringMatching(/stays offline.*only they can put it back online/) });
+  expect(out).toMatchObject({
+    ok: true,
+    name: "notes",
+    offlineAt: expect.any(Number),
+    offline: expect.stringMatching(/stays offline.*only they can put it back online/),
+  });
   expect(out).not.toHaveProperty("coverError");
   expect(out).not.toHaveProperty("check");
   expect(await cli("cover", "notes")).toMatchObject({ ok: false, error: expect.stringMatching(/offline/) });
@@ -207,13 +284,29 @@ it("deletes a page with all its data for good, and a folder of the deleted page 
   expect(store.data!.collaborators("owner_1", "trip")).toEqual([]);
   expect(store.data!.granted("owner_1", "trip", VISITOR.id)).toBe(false);
   const db = (store.data as unknown as { db: { prepare(sql: string): { get(...v: string[]): { n: number } } } }).db;
-  expect(db.prepare("SELECT count(*) AS n FROM cp_records WHERE user_id=? AND page=?").get("owner_1", "trip").n).toBe(0);
-  expect(await reach("trip", collaborator, visitor)).toMatchObject({ page: 404, file: 404, data: 404, auth: 404, ai: 404, decide: 404, api: 401, sso: 404 });
-  expect((JSON.parse(await (await console_("")).text()) as { pages: SharePage[] }).pages.map((p) => p.name)).not.toContain("trip");
+  expect(db.prepare("SELECT count(*) AS n FROM cp_records WHERE user_id=? AND page=?").get("owner_1", "trip").n).toBe(
+    0,
+  );
+  expect(await reach("trip", collaborator, visitor)).toMatchObject({
+    page: 404,
+    file: 404,
+    data: 404,
+    auth: 404,
+    ai: 404,
+    decide: 404,
+    api: 401,
+    sso: 404,
+  });
+  expect(
+    (JSON.parse(await (await console_("")).text()) as { pages: SharePage[] }).pages.map((p) => p.name),
+  ).not.toContain("trip");
 
   // The workspace folder still holds it, and still names the deleted version: publishing it is refused...
   const refused = await cli("publish", dir, "--no-cover");
-  expect(refused).toMatchObject({ ok: false, error: expect.stringMatching(/deleted after this folder's version.*--force/) });
+  expect(refused).toMatchObject({
+    ok: false,
+    error: expect.stringMatching(/deleted after this folder's version.*--force/),
+  });
   expect(store.exists("owner_1", "trip")).toBe(false);
   // ...until the user wants it again: a new page, with none of the old data.
   expect(await cli("publish", dir, "--no-cover", "--force")).toMatchObject({ ok: true, name: "trip" });

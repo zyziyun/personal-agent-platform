@@ -6,11 +6,13 @@ export const schedules: typeof zh = {
     liveCount: (n: number) => `${n} active or paused`,
     loading: "Loading…",
     hint: "Just say it in the main chat to create or change one",
-    hintExamples: "For example: \"Check the weather every morning at 8 and remind me to bring an umbrella\", \"Check every 2 hours whether this item's price dropped\", or \"Remind me to hand in my documents at 9am on Oct 8 and 2:30pm on Oct 15\". You can also edit them here. Each run's result shows up in the main chat.",
+    hintExamples:
+      'For example: "Check the weather every morning at 8 and remind me to bring an umbrella", "Check every 2 hours whether this item\'s price dropped", or "Remind me to hand in my documents at 9am on Oct 8 and 2:30pm on Oct 15". You can also edit them here. Each run\'s result shows up in the main chat.',
     emptyTitle: "No scheduled tasks yet",
     emptyBody: "Tell the main chat when and what to do, and it will show up here.",
     builtin: "Built-in",
-    dailyFeedHint: "Only sent if you messaged the day before: it gathers what's worth your attention today based on your past tasks, with read-only looks at your signed-in email and the updates you follow. It remembers your feedback and brings up topics you've lost interest in less often. To change what it covers, when it runs or what you care about, just say so in the main chat.",
+    dailyFeedHint:
+      "Only sent if you messaged the day before: it gathers what's worth your attention today based on your past tasks, with read-only looks at your signed-in email and the updates you follow. It remembers your feedback and brings up topics you've lost interest in less often. To change what it covers, when it runs or what you care about, just say so in the main chat.",
     nextRun: (when: string) => ` · Next ${when}`,
     yourRequest: "Your request",
     feedMemory: "What the feed remembers",
@@ -18,7 +20,8 @@ export const schedules: typeof zh = {
     learnedFromFeedback: " · Learned from your feedback",
     runCount: (n: number) => `Ran ${n} time${n === 1 ? "" : "s"}`,
     lastRun: (status: string) => `Last: ${status}`,
-    autoPaused: (n: number) => `Paused automatically: it did not finish ${n} times in a row, and uses nothing more. Check the last result, fix the request, then resume.`,
+    autoPaused: (n: number) =>
+      `Paused automatically: it did not finish ${n} times in a row, and uses nothing more. Check the last result, fix the request, then resume.`,
     failures: (n: number) => `Did not finish the last ${n} times`,
     started: (title: string) => `"${title}" has started. The result will show up in the main chat.`,
     loadFailed: "Couldn't load",
@@ -33,7 +36,8 @@ export const schedules: typeof zh = {
     edit: "Edit",
     delete: "Delete",
     conditional: "Conditional",
-    conditionHint: "Each time it's due, this check runs in the sandbox first; only when it passes (exit code 0) does the task run and use the model. Otherwise, or on an error, it's skipped.",
+    conditionHint:
+      "Each time it's due, this check runs in the sandbox first; only when it passes (exit code 0) does the task run and use the model. Otherwise, or on an error, it's skipped.",
     showCondition: "Show condition",
     neverChecked: "Not checked yet",
     lastCheck: (when: string, result: string) => `Last check ${when}: ${result}`,

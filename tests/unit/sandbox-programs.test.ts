@@ -11,7 +11,17 @@ function setup(running: string[] = []) {
       if (argv[0] === "supervisorctl" && argv[1] === "start") world.running.add(argv[2]!);
       if (argv[0] === "supervisorctl" && argv[1] === "stop") world.running.delete(argv[2]!);
       if (argv[0] === "supervisorctl" && argv[1] === "status") {
-        return { code: 3, stdout: argv.slice(2).map((p) => `${p.padEnd(20)}${world.running.has(p) ? "RUNNING   pid 1, uptime 0:10:00" : "STOPPED   Not started"}`).join("\n"), stderr: "" };
+        return {
+          code: 3,
+          stdout: argv
+            .slice(2)
+            .map(
+              (p) =>
+                `${p.padEnd(20)}${world.running.has(p) ? "RUNNING   pid 1, uptime 0:10:00" : "STOPPED   Not started"}`,
+            )
+            .join("\n"),
+          stderr: "",
+        };
       }
       return { code: 0, stdout: "", stderr: "" };
     },
@@ -25,7 +35,9 @@ function setup(running: string[] = []) {
     log: { info: (m) => void world.logs.push(m), warn: (m) => void world.logs.push(m) },
     idleMs: IDLE,
     now: () => world.now,
-    sleep: async (ms) => { world.now += ms; },
+    sleep: async (ms) => {
+      world.now += ms;
+    },
   });
   return { world, programs };
 }
@@ -86,7 +98,12 @@ describe("on-demand sandbox programs", () => {
     const { world, programs } = setup();
     await programs.disableBootStart();
     const [sed] = world.execs;
-    expect(sed!.slice(0, 4)).toEqual(["sed", "-i", "-E", "s/^autostart=%\\(ENV_AUTOSTART_[A-Z0-9_]+\\)s$/autostart=false/"]);
+    expect(sed!.slice(0, 4)).toEqual([
+      "sed",
+      "-i",
+      "-E",
+      "s/^autostart=%\\(ENV_AUTOSTART_[A-Z0-9_]+\\)s$/autostart=false/",
+    ]);
     expect(sed!.slice(4).every((f) => f.startsWith("/opt/gem/supervisord/supervisord."))).toBe(true);
     const rule = new RegExp(sed![3]!.slice(2, sed![3]!.lastIndexOf("/autostart=false/")));
     expect("autostart=%(ENV_AUTOSTART_CODE_SERVER)s".replace(rule, "autostart=false")).toBe("autostart=false");

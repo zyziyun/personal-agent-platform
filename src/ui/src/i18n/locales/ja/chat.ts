@@ -1,4 +1,4 @@
-import type { chat as zh } from '../zh/chat';
+import type { chat as zh } from "../zh/chat";
 
 export const chat: typeof zh = {
   /** Joins a list of names or paths inside a sentence. */
@@ -18,17 +18,29 @@ export const chat: typeof zh = {
     title: "新しい会話を始める",
     body: "専用の サンドボックスで動く、常駐の Codex エージェントです。サンドボックスのファイルの読み書き、コマンドの実行、実際のブラウザの操作、デスクトップの確認ができます。",
     hints: {
-      browser: { label: "ブラウザを試す", prompt: "https://example.com を開いて、ページのタイトルを教えてください。スクリーンショットをワークスペースに保存してください。" },
-      code: { label: "コードを書いて実行", prompt: "今のワークスペースに hello.py を作成し、実行して結果を表示してください。" },
-      files: { label: "ワークスペースのファイルを見る", prompt: "/home/gem/workspace にあるファイルを一覧にして、内容をまとめてください。" },
+      browser: {
+        label: "ブラウザを試す",
+        prompt:
+          "https://example.com を開いて、ページのタイトルを教えてください。スクリーンショットをワークスペースに保存してください。",
+      },
+      code: {
+        label: "コードを書いて実行",
+        prompt: "今のワークスペースに hello.py を作成し、実行して結果を表示してください。",
+      },
+      files: {
+        label: "ワークスペースのファイルを見る",
+        prompt: "/home/gem/workspace にあるファイルを一覧にして、内容をまとめてください。",
+      },
     },
   },
   errors: {
     sessionExpired: "セッションの有効期限が切れました。もう一度ログインしてください",
     sendFailed: (message: string) => `${message}（内容は保持されているので、そのまま再試行できます）`,
     uploadItem: (name: string, message: string) => `${name}：${message}`,
-    tooManyFiles: (max: number, taken: number) => `一度に送れる添付ファイルは ${max} 件までです。最初の ${taken} 件を追加しました`,
-    uploadFailed: (failures: string[], kept: boolean) => `一部の添付ファイルをアップロードできませんでした：${failures.join("、")}${kept ? "（アップロード済みのものは保持されています）" : ""}`,
+    tooManyFiles: (max: number, taken: number) =>
+      `一度に送れる添付ファイルは ${max} 件までです。最初の ${taken} 件を追加しました`,
+    uploadFailed: (failures: string[], kept: boolean) =>
+      `一部の添付ファイルをアップロードできませんでした：${failures.join("、")}${kept ? "（アップロード済みのものは保持されています）" : ""}`,
   },
   composer: {
     message: "メッセージ",
@@ -39,7 +51,8 @@ export const chat: typeof zh = {
     stop: "停止",
     send: "送信",
     queueSend: "予約送信",
-    queueHint: (capacity: number) => `サンドボックスはほかの会話を処理中です（同時に最大 ${capacity} 件）。このメッセージは順番待ちになります。`,
+    queueHint: (capacity: number) =>
+      `サンドボックスはほかの会話を処理中です（同時に最大 ${capacity} 件）。このメッセージは順番待ちになります。`,
   },
   close: "閉じる",
   userText: {

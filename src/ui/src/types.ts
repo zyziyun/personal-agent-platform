@@ -92,7 +92,12 @@ export interface StatusResponse {
     account: { email: string | null; planType: string | null; type: string } | null;
     activeTurnId: string | null;
     activeConversationId: string | null;
-    activeTurns?: Array<{ conversationId: string; turnId: string; codexTurnId: string | null; threadId: string | null }>;
+    activeTurns?: Array<{
+      conversationId: string;
+      turnId: string;
+      codexTurnId: string | null;
+      threadId: string | null;
+    }>;
     capacity?: number;
     queuedTurns: number;
     lastError: string | null;
@@ -105,7 +110,15 @@ export interface StatusResponse {
     error: string | null;
     expiresAt: number | null;
   };
-  sandbox: { name: string; running: boolean; healthy: boolean; image: string | null; managed: boolean; setupError?: string | null; idle?: "parking" | "parked" | "waking" | null };
+  sandbox: {
+    name: string;
+    running: boolean;
+    healthy: boolean;
+    image: string | null;
+    managed: boolean;
+    setupError?: string | null;
+    idle?: "parking" | "parked" | "waking" | null;
+  };
   workspaceOrigin: string;
 }
 
@@ -215,13 +228,24 @@ export interface Task {
   completedAt: number | null;
   /** Present when the task has browser tabs: its agent's tabs, a request for you, or you in control. */
   /** `last`: the page its browser last showed, kept once the tab was closed (it can be opened again). */
-  browser?: { tabs: number; request: string | null; human: boolean; last?: { url: string; title: string; at: number; shot: boolean } };
+  browser?: {
+    tabs: number;
+    request: string | null;
+    human: boolean;
+    last?: { url: string; title: string; at: number; shot: boolean };
+  };
   /** The task's agent used the account's phone (its card shows the phone). */
   phone?: boolean;
   /** The page its agent works in on the account's own Chrome (a linked Mac), and who drives it. */
   userBrowser?: UserBrowserState;
   /** Set on a run a schedule started (nobody typed it then). */
-  schedule?: { id: string; title: string; rule: string; builtin?: string; /** On the run after which the schedule paused itself: how many runs in a row did not finish. */ autoPaused?: number } | null;
+  schedule?: {
+    id: string;
+    title: string;
+    rule: string;
+    builtin?: string;
+    /** On the run after which the schedule paused itself: how many runs in a row did not finish. */ autoPaused?: number;
+  } | null;
   /** A message from the people running this deployment, not something the person typed. */
   support?: boolean;
   /** Sent by handing the browser back to a task waiting for you (it carried on by itself), not something the person typed. */
@@ -230,23 +254,81 @@ export interface Task {
 
 /** Who may use a sharepage table: only the owner, everyone reads, or everyone reads and writes. */
 export type SharepagePermission = "private" | "read-public" | "public" | "signed-in" | "per-user";
-export interface SharepageTable { name: string; permission: SharepagePermission; records: number; bytes: number; createdAt: number; updatedAt: number }
+export interface SharepageTable {
+  name: string;
+  permission: SharepagePermission;
+  records: number;
+  bytes: number;
+  createdAt: number;
+  updatedAt: number;
+}
 /** A published sharepage (a public page, a mini app when it has tables). */
-export interface Sharepage { name: string; title: string; url: string; files: number; bytes: number; updatedAt: number; /** The collaborator who published this version; null when the owner did. */ updatedBy: string | null; /** How many other people's agents may maintain it. */ collaborators: number; tables: SharepageTable[]; /** When its cover was rendered; null without one. */ cover: number | null; /** The earlier version this one was restored from; null when it was published. */ restoredFrom?: number | null; /** When the owner took it offline (nobody else reaches it); null while online. */ offlineAt?: number | null }
+export interface Sharepage {
+  name: string;
+  title: string;
+  url: string;
+  files: number;
+  bytes: number;
+  updatedAt: number;
+  /** The collaborator who published this version; null when the owner did. */ updatedBy: string | null;
+  /** How many other people's agents may maintain it. */ collaborators: number;
+  tables: SharepageTable[];
+  /** When its cover was rendered; null without one. */ cover: number | null;
+  /** The earlier version this one was restored from; null when it was published. */ restoredFrom?: number | null;
+  /** When the owner took it offline (nobody else reaches it); null while online. */ offlineAt?: number | null;
+}
 /** A version of a sharepage that a later publish replaced (`at` is its time). */
-export interface SharepageVersion { at: number; title: string; files: number; bytes: number; updatedBy: string | null; restoredFrom: number | null }
+export interface SharepageVersion {
+  at: number;
+  title: string;
+  files: number;
+  bytes: number;
+  updatedBy: string | null;
+  restoredFrom: number | null;
+}
 /** What a person tells about themselves (settings → profile); every field may be empty. */
-export interface Profile { nickname: string; preferredName: string; location: string; language: string; occupation: string; interests: string; notes: string }
+export interface Profile {
+  nickname: string;
+  preferredName: string;
+  location: string;
+  language: string;
+  occupation: string;
+  interests: string;
+  notes: string;
+}
 /** The profile, and whether the first step after registering (filling it in) is still ahead. */
-export interface ProfileState { profile: Profile; onboarding: boolean }
+export interface ProfileState {
+  profile: Profile;
+  onboarding: boolean;
+}
 /** Someone else's agent the owner lets maintain a sharepage (its token is only ever in the invitation). */
-export interface SharepageCollaborator { id: string; label: string; createdAt: number; lastUsedAt: number | null }
+export interface SharepageCollaborator {
+  id: string;
+  label: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
 /** Someone signed in to a sharepage, as pages know them: their account's public id and nickname. */
-export interface SharepageVisitor { id: string; name: string }
+export interface SharepageVisitor {
+  id: string;
+  name: string;
+}
 /** `by`: the signed-in visitor who wrote the record. */
-export interface SharepageRecord { key: string; value: unknown; createdAt: number; updatedAt: number; by?: SharepageVisitor }
+export interface SharepageRecord {
+  key: string;
+  value: unknown;
+  createdAt: number;
+  updatedAt: number;
+  by?: SharepageVisitor;
+}
 /** What signing in to someone's sharepage shows: the page, and (signed in) the account it would know. */
-export interface SharepageSsoPage { title: string; owner: string; url: string; cancelUrl: string; account: SharepageVisitor | null }
+export interface SharepageSsoPage {
+  title: string;
+  owner: string;
+  url: string;
+  cancelUrl: string;
+  account: SharepageVisitor | null;
+}
 
 /** A reply of the main session that names workspace files (the files page). */
 export interface FileMessage {
@@ -294,7 +376,13 @@ export interface Schedule {
   /** A script checked in the sandbox before each due run; the run starts only when it exits 0. */
   condition?: { language: "bash" | "python" | "node"; code: string } | null;
   /** How the condition's last check went. */
-  lastCheck?: { at: number; result: "fired" | "skipped" | "error"; error?: "timeout" | "exit" | "unavailable"; exitCode?: number; output?: string } | null;
+  lastCheck?: {
+    at: number;
+    result: "fired" | "skipped" | "error";
+    error?: "timeout" | "exit" | "unavailable";
+    exitCode?: number;
+    output?: string;
+  } | null;
   /** How many of its latest runs in a row ended unfinished. */
   failures?: number;
   /** "failures" when it paused itself after too many unfinished runs in a row. */
@@ -302,7 +390,10 @@ export interface Schedule {
   /** Set on a schedule every account gets (the daily feed): it can be paused, not deleted. */
   builtin?: string | null;
   /** The daily feed only: whether the person worded its instruction, and what it keeps in mind. */
-  feed?: { customized: boolean; memory: Array<{ id: string; kind: "care" | "avoid" | "note"; text: string; source: "user" | "feed" }> };
+  feed?: {
+    customized: boolean;
+    memory: Array<{ id: string; kind: "care" | "avoid" | "note"; text: string; source: "user" | "feed" }>;
+  };
 }
 
 /** One browser tab a task created, as the tab record keeps it. */
@@ -334,7 +425,14 @@ export interface TaskTab {
 }
 
 /** Sign-in steps the agent wrote for a site and the vault keeps (counts only; the steps stay on the server). */
-export interface VaultScript { site: string; steps: number; successes: number; failures: number; lastNote: string | null; updatedAt: number }
+export interface VaultScript {
+  site: string;
+  steps: number;
+  successes: number;
+  failures: number;
+  lastNote: string | null;
+  updatedAt: number;
+}
 
 /** An account saved in the password vault. The password is fetched only when the person asks to see it. */
 export interface VaultEntry {
@@ -390,12 +488,55 @@ export interface RecallStats {
 /** Owner debug: how one message was dispatched, step by step. */
 export type DispatchStep =
   | { kind: "context"; at: number; timeline: string; candidates: number }
-  | { kind: "jev"; at: number; criteria: Record<string, string>; result?: { choice: string; probabilities: Record<string, number>; confident: boolean; latencyMs: number; scores?: Record<string, number>; suggestion?: { kind: string; taskId: string | null; probability: number } }; error?: string }
-  | { kind: "timing"; at: number; round: number; timing: { model?: string; effort?: string; queueMs?: number; contextMs?: number; jevMs?: number; sandboxMs?: number; connectionMs?: number; threadStartMs?: number; turnStartMs?: number; firstTextMs?: number; finishMs?: number; classifierMs?: number; totalMs?: number; attempts?: number } }
+  | {
+      kind: "jev";
+      at: number;
+      criteria: Record<string, string>;
+      result?: {
+        choice: string;
+        probabilities: Record<string, number>;
+        confident: boolean;
+        latencyMs: number;
+        scores?: Record<string, number>;
+        suggestion?: { kind: string; taskId: string | null; probability: number };
+      };
+      error?: string;
+    }
+  | {
+      kind: "timing";
+      at: number;
+      round: number;
+      timing: {
+        model?: string;
+        effort?: string;
+        queueMs?: number;
+        contextMs?: number;
+        jevMs?: number;
+        sandboxMs?: number;
+        connectionMs?: number;
+        threadStartMs?: number;
+        turnStartMs?: number;
+        firstTextMs?: number;
+        finishMs?: number;
+        classifierMs?: number;
+        totalMs?: number;
+        attempts?: number;
+      };
+    }
   | { kind: "ask"; at: number; round: number; prompt: string; answer: string | null; correction?: string }
   | { kind: "plan"; at: number; plan: Record<string, unknown>; repairs: string[] }
   | { kind: "failed"; at: number; reason: string }
-  | { kind: "effort"; at: number; decision: { effort: string | null; source: "jev" | "fallback"; levels: string[]; answer?: { choice: string; probabilities: Record<string, number> }; error?: string } };
+  | {
+      kind: "effort";
+      at: number;
+      decision: {
+        effort: string | null;
+        source: "jev" | "fallback";
+        levels: string[];
+        answer?: { choice: string; probabilities: Record<string, number> };
+        error?: string;
+      };
+    };
 
 export interface DispatchLogEntry {
   at: number;
@@ -408,7 +549,17 @@ export interface DispatchLogEntry {
   candidates: Array<{ id: string; source: string; rank?: number; score?: number; title: string | null }>;
   searches: string[];
   chosen: { related: string[]; appendTo: string | null; resume?: string | null };
-  jev: { choice: string; probability: number; confident: boolean; latencyMs: number; scores?: Record<string, number>; suggestion?: { kind: string; taskId: string | null; probability: number } } | { error: string } | null;
+  jev:
+    | {
+        choice: string;
+        probability: number;
+        confident: boolean;
+        latencyMs: number;
+        scores?: Record<string, number>;
+        suggestion?: { kind: string; taskId: string | null; probability: number };
+      }
+    | { error: string }
+    | null;
   steps: DispatchStep[];
 }
 
@@ -420,8 +571,7 @@ export interface DispatchLog {
 /** A task's page on the account's own Chrome, as its card shows it. */
 /** The terminal on the account's Mac (GET /api/mac-shell/status): no Mac linked, away, its app too old, or what the Mac says. */
 export type MacShellStatus =
-  | { state: "unlinked" | "offline" | "outdated" }
-  | { state: "ready"; enabled: boolean; tmux: boolean };
+  { state: "unlinked" | "offline" | "outdated" } | { state: "ready"; enabled: boolean; tmux: boolean };
 
 /** One page of the AI's Chrome on the account's Mac, as the workspace's Mac browser lists it. */
 export interface MacBrowserPage {
@@ -446,7 +596,11 @@ export interface UserBrowserState {
 
 /** The personal knowledge base (`/api/knowledge`): what the knowledge keeper has sorted out of finished tasks. */
 export type KnowledgeKind = "entity" | "topic" | "procedure" | "fact";
-export interface KnowledgeDomain { name: string; description: string; nodes: number }
+export interface KnowledgeDomain {
+  name: string;
+  description: string;
+  nodes: number;
+}
 export interface KnowledgeNodeSummary {
   id: string;
   kind: KnowledgeKind;
@@ -462,13 +616,24 @@ export interface KnowledgeNodeSummary {
   /** Day of the last change, YYYY-MM-DD. */
   updated: string;
 }
-export interface KnowledgeOverview { enabled: boolean; domains: KnowledgeDomain[]; nodes: KnowledgeNodeSummary[]; pending: number }
+export interface KnowledgeOverview {
+  enabled: boolean;
+  domains: KnowledgeDomain[];
+  nodes: KnowledgeNodeSummary[];
+  pending: number;
+}
 export interface KnowledgeSource {
-  id: string; task: string; path: string | null; url: string | null; excerpt: string; captured: string;
+  id: string;
+  task: string;
+  path: string | null;
+  url: string | null;
+  excerpt: string;
+  captured: string;
   /** task, or in a shared library also manual (a member's own words) or url. */
   kind?: string;
   /** In a shared library: who it came from, and whether that is this account (only then is the task theirs to open). */
-  from?: string | null; mine?: boolean;
+  from?: string | null;
+  mine?: boolean;
 }
 export interface KnowledgeClaim {
   id: string;
@@ -497,16 +662,62 @@ export interface KnowledgeNode {
 }
 
 /** Shared knowledge bases (`/api/knowledge/libraries`, docs/SHARED-KB.md): libraries kept with other people. */
-export interface KbLibraryRef { id: string; name: string; admin: boolean }
-export interface KbRulePresets { family: string; project: string; blank: string }
-export interface KbMember { id: string; username: string; joinedAt: number }
+export interface KbLibraryRef {
+  id: string;
+  name: string;
+  admin: boolean;
+}
+export interface KbRulePresets {
+  family: string;
+  project: string;
+  blank: string;
+}
+export interface KbMember {
+  id: string;
+  username: string;
+  joinedAt: number;
+}
 export interface KbLibraryOverview {
-  library: { id: string; name: string; admin: boolean; adminName: string; members: KbMember[]; rules: { version: number; text: string; by: string | null; at: number } };
+  library: {
+    id: string;
+    name: string;
+    admin: boolean;
+    adminName: string;
+    members: KbMember[];
+    rules: { version: number; text: string; by: string | null; at: number };
+  };
   domains: KnowledgeDomain[];
   nodes: KnowledgeNodeSummary[];
   pending: number;
 }
-export interface KbInvite { id: string; createdBy: string; createdAt: number; expiresAt: number; uses: number }
-export interface KbInvitePreview { library: string; name: string; inviter: string; member: boolean; members: number }
-export interface KbRuleVersion { version: number; text: string; by: string; at: number; restoredFrom: number | null }
-export interface KbChange { id: number; by: string; kind: "maintainer" | "edit" | "undo" | "restore"; summary: string; undoes: number | null; at: number; rows: number; undone: boolean }
+export interface KbInvite {
+  id: string;
+  createdBy: string;
+  createdAt: number;
+  expiresAt: number;
+  uses: number;
+}
+export interface KbInvitePreview {
+  library: string;
+  name: string;
+  inviter: string;
+  member: boolean;
+  members: number;
+}
+export interface KbRuleVersion {
+  version: number;
+  text: string;
+  by: string;
+  at: number;
+  restoredFrom: number | null;
+}
+export interface KbChange {
+  id: number;
+  by: string;
+  kind: "maintainer" | "edit" | "undo" | "restore";
+  summary: string;
+  undoes: number | null;
+  at: number;
+  rows: number;
+  undone: boolean;
+}

@@ -62,7 +62,10 @@ class RecordingGate implements BrowserGateLike {
   }
 }
 
-function makeManager(gate: BrowserGateLike | null, extraEnv: Record<string, string> = {}): { agent: AgentManager; codex: FakeCodex; db: Db } {
+function makeManager(
+  gate: BrowserGateLike | null,
+  extraEnv: Record<string, string> = {},
+): { agent: AgentManager; codex: FakeCodex; db: Db } {
   const codex = new FakeCodex();
   const cfg = testConfig("/tmp/pa-browser-integration", 1, extraEnv);
   const db = openDb(":memory:");
@@ -89,8 +92,13 @@ describe("AgentManager browser lease", () => {
 
   it("executes a non-browser task even when browser recovery is broken", async () => {
     gate.readyError = "浏览器恢复失败";
-    const conv = agent.createConversation({title:"普通问候"});
-    const {turn} = agent.submitTurn({conversationId:conv.id,text:"hi",clientMessageId:"no-browser",requiresBrowser:false});
+    const conv = agent.createConversation({ title: "普通问候" });
+    const { turn } = agent.submitTurn({
+      conversationId: conv.id,
+      text: "hi",
+      clientMessageId: "no-browser",
+      requiresBrowser: false,
+    });
     await tick(80);
     expect(turn.browser_required).toBe(0);
     expect(gate.events).not.toContain("ready");
@@ -98,21 +106,33 @@ describe("AgentManager browser lease", () => {
     codex.completeTurn(codex.startedTurns[0]!.turnId);
     await tick(80);
     expect(db.prepare("SELECT status FROM turns WHERE id=?").get(turn.id)?.status).toBe("completed");
-    expect(gate.events.filter(e=>e==="release")).toHaveLength(1);
+    expect(gate.events.filter((e) => e === "release")).toHaveLength(1);
   });
 
   it("gates newly requested browser work before steering a previously independent task", async () => {
     const steers: unknown[] = [];
-    Object.assign(codex, {steerTurn: async (p:unknown)=>{steers.push(p);}});
-    const conv = agent.createConversation({title:"任务"});
-    const {turn} = agent.submitTurn({conversationId:conv.id,text:"整理文字",clientMessageId:"upgrade-browser",requiresBrowser:false});
+    Object.assign(codex, {
+      steerTurn: async (p: unknown) => {
+        steers.push(p);
+      },
+    });
+    const conv = agent.createConversation({ title: "任务" });
+    const { turn } = agent.submitTurn({
+      conversationId: conv.id,
+      text: "整理文字",
+      clientMessageId: "upgrade-browser",
+      requiresBrowser: false,
+    });
     await tick(80);
-    gate.readyError="恢复失败";
-    expect(await agent.appendTurnInput(conv.id,turn.id,"再看网页",[],true)).toBe("browser_unavailable");
+    gate.readyError = "恢复失败";
+    expect(await agent.appendTurnInput(conv.id, turn.id, "再看网页", [], true)).toBe("browser_unavailable");
     expect(steers).toHaveLength(0);
-    expect(db.prepare("SELECT status,browser_required FROM turns WHERE id=?").get(turn.id)).toMatchObject({status:"running",browser_required:0});
-    gate.readyError=null;
-    expect(await agent.appendTurnInput(conv.id,turn.id,"再看网页",[],true)).toBe("accepted");
+    expect(db.prepare("SELECT status,browser_required FROM turns WHERE id=?").get(turn.id)).toMatchObject({
+      status: "running",
+      browser_required: 0,
+    });
+    gate.readyError = null;
+    expect(await agent.appendTurnInput(conv.id, turn.id, "再看网页", [], true)).toBe("accepted");
     expect(steers).toHaveLength(1);
     expect(db.prepare("SELECT browser_required FROM turns WHERE id=?").get(turn.id)?.browser_required).toBe(1);
     codex.completeTurn(codex.startedTurns[0]!.turnId);
@@ -336,7 +356,11 @@ describe("BrowserViewerController", () => {
 
   it("makes a late heartbeat unable to resurrect a released lease", async () => {
     const t = transport();
-    const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 0, visibilityState: () => "visible" });
+    const controller = new BrowserViewerController({
+      transport: t.transport,
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+    });
     const generation = await controller.claim();
     expect(controller.held).toBe(true);
     await controller.release();
@@ -358,7 +382,11 @@ describe("BrowserViewerController", () => {
   it("moves past a server tombstone once instead of looping", async () => {
     const t = transport();
     t.setStaleBelow(1);
-    const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 0, visibilityState: () => "visible" });
+    const controller = new BrowserViewerController({
+      transport: t.transport,
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+    });
     const generation = await controller.claim();
     expect(generation).toBeGreaterThan(0);
     expect(controller.held).toBe(true);
@@ -368,7 +396,11 @@ describe("BrowserViewerController", () => {
   it("does not report holding a lease when the heartbeat fails", async () => {
     const t = transport();
     t.failOnce();
-    const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 0, visibilityState: () => "visible" });
+    const controller = new BrowserViewerController({
+      transport: t.transport,
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+    });
     expect(await controller.claim()).toBe(0);
     expect(controller.held).toBe(false);
   });
@@ -379,7 +411,13 @@ describe("BrowserViewerController", () => {
       const t = transport();
       const held: boolean[] = [];
       const errors: string[] = [];
-      const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 1000, visibilityState: () => "visible", onHeldChange: (h) => held.push(h), onError: (m) => errors.push(m) });
+      const controller = new BrowserViewerController({
+        transport: t.transport,
+        heartbeatMs: 1000,
+        visibilityState: () => "visible",
+        onHeldChange: (h) => held.push(h),
+        onError: (m) => errors.push(m),
+      });
       const first = await controller.claim();
       expect(held).toEqual([true]);
       t.failOnce();
@@ -404,7 +442,12 @@ describe("BrowserViewerController", () => {
     try {
       const t = transport();
       const errors: string[] = [];
-      const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 1000, visibilityState: () => "visible", onError: (m) => errors.push(m) });
+      const controller = new BrowserViewerController({
+        transport: t.transport,
+        heartbeatMs: 1000,
+        visibilityState: () => "visible",
+        onError: (m) => errors.push(m),
+      });
       t.failOnce();
       expect(await controller.claim()).toBe(0);
       await vi.advanceTimersByTimeAsync(1000);
@@ -418,7 +461,11 @@ describe("BrowserViewerController", () => {
 
   it("dispose releases the lease and never throws without one", async () => {
     const t = transport();
-    const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 0, visibilityState: () => "visible" });
+    const controller = new BrowserViewerController({
+      transport: t.transport,
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+    });
     controller.dispose();
     expect(() => controller.dispose()).not.toThrow();
     await controller.claim();
@@ -427,7 +474,11 @@ describe("BrowserViewerController", () => {
 
   it("does not send releases for an unopened panel or repeat an already released lease", async () => {
     const t = transport();
-    const controller = new BrowserViewerController({ transport: t.transport, heartbeatMs: 0, visibilityState: () => "visible" });
+    const controller = new BrowserViewerController({
+      transport: t.transport,
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+    });
     await controller.release();
     await controller.release();
     expect(t.releases).toHaveLength(0);
@@ -439,16 +490,25 @@ describe("BrowserViewerController", () => {
   });
 
   it("still releases a first heartbeat while its reply is pending", async () => {
-    let finish!: (value: {kind: "ok"; generation: number}) => void;
+    let finish!: (value: { kind: "ok"; generation: number }) => void;
     const releases: number[] = [];
-    const controller = new BrowserViewerController({ heartbeatMs: 0, visibilityState: () => "visible", transport: {
-      heartbeat: () => new Promise(resolve => { finish = resolve; }),
-      release: async (_id, generation) => { releases.push(generation); },
-    } });
+    const controller = new BrowserViewerController({
+      heartbeatMs: 0,
+      visibilityState: () => "visible",
+      transport: {
+        heartbeat: () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+        release: async (_id, generation) => {
+          releases.push(generation);
+        },
+      },
+    });
     const claim = controller.claim();
     const generation = controller.generation;
     await controller.release();
-    finish({kind: "ok", generation});
+    finish({ kind: "ok", generation });
     expect(await claim).toBe(0);
     expect(releases).toEqual([generation]);
     expect(controller.held).toBe(false);
@@ -516,24 +576,38 @@ describe("browser status view derivation", () => {
     expect(statusTone({ ...base, state: "error" })).toBe("error");
     const blocked = refusalReason({ ...base, lastErrorCode: "snapshot_blocked", unrestoredTabCount: 2 });
     expect(blocked).toContain("2 个页面");
-    expect(refusalReason({ ...base, lastErrorCode: "snapshot_blocked", lastError: "页面有未提交的输入，已保留浏览器" })).toContain("未提交的输入");
+    expect(
+      refusalReason({ ...base, lastErrorCode: "snapshot_blocked", lastError: "页面有未提交的输入，已保留浏览器" }),
+    ).toContain("未提交的输入");
     expect(refusalReason({ ...base, lastErrorCode: "stop_failed" })).toContain("仍在运行");
     expect(refusalReason({ ...base })).toBeNull();
   });
 });
 
-it('ignores a stale held heartbeat after release and rejoin', async () => {
-  let call=0;
-  let finish!: (value: {kind:'stale'})=>void;
-  const viewer=new BrowserViewerController({
-    id:'race', visibilityState:()=> 'visible',
-    transport:{heartbeat:async()=>{call++; if(call===2)return new Promise(resolve=>{finish=resolve});return {kind:'ok',generation:call}},release:async()=>{}},
+it("ignores a stale held heartbeat after release and rejoin", async () => {
+  let call = 0;
+  let finish!: (value: { kind: "stale" }) => void;
+  const viewer = new BrowserViewerController({
+    id: "race",
+    visibilityState: () => "visible",
+    transport: {
+      heartbeat: async () => {
+        call++;
+        if (call === 2)
+          return new Promise((resolve) => {
+            finish = resolve;
+          });
+        return { kind: "ok", generation: call };
+      },
+      release: async () => {},
+    },
   });
   await viewer.claim();
-  const old=viewer.claim();
+  const old = viewer.claim();
   await viewer.release();
-  const current=await viewer.claim();
-  finish({kind:'stale'}); await old;
+  const current = await viewer.claim();
+  finish({ kind: "stale" });
+  await old;
   expect(viewer.isCurrent(current)).toBe(true);
   await viewer.dispose();
 });

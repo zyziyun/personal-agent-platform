@@ -1,5 +1,14 @@
 import type { Logger } from "../../common/logger.js";
-import { applyKbAnswer, KB_CERTAINTIES, KB_KINDS, KB_LIMITS, KB_RELS, normalizeForMatch, type KbAnswer, type PreparedSource } from "./kernel.js";
+import {
+  applyKbAnswer,
+  KB_CERTAINTIES,
+  KB_KINDS,
+  KB_LIMITS,
+  KB_RELS,
+  normalizeForMatch,
+  type KbAnswer,
+  type PreparedSource,
+} from "./kernel.js";
 import { getKbNode, searchKb } from "./read.js";
 import { parseAnswer } from "./maintainer.js";
 import type { LibraryPacket, SharedKbs } from "./shared.js";
@@ -20,9 +29,23 @@ const NEXT_BATCH_MS = 5_000;
 const RETRY_MS = 5 * 60_000;
 const PRIORITY: Record<string, number> = { wrong: 0, correct: 1, outdated: 2, add: 3 };
 
-interface PacketRow { id: string; type: string | null; target: string | null; payload_json: string; attempts: number; created_at: number }
+interface PacketRow {
+  id: string;
+  type: string | null;
+  target: string | null;
+  payload_json: string;
+  attempts: number;
+  created_at: number;
+}
 
-const clip = (s: unknown, n: number) => { const c = [...String(s ?? "").replace(/\s+/g, " ").trim()]; return c.length > n ? c.slice(0, n - 1).join("") + "…" : c.join(""); };
+const clip = (s: unknown, n: number) => {
+  const c = [
+    ...String(s ?? "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ];
+  return c.length > n ? c.slice(0, n - 1).join("") + "…" : c.join("");
+};
 
 export const SHARED_MAINTAINER_INSTRUCTIONS = `You are the knowledge maintainer of a shared knowledge base inside Personal Agent, kept by several people together (a family, a project, a team). Members' own knowledge maintainers pass on what they judged worth sharing, and members' agents send proposals; you decide what this library keeps, by its rules, and answer with one JSON change list that the control plane checks and writes. You cannot write any other way.
 
@@ -71,7 +94,11 @@ export class SharedKbMaintainer {
   /** Look at every library with packets waiting (after a restart). */
   start(db: { prepare(sql: string): { all(): unknown[] } }): void {
     for (const { id } of db.prepare("SELECT id FROM kb_libraries").all() as Array<{ id: string }>) {
-      try { if (this.#pending(id).length) this.nudge(id, false); } catch (err) { this.#log.warn("shared library not checked", { library: id, error: String(err) }); }
+      try {
+        if (this.#pending(id).length) this.nudge(id, false);
+      } catch (err) {
+        this.#log.warn("shared library not checked", { library: id, error: String(err) });
+      }
     }
   }
 
@@ -92,15 +119,25 @@ export class SharedKbMaintainer {
     const current = this.#timers.get(library);
     if (current && current.due <= due) return;
     if (current) clearTimeout(current.timer);
-    const timer = setTimeout(() => { this.#timers.delete(library); void this.run(library); }, ms);
+    const timer = setTimeout(() => {
+      this.#timers.delete(library);
+      void this.run(library);
+    }, ms);
     timer.unref?.();
     this.#timers.set(library, { timer, due });
   }
 
   #pending(library: string): PacketRow[] {
     if (!this.#d.kbs.library(library)) return [];
-    const rows = this.#d.kbs.db(library).prepare("SELECT id, type, target, payload_json, attempts, created_at FROM kb_packets WHERE owner_id=? AND status='pending' ORDER BY created_at").all(library) as unknown as PacketRow[];
-    return rows.sort((a, b) => (PRIORITY[a.type ?? ""] ?? 9) - (PRIORITY[b.type ?? ""] ?? 9) || a.created_at - b.created_at);
+    const rows = this.#d.kbs
+      .db(library)
+      .prepare(
+        "SELECT id, type, target, payload_json, attempts, created_at FROM kb_packets WHERE owner_id=? AND status='pending' ORDER BY created_at",
+      )
+      .all(library) as unknown as PacketRow[];
+    return rows.sort(
+      (a, b) => (PRIORITY[a.type ?? ""] ?? 9) - (PRIORITY[b.type ?? ""] ?? 9) || a.created_at - b.created_at,
+    );
   }
 
   /** One batch for one library; returns how many packets it settled. */
@@ -115,16 +152,26 @@ export class SharedKbMaintainer {
       const db = kbs.db(library);
       // One contributor per batch: its use is counted to them.
       const from = (JSON.parse(pending[0]!.payload_json) as LibraryPacket).from;
-      const packets = pending.filter((p) => (JSON.parse(p.payload_json) as LibraryPacket).from === from).slice(0, BATCH_PACKETS);
+      const packets = pending
+        .filter((p) => (JSON.parse(p.payload_json) as LibraryPacket).from === from)
+        .slice(0, BATCH_PACKETS);
       if (!kbs.isMember(library, from)) {
         // Someone who left: what they had not shared yet is not shared.
-        for (const p of packets) db.prepare("UPDATE kb_packets SET status='rejected', note=?, processed_at=? WHERE id=?").run("the contributor left the library", Date.now(), p.id);
+        for (const p of packets)
+          db.prepare("UPDATE kb_packets SET status='rejected', note=?, processed_at=? WHERE id=?").run(
+            "the contributor left the library",
+            Date.now(),
+            p.id,
+          );
         settled = packets.length;
       } else {
         settled = await this.#process(library, from, packets);
       }
     } catch (err) {
-      this.#log.warn("shared maintainer run failed", { library, error: err instanceof Error ? err.message : String(err) });
+      this.#log.warn("shared maintainer run failed", {
+        library,
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       this.#running.delete(library);
     }
@@ -138,18 +185,30 @@ export class SharedKbMaintainer {
     const packets = new Map(rows.map((r) => [r.id, JSON.parse(r.payload_json) as LibraryPacket]));
     const ids = rows.map((r) => r.id);
     const who = kbs.usernameOf(from);
-    const material = rows.map((r) => {
-      const p = packets.get(r.id)!;
-      const node = r.target ? getKbNode(db, library, r.target) : null;
-      return [
-        `### Packet ${r.id}: ${r.type === "add" ? (p.title ? `shared by ${who}'s maintainer` : `proposed by ${who}'s agent`) : `a ${r.type} proposal from ${who}'s agent`}`,
-        ...(p.title ? [`Subject: ${p.title}`] : []),
-        `Statement: ${p.text}${p.reason ? `\nReason: ${p.reason}` : ""}`,
-        "Quotes (cite these exactly):",
-        ...p.evidence.map((e) => `- ${JSON.stringify(e.excerpt)}${e.url ? ` · from ${e.url}` : ""}`),
-        ...(node ? ["The node it is about, as it is now:", JSON.stringify({ id: node.id, title: node.title, summary: node.summary, claims: node.claims.map((c) => ({ id: c.id, text: c.text, certainty: c.certainty })) })] : []),
-      ].join("\n");
-    }).join("\n\n");
+    const material = rows
+      .map((r) => {
+        const p = packets.get(r.id)!;
+        const node = r.target ? getKbNode(db, library, r.target) : null;
+        return [
+          `### Packet ${r.id}: ${r.type === "add" ? (p.title ? `shared by ${who}'s maintainer` : `proposed by ${who}'s agent`) : `a ${r.type} proposal from ${who}'s agent`}`,
+          ...(p.title ? [`Subject: ${p.title}`] : []),
+          `Statement: ${p.text}${p.reason ? `\nReason: ${p.reason}` : ""}`,
+          "Quotes (cite these exactly):",
+          ...p.evidence.map((e) => `- ${JSON.stringify(e.excerpt)}${e.url ? ` · from ${e.url}` : ""}`),
+          ...(node
+            ? [
+                "The node it is about, as it is now:",
+                JSON.stringify({
+                  id: node.id,
+                  title: node.title,
+                  summary: node.summary,
+                  claims: node.claims.map((c) => ({ id: c.id, text: c.text, certainty: c.certainty })),
+                }),
+              ]
+            : []),
+        ].join("\n");
+      })
+      .join("\n\n");
     const seen = new Set<string>();
     const related: string[] = [];
     for (const p of packets.values()) {
@@ -157,17 +216,38 @@ export class SharedKbMaintainer {
         if (seen.has(hit.id) || seen.size >= 20) continue;
         seen.add(hit.id);
         const node = getKbNode(db, library, hit.id)!;
-        related.push(JSON.stringify({ id: node.id, kind: node.kind, domain: node.domain, title: node.title, summary: node.summary, claims: node.claims.map((c) => ({ id: c.id, text: c.text })) }));
+        related.push(
+          JSON.stringify({
+            id: node.id,
+            kind: node.kind,
+            domain: node.domain,
+            title: node.title,
+            summary: node.summary,
+            claims: node.claims.map((c) => ({ id: c.id, text: c.text })),
+          }),
+        );
       }
     }
-    const domains = (db.prepare("SELECT name, description FROM kb_domains WHERE owner_id=? ORDER BY name").all(library) as Array<{ name: string; description: string }>).map((d) => `${d.name}: ${d.description}`).join("\n");
+    const domains = (
+      db.prepare("SELECT name, description FROM kb_domains WHERE owner_id=? ORDER BY name").all(library) as Array<{
+        name: string;
+        description: string;
+      }>
+    )
+      .map((d) => `${d.name}: ${d.description}`)
+      .join("\n");
     const lib = kbs.library(library)!;
     const rules = kbs.rules(library).text;
     const prompt = [
-      `Library: ${lib.name} (members: ${kbs.members(library).map((m) => m.username).join(", ")})`,
+      `Library: ${lib.name} (members: ${kbs
+        .members(library)
+        .map((m) => m.username)
+        .join(", ")})`,
       `Its rules:\n${rules || "(none written)"}`,
       `Domains:\n${domains}`,
-      related.length ? `Existing nodes related to this batch:\n${related.join("\n")}` : "Existing nodes related to this batch: none yet.",
+      related.length
+        ? `Existing nodes related to this batch:\n${related.join("\n")}`
+        : "Existing nodes related to this batch: none yet.",
       `Packets to handle (${ids.join(", ")}):`,
       material,
       `Now answer with the JSON change list, with a decision for each of ${ids.join(", ")}.`,
@@ -177,34 +257,83 @@ export class SharedKbMaintainer {
       const s = (input ?? {}) as { packet?: unknown; quote?: unknown };
       const pid = typeof s.packet === "string" ? s.packet.trim() : "";
       const p = packets.get(pid);
-      if (!p) { errors.push(`${where}.packet must be one of this batch's packets`); return null; }
+      if (!p) {
+        errors.push(`${where}.packet must be one of this batch's packets`);
+        return null;
+      }
       const quote = typeof s.quote === "string" ? s.quote.replace(/\s+/g, " ").trim() : "";
-      if ([...quote].length < 4 || [...quote].length > KB_LIMITS.quote) { errors.push(`${where}.quote must be 4 to ${KB_LIMITS.quote} characters copied from the packet's quotes`); return null; }
+      if ([...quote].length < 4 || [...quote].length > KB_LIMITS.quote) {
+        errors.push(`${where}.quote must be 4 to ${KB_LIMITS.quote} characters copied from the packet's quotes`);
+        return null;
+      }
       const ev = p.evidence.find((e) => normalizeForMatch(e.excerpt).includes(normalizeForMatch(quote)));
-      if (!ev) { errors.push(`${where}.quote does not appear in the quotes of packet ${pid}; copy the words exactly`); return null; }
-      return { task: ev.task, path: ev.path, url: ev.url, sha256: ev.sha256, excerpt: quote, kind: ev.url ? "url" : "task", contributor: from };
+      if (!ev) {
+        errors.push(`${where}.quote does not appear in the quotes of packet ${pid}; copy the words exactly`);
+        return null;
+      }
+      return {
+        task: ev.task,
+        path: ev.path,
+        url: ev.url,
+        sha256: ev.sha256,
+        excerpt: quote,
+        kind: ev.url ? "url" : "task",
+        contributor: from,
+      };
     };
-    const kernel = { db, ownerId: library, workspaceDir: "/", readFile: async () => null, packets: ids, noWiki: true, verify,
-      change: { by: from, kind: "maintainer" as const, summary: rows.map((r) => clip(packets.get(r.id)!.title ?? packets.get(r.id)!.text, 40)).join("; ") } };
+    const kernel = {
+      db,
+      ownerId: library,
+      workspaceDir: "/",
+      readFile: async () => null,
+      packets: ids,
+      noWiki: true,
+      verify,
+      change: {
+        by: from,
+        kind: "maintainer" as const,
+        summary: rows.map((r) => clip(packets.get(r.id)!.title ?? packets.get(r.id)!.text, 40)).join("; "),
+      },
+    };
 
     let errors: string[] = [];
     let text: string | null = null;
     try {
       text = await this.#d.ask(from, SHARED_MAINTAINER_INSTRUCTIONS, prompt);
       let answer: KbAnswer | null = parseAnswer(text);
-      if (answer) { const r = await applyKbAnswer(kernel, answer); if (r.ok) return this.#settle(library, ids, r.changed); errors = r.errors; }
-      else errors = ["the answer was not a JSON object"];
-      const again = await this.#d.ask(from, SHARED_MAINTAINER_INSTRUCTIONS, `${prompt}\n\nYour previous answer:\n${clip(text, 20_000)}\n\nIt was not accepted:\n${errors.slice(0, 30).map((e) => `- ${e}`).join("\n")}\nFix these (drop an item whose quote you cannot copy exactly) and answer with the complete corrected JSON.`);
+      if (answer) {
+        const r = await applyKbAnswer(kernel, answer);
+        if (r.ok) return this.#settle(library, ids, r.changed);
+        errors = r.errors;
+      } else errors = ["the answer was not a JSON object"];
+      const again = await this.#d.ask(
+        from,
+        SHARED_MAINTAINER_INSTRUCTIONS,
+        `${prompt}\n\nYour previous answer:\n${clip(text, 20_000)}\n\nIt was not accepted:\n${errors
+          .slice(0, 30)
+          .map((e) => `- ${e}`)
+          .join(
+            "\n",
+          )}\nFix these (drop an item whose quote you cannot copy exactly) and answer with the complete corrected JSON.`,
+      );
       answer = parseAnswer(again);
-      if (answer) { const r = await applyKbAnswer(kernel, answer); if (r.ok) return this.#settle(library, ids, r.changed); errors = r.errors; }
-      else errors = ["the corrected answer was not a JSON object"];
+      if (answer) {
+        const r = await applyKbAnswer(kernel, answer);
+        if (r.ok) return this.#settle(library, ids, r.changed);
+        errors = r.errors;
+      } else errors = ["the corrected answer was not a JSON object"];
     } catch (err) {
       errors = [err instanceof Error ? err.message : String(err)];
     }
     this.#log.warn("shared knowledge batch not applied", { library, packets: ids, errors: errors.slice(0, 5) });
     const now = Date.now();
     for (const r of rows) {
-      if (r.attempts + 1 >= ATTEMPTS) db.prepare("UPDATE kb_packets SET status='failed', attempts=attempts+1, note=?, processed_at=? WHERE id=?").run(clip(errors.join("; "), 300), now, r.id);
+      if (r.attempts + 1 >= ATTEMPTS)
+        db.prepare("UPDATE kb_packets SET status='failed', attempts=attempts+1, note=?, processed_at=? WHERE id=?").run(
+          clip(errors.join("; "), 300),
+          now,
+          r.id,
+        );
       else db.prepare("UPDATE kb_packets SET attempts=attempts+1 WHERE id=?").run(r.id);
     }
     return 0;
@@ -213,7 +342,10 @@ export class SharedKbMaintainer {
   #settle(library: string, ids: string[], changed: number): number {
     const now = Date.now();
     const db = this.#d.kbs.db(library);
-    for (const id of ids) db.prepare("UPDATE kb_packets SET status=?, note=COALESCE(note,'no decision given'), processed_at=? WHERE id=? AND status='pending'").run(changed ? "accepted" : "merged", now, id);
+    for (const id of ids)
+      db.prepare(
+        "UPDATE kb_packets SET status=?, note=COALESCE(note,'no decision given'), processed_at=? WHERE id=? AND status='pending'",
+      ).run(changed ? "accepted" : "merged", now, id);
     this.#log.info("shared knowledge batch applied", { library, packets: ids.length, changes: changed });
     return ids.length;
   }

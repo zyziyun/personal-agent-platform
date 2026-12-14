@@ -12,7 +12,11 @@ const SHOT_MS = 15_000;
 
 /** The tab worth showing: one waiting for you, then one you hold, then the most recently used. */
 function pickTab(tabs: TaskTab[]): TaskTab | undefined {
-  return tabs.find((t) => t.request && t.holder === "ai") ?? tabs.find((t) => t.holder === "human") ?? [...tabs].sort((a, b) => b.lastUsed - a.lastUsed)[0];
+  return (
+    tabs.find((t) => t.request && t.holder === "ai") ??
+    tabs.find((t) => t.holder === "human") ??
+    [...tabs].sort((a, b) => b.lastUsed - a.lastUsed)[0]
+  );
 }
 
 function host(url: string): string {
@@ -62,20 +66,25 @@ export function TaskBrowser({ task, onReveal }: { task: Task; onReveal: () => vo
   // The feed summary changes the moment the agent asks for you or you take over.
   const signal = `${task.browser?.tabs ?? 0}:${task.browser?.request ?? ""}:${task.browser?.human ?? false}:${task.status}`;
 
-  const load = useCallback(async (force = false) => {
-    try {
-      const next = (await api.taskBrowser(task.id)).tabs;
-      setTabs(next);
-      const shown = pickTab(next), key = shown ? `${shown.id}\n${shown.url}\n${shown.title}` : "", now = Date.now();
-      if (force || !shot.current || shot.current.key !== key || now - shot.current.at >= SHOT_MS) {
-        shot.current = { key, at: now };
-        setShotAt(now);
-        setShotFailed(false);
+  const load = useCallback(
+    async (force = false) => {
+      try {
+        const next = (await api.taskBrowser(task.id)).tabs;
+        setTabs(next);
+        const shown = pickTab(next),
+          key = shown ? `${shown.id}\n${shown.url}\n${shown.title}` : "",
+          now = Date.now();
+        if (force || !shot.current || shot.current.key !== key || now - shot.current.at >= SHOT_MS) {
+          shot.current = { key, at: now };
+          setShotAt(now);
+          setShotFailed(false);
+        }
+      } catch {
+        // A transient failure keeps the last known state rather than flashing it away.
       }
-    } catch {
-      // A transient failure keeps the last known state rather than flashing it away.
-    }
-  }, [task.id]);
+    },
+    [task.id],
+  );
 
   useEffect(() => {
     // The feed says which tasks have tabs: the rest never ask the sandbox.
@@ -92,7 +101,9 @@ export function TaskBrowser({ task, onReveal }: { task: Task; onReveal: () => vo
   // unless the person just opened the page again and the feed has not caught up yet.
   const reopenedAt = useRef(0);
   const tabCount = task.browser?.tabs ?? 0;
-  useEffect(() => { if (!tabCount && Date.now() - reopenedAt.current > 15_000) setTabs([]); }, [tabCount]);
+  useEffect(() => {
+    if (!tabCount && Date.now() - reopenedAt.current > 15_000) setTabs([]);
+  }, [tabCount]);
 
   const reopen = async () => {
     setBusy(true);
@@ -130,27 +141,49 @@ export function TaskBrowser({ task, onReveal }: { task: Task; onReveal: () => vo
     return (
       <div className="task-browser closed" role="group" aria-label={t.browser.task.closedGroup}>
         <div className="task-browser-head">
-          <button type="button" className="task-browser-toggle" aria-expanded={expanded} aria-label={expanded ? t.browser.task.hidePreview(name) : t.browser.task.showPreview(name)} onClick={toggle}>
+          <button
+            type="button"
+            className="task-browser-toggle"
+            aria-expanded={expanded}
+            aria-label={expanded ? t.browser.task.hidePreview(name) : t.browser.task.showPreview(name)}
+            onClick={toggle}
+          >
             <span className="task-browser-state closed">{t.browser.task.closed}</span>
             <span className="task-browser-site" title={last.url}>
               {name}
               <span className="muted"> · {host(last.url)}</span>
             </span>
-            <span className="task-browser-chevron" aria-hidden="true">›</span>
+            <span className="task-browser-chevron" aria-hidden="true">
+              ›
+            </span>
           </button>
           <div className="task-actions">
-            <button type="button" className="primary tiny" disabled={busy} onClick={() => void reopen()}>{busy ? t.browser.task.opening : t.browser.task.reopen}</button>
+            <button type="button" className="primary tiny" disabled={busy} onClick={() => void reopen()}>
+              {busy ? t.browser.task.opening : t.browser.task.reopen}
+            </button>
           </div>
         </div>
-        {expanded && <>
-          <p className="task-browser-hint">{t.browser.task.closedHint}</p>
-          {last.shot && (
-            <button type="button" className="task-browser-shot" onClick={() => void reopen()} disabled={busy} aria-label={t.browser.task.reopenLabel}>
-              <img src={api.taskBrowserLastShotUrl(task.id, last.at)} alt={t.browser.task.lastShotAlt(name)} loading="lazy" />
-              <span className="task-browser-shot-badge">{t.browser.task.lastShot}</span>
-            </button>
-          )}
-        </>}
+        {expanded && (
+          <>
+            <p className="task-browser-hint">{t.browser.task.closedHint}</p>
+            {last.shot && (
+              <button
+                type="button"
+                className="task-browser-shot"
+                onClick={() => void reopen()}
+                disabled={busy}
+                aria-label={t.browser.task.reopenLabel}
+              >
+                <img
+                  src={api.taskBrowserLastShotUrl(task.id, last.at)}
+                  alt={t.browser.task.lastShotAlt(name)}
+                  loading="lazy"
+                />
+                <span className="task-browser-shot-badge">{t.browser.task.lastShot}</span>
+              </button>
+            )}
+          </>
+        )}
         {error && <p className="error tiny">{error}</p>}
       </div>
     );
@@ -184,49 +217,120 @@ export function TaskBrowser({ task, onReveal }: { task: Task; onReveal: () => vo
   return (
     <div className={`task-browser ${state}`} role="group" aria-label={t.browser.task.group(label)}>
       <div className="task-browser-head">
-        <button type="button" className="task-browser-toggle" aria-expanded={expanded} aria-label={expanded ? t.browser.task.hidePreview(place(tab.url)) : t.browser.task.showPreview(place(tab.url))} onClick={toggle}>
+        <button
+          type="button"
+          className="task-browser-toggle"
+          aria-expanded={expanded}
+          aria-label={
+            expanded ? t.browser.task.hidePreview(place(tab.url)) : t.browser.task.showPreview(place(tab.url))
+          }
+          onClick={toggle}
+        >
           <span className={`task-browser-state ${state}`}>{label}</span>
           <span className="task-browser-site" title={tab.url}>
             {place(tab.url)}
           </span>
-          {tabs.length > 1 && <span className="task-browser-count" title={t.browser.task.tabCount(tabs.length)}>{tabs.length}</span>}
-          <span className="task-browser-chevron" aria-hidden="true">›</span>
+          {tabs.length > 1 && (
+            <span className="task-browser-count" title={t.browser.task.tabCount(tabs.length)}>
+              {tabs.length}
+            </span>
+          )}
+          <span className="task-browser-chevron" aria-hidden="true">
+            ›
+          </span>
         </button>
         <div className="task-actions">
-          {waiting && <button type="button" className={signIn ? "ghost tiny" : "primary tiny"} disabled={busy} onClick={() => void control("take")}>{t.browser.task.takeOver}</button>}
-          {human && <>
-            <button type="button" className="primary tiny" disabled={busy} onClick={() => void control("release")}>{live || resumes ? t.browser.task.handBack : t.browser.task.endViewing}</button>
-            <button type="button" className="ghost tiny" onClick={() => setConsoleOpen(true)}>{t.browser.task.operate}</button>
-          </>}
-          {state === "ai" && <button type="button" className="ghost tiny" disabled={busy} onClick={() => void control("take")}>{t.browser.task.take}</button>}
-          {state === "done" && <button type="button" className="ghost tiny" disabled={busy} onClick={() => setWatching(true)}>{t.browser.task.viewInBrowser}</button>}
+          {waiting && (
+            <button
+              type="button"
+              className={signIn ? "ghost tiny" : "primary tiny"}
+              disabled={busy}
+              onClick={() => void control("take")}
+            >
+              {t.browser.task.takeOver}
+            </button>
+          )}
+          {human && (
+            <>
+              <button type="button" className="primary tiny" disabled={busy} onClick={() => void control("release")}>
+                {live || resumes ? t.browser.task.handBack : t.browser.task.endViewing}
+              </button>
+              <button type="button" className="ghost tiny" onClick={() => setConsoleOpen(true)}>
+                {t.browser.task.operate}
+              </button>
+            </>
+          )}
+          {state === "ai" && (
+            <button type="button" className="ghost tiny" disabled={busy} onClick={() => void control("take")}>
+              {t.browser.task.take}
+            </button>
+          )}
+          {state === "done" && (
+            <button type="button" className="ghost tiny" disabled={busy} onClick={() => setWatching(true)}>
+              {t.browser.task.viewInBrowser}
+            </button>
+          )}
         </div>
       </div>
       {waiting && !signIn && <p className="task-browser-reason">{tab.request!.reason}</p>}
       {/* The task ended its turn waiting for you: handing a tab back carries it on (TaskService.continueAfterHandBack). */}
       {resumes && <p className="task-browser-hint">{t.browser.task.continueHint}</p>}
-      {expanded && <>
-        {human && !resumes && <p className="task-browser-hint">{live ? t.browser.task.pausedHint : t.browser.task.endedHint}</p>}
-        {!shotFailed && (
-          <button type="button" className="task-browser-shot" onClick={() => (human ? setConsoleOpen(true) : setWatching(true))} disabled={busy} aria-label={human ? t.browser.task.operateLabel : t.browser.task.viewLabel}>
-            <img src={api.taskBrowserScreenshotUrl(task.id, tab.id, shotAt)} alt={t.browser.task.shotAlt(place(tab.url))} loading="lazy" onError={() => setShotFailed(true)} />
-          </button>
-        )}
-      </>}
+      {expanded && (
+        <>
+          {human && !resumes && (
+            <p className="task-browser-hint">{live ? t.browser.task.pausedHint : t.browser.task.endedHint}</p>
+          )}
+          {!shotFailed && (
+            <button
+              type="button"
+              className="task-browser-shot"
+              onClick={() => (human ? setConsoleOpen(true) : setWatching(true))}
+              disabled={busy}
+              aria-label={human ? t.browser.task.operateLabel : t.browser.task.viewLabel}
+            >
+              <img
+                src={api.taskBrowserScreenshotUrl(task.id, tab.id, shotAt)}
+                alt={t.browser.task.shotAlt(place(tab.url))}
+                loading="lazy"
+                onError={() => setShotFailed(true)}
+              />
+            </button>
+          )}
+        </>
+      )}
       {error && <p className="error tiny">{error}</p>}
-      <PopupPresence>{((human && consoleOpen) || (!human && watching)) && (
-        <TaskConsole
-          target={consoleTarget}
-          tab={{ ...tab, title: place(tab.url) }}
-          watching={!human}
-          label={human ? t.browser.task.consoleOperate : t.browser.task.consoleView}
-          primary={human
-            ? { label: live || resumes ? t.browser.task.handBack : t.browser.task.endViewing, busy, onClick: () => void control("release") }
-            : { label: live ? t.browser.task.manualTakeover : t.browser.task.operateThis, busy, onClick: () => void control("take") }}
-          onClose={() => { setConsoleOpen(false); setWatching(false); }}
-          onReveal={() => { setConsoleOpen(false); setWatching(false); onReveal(); }}
-        />
-      )}</PopupPresence>
+      <PopupPresence>
+        {((human && consoleOpen) || (!human && watching)) && (
+          <TaskConsole
+            target={consoleTarget}
+            tab={{ ...tab, title: place(tab.url) }}
+            watching={!human}
+            label={human ? t.browser.task.consoleOperate : t.browser.task.consoleView}
+            primary={
+              human
+                ? {
+                    label: live || resumes ? t.browser.task.handBack : t.browser.task.endViewing,
+                    busy,
+                    onClick: () => void control("release"),
+                  }
+                : {
+                    label: live ? t.browser.task.manualTakeover : t.browser.task.operateThis,
+                    busy,
+                    onClick: () => void control("take"),
+                  }
+            }
+            onClose={() => {
+              setConsoleOpen(false);
+              setWatching(false);
+            }}
+            onReveal={() => {
+              setConsoleOpen(false);
+              setWatching(false);
+              onReveal();
+            }}
+          />
+        )}
+      </PopupPresence>
     </div>
   );
 }

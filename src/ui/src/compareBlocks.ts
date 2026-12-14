@@ -29,7 +29,9 @@ const FENCE = /^```(?:compare|before-after)[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/
 const MAX_ITEMS = 60;
 
 const image = (value: unknown): string | null =>
-  typeof value === "string" && isWorkspaceFilePath(value.trim()) && workspaceFileKind(value.trim()) === "image" ? value.trim() : null;
+  typeof value === "string" && isWorkspaceFilePath(value.trim()) && workspaceFileKind(value.trim()) === "image"
+    ? value.trim()
+    : null;
 
 const line = (value: unknown, max: number): string | null =>
   typeof value === "string" && value.trim() ? [...value.trim().replace(/\s+/g, " ")].slice(0, max).join("") : null;
@@ -41,14 +43,19 @@ export function parseCompare(raw: string): CompareItem[] | null {
   } catch {
     return null;
   }
-  const list = Array.isArray(data) ? data
-    : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items
-      : data && typeof data === "object" ? [data] : [];
+  const list = Array.isArray(data)
+    ? data
+    : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items)
+      ? (data as { items: unknown[] }).items
+      : data && typeof data === "object"
+        ? [data]
+        : [];
   const items: CompareItem[] = [];
   for (const entry of list.slice(0, MAX_ITEMS)) {
     if (!entry || typeof entry !== "object") continue;
     const r = entry as Record<string, unknown>;
-    const before = image(r.before ?? r.original), after = image(r.after ?? r.result ?? r.edited);
+    const before = image(r.before ?? r.original),
+      after = image(r.after ?? r.result ?? r.edited);
     if (!before || !after) continue;
     items.push({ before, after, title: line(r.title, 40), note: line(r.note, 120) });
   }

@@ -40,13 +40,23 @@ beforeEach(async () => {
   // The phone runtime as the Mac app installs it, with the fakes in place of mobile-mcp and chrome-devtools-mcp.
   const entry = (rel: string, fixture: string) => {
     fs.mkdirSync(path.dirname(path.join(dir, "runtime/mobile-mcp/node_modules", rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, "runtime/mobile-mcp/node_modules", rel), `import ${JSON.stringify(path.join(FIXTURES, fixture))};\n`);
+    fs.writeFileSync(
+      path.join(dir, "runtime/mobile-mcp/node_modules", rel),
+      `import ${JSON.stringify(path.join(FIXTURES, fixture))};\n`,
+    );
   };
   entry("@mobilenext/mobile-mcp/lib/index.js", "fake-mobile-mcp.mjs");
   entry("chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js", "fake-devtools-mcp.mjs");
-  fs.writeFileSync(path.join(dir, "adb"), `#!/bin/sh\nexec "${process.execPath}" "${path.join(FIXTURES, "fake-adb.mjs")}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(
+    path.join(dir, "adb"),
+    `#!/bin/sh\nexec "${process.execPath}" "${path.join(FIXTURES, "fake-adb.mjs")}" "$@"\n`,
+    { mode: 0o755 },
+  );
   // Never the bridge's real tmux server (socket personal-agent): the same name, in a directory of the test's own.
-  if (tmux) fs.writeFileSync(path.join(dir, "tmux"), `#!/bin/sh\nTMUX_TMPDIR="${tmuxDir}" exec "${tmux}" "$@"\n`, { mode: 0o755 });
+  if (tmux)
+    fs.writeFileSync(path.join(dir, "tmux"), `#!/bin/sh\nTMUX_TMPDIR="${tmuxDir}" exec "${tmux}" "$@"\n`, {
+      mode: 0o755,
+    });
   plug([S23]);
 });
 
@@ -65,7 +75,10 @@ function plug(phones: Array<{ serial: string; model: string; name: string }>) {
 /** Chrome installed on the Mac (or not). */
 function chrome(installed: boolean) {
   const file = path.join(dir, "chrome");
-  if (installed) fs.writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${path.join(FIXTURES, "fake-chrome.mjs")}" "$@"\n`, { mode: 0o755 });
+  if (installed)
+    fs.writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${path.join(FIXTURES, "fake-chrome.mjs")}" "$@"\n`, {
+      mode: 0o755,
+    });
   else fs.rmSync(file, { force: true });
 }
 
@@ -99,26 +112,51 @@ function bridge(token: string, shell = false) {
 
 function stop(proc: ChildProcess): Promise<void> {
   if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
-  return new Promise((resolve) => { proc.once("exit", () => resolve()); proc.kill("SIGTERM"); });
+  return new Promise((resolve) => {
+    proc.once("exit", () => resolve());
+    proc.kill("SIGTERM");
+  });
 }
 
 /** A Mac app from before protocol 1 on the same link: no manifest, its phone from /status. */
 function oldBridge(token: string) {
-  const ws = new WebSocket(world.url, { headers: { authorization: `Bearer ${token}`, "x-pa-device-name": encodeURIComponent("Alice's MacBook") } });
+  const ws = new WebSocket(world.url, {
+    headers: { authorization: `Bearer ${token}`, "x-pa-device-name": encodeURIComponent("Alice's MacBook") },
+  });
   ws.on("message", (data) => {
     const msg = JSON.parse(data.toString()) as { t: string; id: number; path: string };
     if (msg.t !== "req") return;
-    const answer = msg.path === "/status" ? { status: 200, body: { device: { serial: S23.serial, model: S23.model, name: S23.name } } }
-      : msg.path === "/shell/status" ? { status: 200, body: { enabled: false, tmux: true } }
-      : { status: 404, body: {} };
-    ws.send(JSON.stringify({ t: "res", id: msg.id, status: answer.status, headers: { "content-type": "application/json" }, body: Buffer.from(JSON.stringify(answer.body)).toString("base64") }));
+    const answer =
+      msg.path === "/status"
+        ? { status: 200, body: { device: { serial: S23.serial, model: S23.model, name: S23.name } } }
+        : msg.path === "/shell/status"
+          ? { status: 200, body: { enabled: false, tmux: true } }
+          : { status: 404, body: {} };
+    ws.send(
+      JSON.stringify({
+        t: "res",
+        id: msg.id,
+        status: answer.status,
+        headers: { "content-type": "application/json" },
+        body: Buffer.from(JSON.stringify(answer.body)).toString("base64"),
+      }),
+    );
   });
   world.devices.push(ws);
   return ws;
 }
 
 const mobileCalls = () => {
-  try { return fs.readFileSync(path.join(dir, "mobile.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as [string, Record<string, unknown>]); } catch { return []; }
+  try {
+    return fs
+      .readFileSync(path.join(dir, "mobile.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as [string, Record<string, unknown>]);
+  } catch {
+    return [];
+  }
 };
 
 async function aliceWithMac() {
@@ -132,9 +170,16 @@ const envs = async (agent: ReturnType<typeof world.executor>) => (await agent.li
 
 describe("the Mac app's bridge speaks protocol 1", () => {
   it("ships in the Mac app with every module it imports", () => {
-    const resources = (JSON.parse(fs.readFileSync(path.join(ROOT, "src/ui/tauri/src-tauri/tauri.macos.conf.json"), "utf8")) as { bundle: { resources: Record<string, string> } }).bundle.resources;
+    const resources = (
+      JSON.parse(fs.readFileSync(path.join(ROOT, "src/ui/tauri/src-tauri/tauri.macos.conf.json"), "utf8")) as {
+        bundle: { resources: Record<string, string> };
+      }
+    ).bundle.resources;
     const bundled = new Set(Object.values(resources));
-    const local = (file: string) => [...fs.readFileSync(path.join(ROOT, "bin", file), "utf8").matchAll(/^import .* from "\.\/([^"]+)";$/gm)].map((m) => m[1]!);
+    const local = (file: string) =>
+      [...fs.readFileSync(path.join(ROOT, "bin", file), "utf8").matchAll(/^import .* from "\.\/([^"]+)";$/gm)].map(
+        (m) => m[1]!,
+      );
     const needed = new Set(["phone-bridge.mjs"]);
     for (const file of needed) for (const dep of local(file)) needed.add(dep);
     for (const file of needed) expect(bundled).toContain(`phone/${file}`);
@@ -144,13 +189,19 @@ describe("the Mac app's bridge speaks protocol 1", () => {
     const { alice, agent, token } = await aliceWithMac();
     // The same Mac and phone read through the old adapter first.
     const old = oldBridge(token);
-    const before = await waitFor(async () => { const l = await envs(agent); return l.filter((e) => e.online).length === 3 && l; });
+    const before = await waitFor(async () => {
+      const l = await envs(agent);
+      return l.filter((e) => e.online).length === 3 && l;
+    });
     old.close();
     await waitFor(async () => (await envs(agent)).every((e) => e.kind === "sandbox" || !e.online) || undefined);
 
     chrome(false);
     bridge(token);
-    const listed = await waitFor(async () => { const l = await envs(agent); return l.filter((e) => e.online).length === 3 && l; }, CHANGE_MS);
+    const listed = await waitFor(async () => {
+      const l = await envs(agent);
+      return l.filter((e) => e.online).length === 3 && l;
+    }, CHANGE_MS);
     const mac = listed.find((e) => e.kind === "mac")!;
     const phone = listed.find((e) => e.kind === "android")!;
     // Updating the app keeps both ids: one environment each, not a second one beside the old.
@@ -181,7 +232,10 @@ describe("the Mac app's bridge speaks protocol 1", () => {
 
     // Chrome installed: the Mac says so at once, and the agent browses in it.
     chrome(true);
-    await waitFor(async () => (await envs(agent)).find((e) => e.id === mac.id)?.capabilities.includes("browser") || undefined, CHANGE_MS);
+    await waitFor(
+      async () => (await envs(agent)).find((e) => e.id === mac.id)?.capabilities.includes("browser") || undefined,
+      CHANGE_MS,
+    );
     const opened = await agent.call("browser_open", { env: mac.id, url: "https://example.com/" });
     expect(opened.isError).toBeUndefined();
     expect(JSON.parse(agent.text(opened))).toMatchObject({ page: expect.any(Number) });
@@ -200,34 +254,54 @@ describe("the Mac app's bridge speaks protocol 1", () => {
     bridge(token);
     await waitFor(async () => (await envs(agent)).filter((e) => e.online).length === 3 || undefined, CHANGE_MS);
     plug([S23, PIXEL]);
-    const two = await waitFor(async () => { const l = (await envs(agent)).filter((e) => e.kind === "android" && e.online); return l.length === 2 && l; }, CHANGE_MS);
+    const two = await waitFor(async () => {
+      const l = (await envs(agent)).filter((e) => e.kind === "android" && e.online);
+      return l.length === 2 && l;
+    }, CHANGE_MS);
     // A phone without a name of its own is called by its model.
     expect(two.map((e) => e.name).sort()).toEqual(["Galaxy S23", "Pixel 8"]);
     plug([PIXEL]);
     const gone = two.find((e) => e.name === "Galaxy S23")!;
-    await waitFor(async () => (await envs(agent)).find((e) => e.id === gone.id)?.online === false || undefined, CHANGE_MS);
+    await waitFor(
+      async () => (await envs(agent)).find((e) => e.id === gone.id)?.online === false || undefined,
+      CHANGE_MS,
+    );
     const out = await agent.call("screen_tap", { env: gone.id, x: 1, y: 1 });
     expect(out.isError).toBe(true);
     expect(agent.text(out)).toMatch(/not reachable/);
   }, 90_000);
 
-  it.skipIf(!tmux)("runs the task's commands in its own shell once the person turned the terminal on, and keeps the old endpoints", async () => {
-    const { alice, agent, token } = await aliceWithMac();
-    bridge(token, true);
-    const mac = await waitFor(async () => (await envs(agent)).find((e) => e.kind === "mac" && e.online && e.capabilities.includes("shell")), CHANGE_MS);
-    const ran = await agent.call("shell_bash", { env: mac.id, command: "cd /tmp && export GREETING=hi && echo $GREETING" });
-    expect(ran.isError).toBeUndefined();
-    expect(agent.text(ran)).toMatch(/hi/);
-    // The same task, the same shell: its directory and variables stay.
-    expect(agent.text(await agent.call("shell_bash", { env: mac.id, command: "echo $GREETING in $(pwd)" }))).toMatch(/hi in (\/private)?\/tmp/);
-    await agent.call("shell_write", { env: mac.id, path: "~/note.txt", content: "one\n" });
-    await agent.call("shell_edit", { env: mac.id, path: "~/note.txt", old_text: "one", new_text: "two" });
-    expect(fs.readFileSync(path.join(dir, "home/note.txt"), "utf8")).toBe("two\n");
+  it.skipIf(!tmux)(
+    "runs the task's commands in its own shell once the person turned the terminal on, and keeps the old endpoints",
+    async () => {
+      const { alice, agent, token } = await aliceWithMac();
+      bridge(token, true);
+      const mac = await waitFor(
+        async () => (await envs(agent)).find((e) => e.kind === "mac" && e.online && e.capabilities.includes("shell")),
+        CHANGE_MS,
+      );
+      const ran = await agent.call("shell_bash", {
+        env: mac.id,
+        command: "cd /tmp && export GREETING=hi && echo $GREETING",
+      });
+      expect(ran.isError).toBeUndefined();
+      expect(agent.text(ran)).toMatch(/hi/);
+      // The same task, the same shell: its directory and variables stay.
+      expect(agent.text(await agent.call("shell_bash", { env: mac.id, command: "echo $GREETING in $(pwd)" }))).toMatch(
+        /hi in (\/private)?\/tmp/,
+      );
+      await agent.call("shell_write", { env: mac.id, path: "~/note.txt", content: "one\n" });
+      await agent.call("shell_edit", { env: mac.id, path: "~/note.txt", old_text: "one", new_text: "two" });
+      expect(fs.readFileSync(path.join(dir, "home/note.txt"), "utf8")).toBe("two\n");
 
-    // An old control plane (or one with the environments off) still reaches what it did.
-    const tunnel = world.links.tunnelFor(alice.id)!;
-    const status = JSON.parse((await tunnel.request("GET", "/status", { timeoutMs: 15_000 })).body.toString("utf8"));
-    expect(status.device).toMatchObject({ serial: S23.serial, name: "Galaxy S23" });
-    expect(JSON.parse((await tunnel.request("GET", "/shell/status", { timeoutMs: 15_000 })).body.toString("utf8"))).toEqual({ enabled: true, tmux: true });
-  }, 90_000);
+      // An old control plane (or one with the environments off) still reaches what it did.
+      const tunnel = world.links.tunnelFor(alice.id)!;
+      const status = JSON.parse((await tunnel.request("GET", "/status", { timeoutMs: 15_000 })).body.toString("utf8"));
+      expect(status.device).toMatchObject({ serial: S23.serial, name: "Galaxy S23" });
+      expect(
+        JSON.parse((await tunnel.request("GET", "/shell/status", { timeoutMs: 15_000 })).body.toString("utf8")),
+      ).toEqual({ enabled: true, tmux: true });
+    },
+    90_000,
+  );
 });

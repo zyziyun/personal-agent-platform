@@ -13,12 +13,18 @@ describe("video links in a message", () => {
     ].join("\n\n");
     expect(extractVideoLinks(md)).toEqual([
       {
-        key: "youtube:aircAruvnKk", provider: "youtube", url: "https://www.youtube.com/watch?v=aircAruvnKk&t=1m30s", title: "3Blue1Brown 讲神经网络",
+        key: "youtube:aircAruvnKk",
+        provider: "youtube",
+        url: "https://www.youtube.com/watch?v=aircAruvnKk&t=1m30s",
+        title: "3Blue1Brown 讲神经网络",
         embed: "https://www.youtube-nocookie.com/embed/aircAruvnKk?rel=0&playsinline=1&start=90",
         page: "https://www.youtube.com/watch?v=aircAruvnKk&t=90s",
       },
       {
-        key: "bilibili:BV1bx411c7ux:2", provider: "bilibili", url: "https://www.bilibili.com/video/BV1bx411c7ux/?p=2&t=45", title: null,
+        key: "bilibili:BV1bx411c7ux:2",
+        provider: "bilibili",
+        url: "https://www.bilibili.com/video/BV1bx411c7ux/?p=2&t=45",
+        title: null,
         embed: "https://player.bilibili.com/player.html?bvid=BV1bx411c7ux&page=2&autoplay=0&high_quality=1&t=45",
         page: "https://www.bilibili.com/video/BV1bx411c7ux/?p=2&t=45",
       },
@@ -26,13 +32,25 @@ describe("video links in a message", () => {
   });
 
   it("reads every YouTube address shape and Bilibili av numbers", () => {
-    for (const href of ["https://youtu.be/aircAruvnKk?si=x", "https://m.youtube.com/watch?v=aircAruvnKk", "https://www.youtube.com/shorts/aircAruvnKk", "https://www.youtube.com/embed/aircAruvnKk", "https://www.youtube.com/live/aircAruvnKk?feature=share"]) {
+    for (const href of [
+      "https://youtu.be/aircAruvnKk?si=x",
+      "https://m.youtube.com/watch?v=aircAruvnKk",
+      "https://www.youtube.com/shorts/aircAruvnKk",
+      "https://www.youtube.com/embed/aircAruvnKk",
+      "https://www.youtube.com/live/aircAruvnKk?feature=share",
+    ]) {
       expect(parseVideoUrl(href)?.key, href).toBe("youtube:aircAruvnKk");
     }
-    expect(parseVideoUrl("https://m.bilibili.com/video/av170001")?.embed).toBe("https://player.bilibili.com/player.html?aid=170001&page=1&autoplay=0&high_quality=1");
-    expect(parseVideoUrl("https://m.bilibili.com/video/av170001")?.page).toBe("https://www.bilibili.com/video/av170001/");
+    expect(parseVideoUrl("https://m.bilibili.com/video/av170001")?.embed).toBe(
+      "https://player.bilibili.com/player.html?aid=170001&page=1&autoplay=0&high_quality=1",
+    );
+    expect(parseVideoUrl("https://m.bilibili.com/video/av170001")?.page).toBe(
+      "https://www.bilibili.com/video/av170001/",
+    );
     // A short opens as its watch page.
-    expect(parseVideoUrl("https://www.youtube.com/shorts/aircAruvnKk")?.page).toBe("https://www.youtube.com/watch?v=aircAruvnKk");
+    expect(parseVideoUrl("https://www.youtube.com/shorts/aircAruvnKk")?.page).toBe(
+      "https://www.youtube.com/watch?v=aircAruvnKk",
+    );
   });
 
   it("refuses anything that is not one video, and never carries the link into the player address", () => {
@@ -49,7 +67,9 @@ describe("video links in a message", () => {
     ]) {
       expect(parseVideoUrl(href), href).toBeNull();
     }
-    expect(parseVideoUrl("https://www.youtube.com/watch?v=aircAruvnKk&t=<script>")?.embed).toBe("https://www.youtube-nocookie.com/embed/aircAruvnKk?rel=0&playsinline=1");
+    expect(parseVideoUrl("https://www.youtube.com/watch?v=aircAruvnKk&t=<script>")?.embed).toBe(
+      "https://www.youtube-nocookie.com/embed/aircAruvnKk?rel=0&playsinline=1",
+    );
   });
 
   it("plays at most a few videos per message", () => {
@@ -58,9 +78,25 @@ describe("video links in a message", () => {
   });
 
   it("opens videos outside the page on phones and tablets only", () => {
-    expect(opensVideosOutside("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")).toBe(true);
-    expect(opensVideosOutside("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36")).toBe(true);
-    expect(opensVideosOutside("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1")).toBe(true);
-    expect(opensVideosOutside("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0 Safari/537.36")).toBe(false);
+    expect(
+      opensVideosOutside(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe(true);
+    expect(
+      opensVideosOutside(
+        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36",
+      ),
+    ).toBe(true);
+    expect(
+      opensVideosOutside(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe(true);
+    expect(
+      opensVideosOutside(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0 Safari/537.36",
+      ),
+    ).toBe(false);
   });
 });

@@ -10,7 +10,9 @@ import { Logger } from "../../src/common/logger.js";
 import { testConfig } from "../helpers/harness.js";
 
 const dirs: string[] = [];
-afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 const config = (extra: Record<string, string> = {}) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "owner-idle-"));
   dirs.push(dir);
@@ -22,11 +24,32 @@ describe("owner sandbox idle stopping", () => {
     const calls: string[] = [];
     const cfg = config();
     const ctx = {
-      cfg: { ...cfg, browser: { ...cfg.browser, enabled: false }, sandbox: { ...cfg.sandbox, autostart: true, releaseWhenIdle } },
+      cfg: {
+        ...cfg,
+        browser: { ...cfg.browser, enabled: false },
+        sandbox: { ...cfg.sandbox, autostart: true, releaseWhenIdle },
+      },
       log: new Logger("error", undefined, false),
-      container: { inspect: async () => { calls.push("inspect"); return state; } },
-      agent: { init: async (o?: { cold?: boolean }) => { calls.push(o?.cold ? "agent.init cold" : "agent.init"); }, setSandboxGate: () => { calls.push("gate"); } },
-      tasks: { init: () => { calls.push("tasks.init"); }, setSandboxWake: () => {} },
+      container: {
+        inspect: async () => {
+          calls.push("inspect");
+          return state;
+        },
+      },
+      agent: {
+        init: async (o?: { cold?: boolean }) => {
+          calls.push(o?.cold ? "agent.init cold" : "agent.init");
+        },
+        setSandboxGate: () => {
+          calls.push("gate");
+        },
+      },
+      tasks: {
+        init: () => {
+          calls.push("tasks.init");
+        },
+        setSandboxWake: () => {},
+      },
     } as unknown as AppContext;
     return { ctx, calls };
   };
@@ -45,7 +68,10 @@ describe("owner sandbox idle stopping", () => {
   });
 
   it("starts as before when the container is running, missing, or idle stopping is off", async () => {
-    for (const state of [{ exists: true, running: true }, { exists: false, running: false }]) {
+    for (const state of [
+      { exists: true, running: true },
+      { exists: false, running: false },
+    ]) {
       const up = owner(state);
       expect(await initOwnerRuntime(up.ctx)).toBeNull();
       expect(up.calls).toEqual(["inspect", "agent.init", "tasks.init"]);
@@ -61,7 +87,9 @@ describe("owner sandbox idle stopping", () => {
     const ensured: (number[] | undefined)[] = [];
     const node = {
       inspect: async () => state,
-      peerPorts: async (_name: string, ports: number[]) => { applied.push([...ports]); },
+      peerPorts: async (_name: string, ports: number[]) => {
+        applied.push([...ports]);
+      },
       ensure: async (_name: string, req: { spec: { peerPorts?: number[] } }) => {
         ensured.push(req.spec.peerPorts);
         state.running = true;
@@ -70,13 +98,20 @@ describe("owner sandbox idle stopping", () => {
       },
     } as unknown as SandboxNode;
     const container = new SandboxContainer(config(), new Logger("error", undefined, false), node);
-    Object.assign(container, { ensureCodexCli: async () => {}, seedWorkspace: async () => {}, waitSurfaces: async () => {} });
+    Object.assign(container, {
+      ensureCodexCli: async () => {},
+      seedWorkspace: async () => {},
+      waitSurfaces: async () => {},
+    });
     await container.protectMemberPorts([19081, 19082]);
     expect(applied).toEqual([]);
     await container.ensureRunning();
     expect(ensured).toEqual([[19081, 19082]]);
     // Applied inside the running container by the call itself, and once more after start covering all three.
-    expect(applied).toEqual([[19081, 19082, 19083], [19081, 19082, 19083]]);
+    expect(applied).toEqual([
+      [19081, 19082, 19083],
+      [19081, 19082, 19083],
+    ]);
     await container.protectMemberPorts([19084]);
     expect(applied.at(-1)).toEqual([19081, 19082, 19083, 19084]);
   });

@@ -19,14 +19,25 @@ afterAll(() => {
   if (patched) fs.rmSync(patched, { recursive: true, force: true });
 });
 
-it.skipIf(!hasChromium)("fails a read of a page that crashed before anything read it, instead of spinning forever", async () => {
-  // Unpatched, this child never prints: its event loop spins until the timeout kills it
-  // (with SIGKILL: a spinning loop never runs Playwright's SIGTERM handler).
-  const out = await new Promise<string>((resolve) => {
-    execFile(process.execPath, [FIXTURE, patched], { timeout: 30_000, killSignal: "SIGKILL", cwd: path.resolve(import.meta.dirname, "../..") }, (_err, stdout) => resolve(stdout));
-  });
-  expect(JSON.parse(out.trim().split("\n").pop() || "{}")).toEqual({ result: expect.stringMatching(/^error: .*closed/) });
-}, 40_000);
+it.skipIf(!hasChromium)(
+  "fails a read of a page that crashed before anything read it, instead of spinning forever",
+  async () => {
+    // Unpatched, this child never prints: its event loop spins until the timeout kills it
+    // (with SIGKILL: a spinning loop never runs Playwright's SIGTERM handler).
+    const out = await new Promise<string>((resolve) => {
+      execFile(
+        process.execPath,
+        [FIXTURE, patched],
+        { timeout: 30_000, killSignal: "SIGKILL", cwd: path.resolve(import.meta.dirname, "../..") },
+        (_err, stdout) => resolve(stdout),
+      );
+    });
+    expect(JSON.parse(out.trim().split("\n").pop() || "{}")).toEqual({
+      result: expect.stringMatching(/^error: .*closed/),
+    });
+  },
+  40_000,
+);
 
 it("is idempotent and refuses a patchright-core it does not fit", async () => {
   const patch = await patchFn();
@@ -53,13 +64,21 @@ it("packs a tarball the sandbox user can load after root extracts it", async () 
     const tarball = path.join(dir, "patchright-core.tgz");
     pack(path.dirname(createRequire(import.meta.url).resolve("patchright-core/package.json")), tarball);
     // The root entry's mode becomes the extracted directory's mode (a 0700 one locked the tab server out).
-    const listing = await new Promise<string>((resolve, reject) => execFile("tar", ["-tvzf", tarball], { maxBuffer: 64 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(out))));
+    const listing = await new Promise<string>((resolve, reject) =>
+      execFile("tar", ["-tvzf", tarball], { maxBuffer: 64 * 1024 * 1024 }, (err, out) =>
+        err ? reject(err) : resolve(out),
+      ),
+    );
     const root = listing.split("\n").find((line) => / \.\/?$/.test(line))!;
     expect(root.slice(0, 10)).toBe("drwxr-xr-x");
     const out = path.join(dir, "out");
     fs.mkdirSync(out);
-    await new Promise<void>((resolve, reject) => execFile("tar", ["-xzf", tarball, "-C", out], (err) => (err ? reject(err) : resolve())));
-    expect(fs.readFileSync(path.join(out, "lib", "coreBundle.js"), "utf8").match(/pa: fail on a dead session/g)).toHaveLength(2);
+    await new Promise<void>((resolve, reject) =>
+      execFile("tar", ["-xzf", tarball, "-C", out], (err) => (err ? reject(err) : resolve())),
+    );
+    expect(
+      fs.readFileSync(path.join(out, "lib", "coreBundle.js"), "utf8").match(/pa: fail on a dead session/g),
+    ).toHaveLength(2);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

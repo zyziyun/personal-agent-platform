@@ -13,7 +13,14 @@ const SNAPSHOT_REFRESH_MS = 10_000;
 /** A wall-clock time in the house's zone (the server's), not the viewer's. */
 function clock(ms: number, timeZone: string, withDate: boolean): string {
   try {
-    return new Intl.DateTimeFormat(locale, { timeZone, hour12: false, ...(withDate ? { month: "numeric", day: "numeric" } : {}), hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(ms);
+    return new Intl.DateTimeFormat(locale, {
+      timeZone,
+      hour12: false,
+      ...(withDate ? { month: "numeric", day: "numeric" } : {}),
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).format(ms);
   } catch {
     return new Date(ms).toLocaleTimeString(locale);
   }
@@ -22,7 +29,10 @@ function clock(ms: number, timeZone: string, withDate: boolean): string {
 /** The same moment as a file name stamp: 2026-11-12_16-54-00. */
 function stamp(ms: number, timeZone: string): string {
   try {
-    return new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short", timeStyle: "medium" }).format(ms).replace(" ", "_").replace(/:/g, "-");
+    return new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short", timeStyle: "medium" })
+      .format(ms)
+      .replace(" ", "_")
+      .replace(/:/g, "-");
   } catch {
     return String(ms);
   }
@@ -32,7 +42,8 @@ function stamp(ms: number, timeZone: string): string {
 const SAVE_SECONDS = 60;
 
 function messageOf(err: unknown): string {
-  if (err instanceof ApiError && err.status === 404 && err.code === "camera_unavailable") return t.cards.camera.noAccess;
+  if (err instanceof ApiError && err.status === 404 && err.code === "camera_unavailable")
+    return t.cards.camera.noAccess;
   return err instanceof Error && err.message ? err.message : t.cards.camera.unavailable;
 }
 
@@ -43,13 +54,24 @@ function messageOf(err: unknown): string {
  * Assistant's low-latency playlists (DEMUXER_ERROR_COULD_NOT_PARSE).
  * `startAt` is for a recording: where in it to begin, in seconds.
  */
-async function attachHls(video: HTMLVideoElement, url: string, onFatal: () => void, startAt?: number): Promise<() => void> {
+async function attachHls(
+  video: HTMLVideoElement,
+  url: string,
+  onFatal: () => void,
+  startAt?: number,
+): Promise<() => void> {
   const native = Boolean(video.canPlayType("application/vnd.apple.mpegurl"));
   const playNatively = () => {
-    const seek = () => { if (startAt) video.currentTime = startAt; };
+    const seek = () => {
+      if (startAt) video.currentTime = startAt;
+    };
     video.addEventListener("loadedmetadata", seek, { once: true });
     video.src = url;
-    return () => { video.removeEventListener("loadedmetadata", seek); video.removeAttribute("src"); video.load(); };
+    return () => {
+      video.removeEventListener("loadedmetadata", seek);
+      video.removeAttribute("src");
+      video.load();
+    };
   };
   if (native && navigator.vendor.startsWith("Apple")) return playNatively();
   const { default: Hls } = await import("hls.js");
@@ -57,8 +79,18 @@ async function attachHls(video: HTMLVideoElement, url: string, onFatal: () => vo
     if (native) return playNatively();
     throw new Error(t.cards.camera.unsupported);
   }
-  const hls = new Hls({ enableWorker: false, lowLatencyMode: startAt === undefined, backBufferLength: 30, ...(startAt === undefined ? {} : { startPosition: startAt }), xhrSetup: (xhr) => { xhr.withCredentials = Boolean(API_BASE); } });
-  hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) onFatal(); });
+  const hls = new Hls({
+    enableWorker: false,
+    lowLatencyMode: startAt === undefined,
+    backBufferLength: 30,
+    ...(startAt === undefined ? {} : { startPosition: startAt }),
+    xhrSetup: (xhr) => {
+      xhr.withCredentials = Boolean(API_BASE);
+    },
+  });
+  hls.on(Hls.Events.ERROR, (_e, data) => {
+    if (data.fatal) onFatal();
+  });
   hls.loadSource(url);
   hls.attachMedia(video);
   return () => hls.destroy();
@@ -68,13 +100,23 @@ async function attachHls(video: HTMLVideoElement, url: string, onFatal: () => vo
 const LIVE_START_TIMEOUT_MS = 45_000;
 
 /** Live video. The snapshot stays on screen until the first frame, so the card is never a black box while the stream starts. */
-function LiveVideo({ entity, poster, onError }: { entity: string; poster: string; onError: (message: string) => void }) {
+function LiveVideo({
+  entity,
+  poster,
+  onError,
+}: {
+  entity: string;
+  poster: string;
+  onError: (message: string) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     let detach: (() => void) | null = null;
     let live = true;
     const el = video.current;
-    const giveUp = setTimeout(() => { if (live) onError(t.cards.camera.dropped); }, LIVE_START_TIMEOUT_MS);
+    const giveUp = setTimeout(() => {
+      if (live) onError(t.cards.camera.dropped);
+    }, LIVE_START_TIMEOUT_MS);
     const started = () => clearTimeout(giveUp);
     el?.addEventListener("playing", started);
     void (async () => {
@@ -88,10 +130,27 @@ function LiveVideo({ entity, poster, onError }: { entity: string; poster: string
         if (live) onError(messageOf(err));
       }
     })();
-    return () => { live = false; clearTimeout(giveUp); el?.removeEventListener("playing", started); detach?.(); };
+    return () => {
+      live = false;
+      clearTimeout(giveUp);
+      el?.removeEventListener("playing", started);
+      detach?.();
+    };
   }, [entity, onError]);
   // The element's own error is the only failure signal where the browser plays HLS itself (Safari, iOS).
-  return <video ref={video} className="camera-media" poster={poster} muted autoPlay playsInline controls crossOrigin={API_BASE ? "use-credentials" : undefined} onError={() => onError(t.cards.camera.dropped)} />;
+  return (
+    <video
+      ref={video}
+      className="camera-media"
+      poster={poster}
+      muted
+      autoPlay
+      playsInline
+      controls
+      crossOrigin={API_BASE ? "use-credentials" : undefined}
+      onError={() => onError(t.cards.camera.dropped)}
+    />
+  );
 }
 
 /**
@@ -99,7 +158,17 @@ function LiveVideo({ entity, poster, onError }: { entity: string; poster: string
  * stands in. It then plays the piece's playlist, which reaches the moment without reading the piece from its
  * start; a piece without one (still being written) plays as the bare file.
  */
-function PlaybackVideo({ entity, at, onTime, onError }: { entity: string; at: string; onTime: (ms: number) => void; onError: (message: string) => void }) {
+function PlaybackVideo({
+  entity,
+  at,
+  onTime,
+  onError,
+}: {
+  entity: string;
+  at: string;
+  onTime: (ms: number) => void;
+  onError: (message: string) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [piece, setPiece] = useState<Playback | null>(null);
   const [started, setStarted] = useState(false);
@@ -107,10 +176,21 @@ function PlaybackVideo({ entity, at, onTime, onError }: { entity: string; at: st
   const [still, setStill] = useState(true);
   useEffect(() => {
     let live = true;
-    api.cameraPlayback(entity, at).then((p) => { if (live) setPiece(p); }, (err) => { if (live) onError(messageOf(err)); });
-    return () => { live = false; };
+    api.cameraPlayback(entity, at).then(
+      (p) => {
+        if (live) setPiece(p);
+      },
+      (err) => {
+        if (live) onError(messageOf(err));
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [entity, at, onError]);
-  useEffect(() => { if (piece) onTime(piece.start + piece.offset * 1000); }, [piece, onTime]);
+  useEffect(() => {
+    if (piece) onTime(piece.start + piece.offset * 1000);
+  }, [piece, onTime]);
   useEffect(() => {
     const el = video.current;
     if (!started || !piece || !el) return;
@@ -120,30 +200,63 @@ function PlaybackVideo({ entity, at, onTime, onError }: { entity: string; at: st
     const plain = () => {
       el.src = `${apiUrl(piece.url)}#t=${piece.offset.toFixed(1)}`;
       play();
-      return () => { el.removeAttribute("src"); el.load(); };
+      return () => {
+        el.removeAttribute("src");
+        el.load();
+      };
     };
     if (!piece.hls) detach = plain();
     else {
       void attachHls(el, apiUrl(piece.hls), () => onError(t.cards.camera.recordingGone), piece.offset).then(
-        (d) => { if (live) { detach = d; play(); } else d(); },
-        () => { if (live) detach = plain(); },
+        (d) => {
+          if (live) {
+            detach = d;
+            play();
+          } else d();
+        },
+        () => {
+          if (live) detach = plain();
+        },
       );
     }
-    return () => { live = false; detach?.(); };
+    return () => {
+      live = false;
+      detach?.();
+    };
   }, [started, piece, onError]);
   const playOn = useCallback(() => {
-    if (!piece?.next) { setEnded(true); return; }
-    api.cameraPlayback(entity, piece.next).then((p) => setPiece({ ...p, offset: 0 }), (err) => onError(messageOf(err)));
+    if (!piece?.next) {
+      setEnded(true);
+      return;
+    }
+    api.cameraPlayback(entity, piece.next).then(
+      (p) => setPiece({ ...p, offset: 0 }),
+      (err) => onError(messageOf(err)),
+    );
   }, [entity, piece, onError]);
   if (!piece) return <div className="camera-media camera-wait">{t.cards.camera.loading}</div>;
   if (!started) {
     return (
       <>
-        {still
-          ? <img className="camera-media" src={api.cameraFrameUrl(entity, Math.round(piece.start + piece.offset * 1000))} alt="" onError={() => setStill(false)} />
-          : <div className="camera-media" />}
-        <button type="button" className="camera-play" onClick={() => setStarted(true)} aria-label={t.cards.camera.startRecording}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        {still ? (
+          <img
+            className="camera-media"
+            src={api.cameraFrameUrl(entity, Math.round(piece.start + piece.offset * 1000))}
+            alt=""
+            onError={() => setStill(false)}
+          />
+        ) : (
+          <div className="camera-media" />
+        )}
+        <button
+          type="button"
+          className="camera-play"
+          onClick={() => setStarted(true)}
+          aria-label={t.cards.camera.startRecording}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5.5v13l10.5-6.5z" />
+          </svg>
         </button>
       </>
     );
@@ -185,7 +298,9 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
     if (!near) return;
     const ctrl = new AbortController();
     setError(null);
-    api.camera(spec.camera, ctrl.signal).then(setInfo, (err) => { if (!ctrl.signal.aborted) setError(messageOf(err)); });
+    api.camera(spec.camera, ctrl.signal).then(setInfo, (err) => {
+      if (!ctrl.signal.aborted) setError(messageOf(err));
+    });
     return () => ctrl.abort();
   }, [near, spec.camera, attempt]);
 
@@ -199,11 +314,22 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
       timer = entry?.isIntersecting ? setInterval(() => setShot(Date.now()), SNAPSHOT_REFRESH_MS) : null;
     });
     observer.observe(box.current);
-    return () => { observer.disconnect(); if (timer) clearInterval(timer); };
+    return () => {
+      observer.disconnect();
+      if (timer) clearInterval(timer);
+    };
   }, [mode, snapshotsOnly]);
 
-  const fail = useCallback((message: string) => { setError(message); setPlaying(false); }, []);
-  const retry = () => { setError(null); setPlaying(false); setShot(Date.now()); setAttempt((n) => n + 1); };
+  const fail = useCallback((message: string) => {
+    setError(message);
+    setPlaying(false);
+  }, []);
+  const retry = () => {
+    setError(null);
+    setPlaying(false);
+    setShot(Date.now());
+    setAttempt((n) => n + 1);
+  };
 
   const turn = async (direction: Direction) => {
     setMoving(true);
@@ -225,11 +351,26 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
     <section ref={box} className="camera-card" aria-label={t.cards.camera.label(name)}>
       <header className="camera-card-head">
         <strong>{name}</strong>
-        {mode === "live"
-          ? <span className="camera-badge"><span className="camera-dot" aria-hidden="true" />{snapshotsOnly ? t.cards.camera.snapshot : t.cards.camera.live}</span>
-          : <span className="camera-badge">{t.cards.camera.playback(time !== null && info ? clock(time, info.timeZone, true) : spec.at ?? "")}</span>}
+        {mode === "live" ? (
+          <span className="camera-badge">
+            <span className="camera-dot" aria-hidden="true" />
+            {snapshotsOnly ? t.cards.camera.snapshot : t.cards.camera.live}
+          </span>
+        ) : (
+          <span className="camera-badge">
+            {t.cards.camera.playback(time !== null && info ? clock(time, info.timeZone, true) : (spec.at ?? ""))}
+          </span>
+        )}
         {canSwitch && (
-          <button type="button" className="camera-switch" onClick={() => { setError(null); setPlaying(false); setMode(mode === "live" ? "playback" : "live"); }}>
+          <button
+            type="button"
+            className="camera-switch"
+            onClick={() => {
+              setError(null);
+              setPlaying(false);
+              setMode(mode === "live" ? "playback" : "live");
+            }}
+          >
             {mode === "live" ? t.cards.camera.backToPlayback : t.cards.camera.watchLive}
           </button>
         )}
@@ -238,7 +379,9 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
         {error ? (
           <div className="camera-media camera-wait camera-error">
             <span>{error}</span>
-            <button type="button" onClick={retry}>{t.cards.camera.retry}</button>
+            <button type="button" onClick={retry}>
+              {t.cards.camera.retry}
+            </button>
           </div>
         ) : !info ? (
           <div className="camera-media camera-wait">{t.cards.camera.loading}</div>
@@ -248,10 +391,22 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
           <LiveVideo entity={spec.camera} poster={api.cameraSnapshotUrl(spec.camera, shot)} onError={fail} />
         ) : (
           <>
-            <img className="camera-media" src={api.cameraSnapshotUrl(spec.camera, shot)} alt={t.cards.camera.label(name)} onError={() => setError(t.cards.camera.unavailable)} />
+            <img
+              className="camera-media"
+              src={api.cameraSnapshotUrl(spec.camera, shot)}
+              alt={t.cards.camera.label(name)}
+              onError={() => setError(t.cards.camera.unavailable)}
+            />
             {!snapshotsOnly && (
-              <button type="button" className="camera-play" onClick={() => setPlaying(true)} aria-label={t.cards.camera.start}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+              <button
+                type="button"
+                className="camera-play"
+                onClick={() => setPlaying(true)}
+                aria-label={t.cards.camera.start}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5.5v13l10.5-6.5z" />
+                </svg>
               </button>
             )}
           </>
@@ -259,8 +414,18 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
         {mode === "live" && camera?.ptz && !error && (
           <div className="camera-ptz">
             {(["up", "left", "right", "down"] as const).map((d) => (
-              <button key={d} type="button" className={`camera-ptz-${d}`} disabled={moving} onClick={() => void turn(d)} aria-label={t.cards.camera.turn[d]} title={t.cards.camera.turn[d]}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.5 12 9.5l5 5" /></svg>
+              <button
+                key={d}
+                type="button"
+                className={`camera-ptz-${d}`}
+                disabled={moving}
+                onClick={() => void turn(d)}
+                aria-label={t.cards.camera.turn[d]}
+                title={t.cards.camera.turn[d]}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 14.5 12 9.5l5 5" />
+                </svg>
               </button>
             ))}
           </div>
@@ -272,13 +437,20 @@ export function CameraCard({ spec }: { spec: CameraSpec }) {
             type="button"
             className="camera-switch"
             title={t.cards.camera.saveHint(clock(time, info.timeZone, false))}
-            onClick={() => downloadFile(api.cameraClipUrl(spec.camera, time, SAVE_SECONDS), `${spec.camera.slice("camera.".length)}-${stamp(time, info.timeZone)}.mp4`)}
+            onClick={() =>
+              downloadFile(
+                api.cameraClipUrl(spec.camera, time, SAVE_SECONDS),
+                `${spec.camera.slice("camera.".length)}-${stamp(time, info.timeZone)}.mp4`,
+              )
+            }
           >
             {t.cards.camera.save}
           </button>
         </div>
       )}
-      {(note || (mode === "live" && snapshotsOnly && !error)) && <p className="camera-note">{note ?? t.cards.camera.snapshotOnly}</p>}
+      {(note || (mode === "live" && snapshotsOnly && !error)) && (
+        <p className="camera-note">{note ?? t.cards.camera.snapshotOnly}</p>
+      )}
     </section>
   );
 }

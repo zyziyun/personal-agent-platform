@@ -45,9 +45,7 @@ class FakeClock implements LifecycleClock {
       if (iterations++ > 5_000) {
         throw new Error("timer storm: a callback kept re-arming a timer at the same instant");
       }
-      const due = [...this.#timers.entries()]
-        .filter(([, t]) => t.at <= target)
-        .sort((a, b) => a[1].at - b[1].at);
+      const due = [...this.#timers.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at);
       if (due.length === 0) break;
       const [id, timer] = due[0];
       this.#timers.delete(id);
@@ -98,7 +96,12 @@ interface RuntimeScript {
   snapshotHasStorage?: Seq<boolean>;
   /** Another process holds the cross-process transition lock. */
   transitionBusy?: Seq<boolean>;
-  storageCounts?: Seq<{ cookies: number; origins: number; localStorageEntries: number; indexedDbDatabases: number } | null>;
+  storageCounts?: Seq<{
+    cookies: number;
+    origins: number;
+    localStorageEntries: number;
+    indexedDbDatabases: number;
+  } | null>;
 }
 
 function makeRuntime(script: RuntimeScript = {}) {
@@ -109,7 +112,12 @@ function makeRuntime(script: RuntimeScript = {}) {
     snapshot?: Promise<void>;
     stop?: Promise<void>;
   } = {};
-  const runtime: BrowserRuntimeLike & { calls: typeof calls; gates: typeof gates; stopOpts: typeof stopOpts; script: RuntimeScript } = {
+  const runtime: BrowserRuntimeLike & {
+    calls: typeof calls;
+    gates: typeof gates;
+    stopOpts: typeof stopOpts;
+    script: RuntimeScript;
+  } = {
     calls,
     gates,
     stopOpts,
@@ -178,7 +186,10 @@ function makeRuntime(script: RuntimeScript = {}) {
   return runtime;
 }
 
-function makeLifecycle(runtime: BrowserRuntimeLike, opts: Partial<ConstructorParameters<typeof BrowserLifecycle>[0]> = {}) {
+function makeLifecycle(
+  runtime: BrowserRuntimeLike,
+  opts: Partial<ConstructorParameters<typeof BrowserLifecycle>[0]> = {},
+) {
   const clock = new FakeClock();
   const events: string[] = [];
   const logs: { level: string; message: string; meta?: Record<string, unknown> }[] = [];
@@ -336,15 +347,26 @@ describe("BrowserLifecycle idle release", () => {
 
   it("logs orphan pages left out of the snapshot and still releases", async () => {
     const runtime = makeRuntime({
-      snapshot: { ok: true, savedAt: 1_700_000_000_123, tabs: 1, skipped: 0, orphansDropped: 8, warnings: [],
-        storageCounts: { cookies: 2, origins: 1, localStorageEntries: 3, indexedDbDatabases: 1 } },
+      snapshot: {
+        ok: true,
+        savedAt: 1_700_000_000_123,
+        tabs: 1,
+        skipped: 0,
+        orphansDropped: 8,
+        warnings: [],
+        storageCounts: { cookies: 2, origins: 1, localStorageEntries: 3, indexedDbDatabases: 1 },
+      },
     });
     const { life, clock, logs } = makeLifecycle(runtime);
     clock.advance(300_000);
     await settle();
     expect(runtime.calls.stop).toBe(1);
     expect(life.status().state).toBe("asleep");
-    expect(logs).toContainEqual({ level: "info", message: "left pages nobody owns out of the snapshot", meta: { dropped: 8 } });
+    expect(logs).toContainEqual({
+      level: "info",
+      message: "left pages nobody owns out of the snapshot",
+      meta: { dropped: 8 },
+    });
     life.shutdown();
   });
 
@@ -655,23 +677,30 @@ describe("BrowserLifecycle race safety", () => {
     life.shutdown();
   });
 
-  it.each(["dirty_input", "download_in_flight", "tab_identity_unverified"])("exposes a safe specific snapshot refusal: %s", async (reason) => {
-    const runtime = makeRuntime({ snapshot: {
-      ok: false, blocked: true, reason,
-      message: "https://private.example/?token=secret",
-      warnings: [{code: "tab_error", message: "private cookie secret", tabIndex: 0}],
-    }});
-    const { life, clock } = makeLifecycle(runtime);
-    clock.advance(300_000);
-    await settle();
-    const status = life.status();
-    expect(status.lastErrorCode).toBe("snapshot_blocked");
-    expect(status.lastError).not.toBe("The page state couldn't be saved safely, so the browser was not released");
-    expect(status.lastSnapshotWarnings[0]?.code).toBe(reason);
-    expect(JSON.stringify(status)).not.toMatch(/private|secret/);
-    expect(runtime.calls.stop).toBe(0);
-    life.shutdown();
-  });
+  it.each(["dirty_input", "download_in_flight", "tab_identity_unverified"])(
+    "exposes a safe specific snapshot refusal: %s",
+    async (reason) => {
+      const runtime = makeRuntime({
+        snapshot: {
+          ok: false,
+          blocked: true,
+          reason,
+          message: "https://private.example/?token=secret",
+          warnings: [{ code: "tab_error", message: "private cookie secret", tabIndex: 0 }],
+        },
+      });
+      const { life, clock } = makeLifecycle(runtime);
+      clock.advance(300_000);
+      await settle();
+      const status = life.status();
+      expect(status.lastErrorCode).toBe("snapshot_blocked");
+      expect(status.lastError).not.toBe("The page state couldn't be saved safely, so the browser was not released");
+      expect(status.lastSnapshotWarnings[0]?.code).toBe(reason);
+      expect(JSON.stringify(status)).not.toMatch(/private|secret/);
+      expect(runtime.calls.stop).toBe(0);
+      life.shutdown();
+    },
+  );
 
   it("words a refusal when its status is read, in the reader's language", async () => {
     const { runInLocale } = await import("../../src/control/i18n/index.js");
@@ -680,12 +709,18 @@ describe("BrowserLifecycle race safety", () => {
     const { life, clock } = makeLifecycle(runtime);
     clock.advance(300_000);
     await settle();
-    expect(life.status().lastError).toBe("A page has unsubmitted input, so the browser was kept; it can be released automatically once the input is submitted or cleared");
+    expect(life.status().lastError).toBe(
+      "A page has unsubmitted input, so the browser was kept; it can be released automatically once the input is submitted or cleared",
+    );
     const zh = runInLocale("zh-CN", () => life.status());
     expect(zh.lastErrorCode).toBe("snapshot_blocked");
     expect(zh.lastError).toBe("页面有未提交的输入，已保留浏览器；提交或清除输入后可自动回收");
-    expect(zh.lastSnapshotWarnings).toEqual([{ code: "dirty_input", message: "页面有未提交的输入，已保留浏览器；提交或清除输入后可自动回收", tabIndex: null }]);
-    expect(runInLocale("zh-TW", () => life.status()).lastError).toBe("頁面有未提交的輸入，已保留瀏覽器；提交或清除輸入後可自動回收");
+    expect(zh.lastSnapshotWarnings).toEqual([
+      { code: "dirty_input", message: "页面有未提交的输入，已保留浏览器；提交或清除输入后可自动回收", tabIndex: null },
+    ]);
+    expect(runInLocale("zh-TW", () => life.status()).lastError).toBe(
+      "頁面有未提交的輸入，已保留瀏覽器；提交或清除輸入後可自動回收",
+    );
     life.shutdown();
   });
 
@@ -695,7 +730,14 @@ describe("BrowserLifecycle race safety", () => {
     runtime.snapshot = async (opts) => {
       policies.push(opts?.policy);
       return opts?.policy === "warn"
-        ? { ok: true, savedAt: 9, tabs: 1, skipped: 0, warnings: [], storageCounts: { cookies: 1, origins: 1, localStorageEntries: 0, indexedDbDatabases: 0 } }
+        ? {
+            ok: true,
+            savedAt: 9,
+            tabs: 1,
+            skipped: 0,
+            warnings: [],
+            storageCounts: { cookies: 1, origins: 1, localStorageEntries: 0, indexedDbDatabases: 0 },
+          }
         : { ok: false, blocked: true, reason: "dirty_input", message: "dirty" };
     };
     const { life, clock } = makeLifecycle(runtime, { dirtyInputGraceMs: 60_000 });
@@ -1069,7 +1111,9 @@ describe("BrowserLifecycle reconciliation", () => {
     // 1. The idle path must not snapshot over the tabs the user still needs.
     const blocked = await life.sleepNow();
     expect(blocked.verdict).toBe("blocked");
-    expect(blocked.message).toBe("A snapshot hasn't been restored into the running browser yet, so the browser isn't released for now");
+    expect(blocked.message).toBe(
+      "A snapshot hasn't been restored into the running browser yet, so the browser isn't released for now",
+    );
     expect(runtime.calls.snapshot).toBe(0);
     expect(runtime.calls.stop).toBe(0);
     // 2. The first real caller rebuilds the snapshot into the running browser.
@@ -1317,7 +1361,7 @@ describe("BrowserLifecycle lease bookkeeping", () => {
     life.shutdown();
   });
 
-  it("accepts the same process when a failed stop is re-probed" , async () => {
+  it("accepts the same process when a failed stop is re-probed", async () => {
     const runtime = makeRuntime({ stop: { ok: false, message: "busy" }, browserRunning: [true, true] });
     const { life, clock } = makeLifecycle(runtime);
     clock.advance(300_000);
@@ -1475,21 +1519,21 @@ describe("BrowserLifecycle identified pins", () => {
   });
 });
 
-it('isolates identical viewer ids by session and tombstones releases before first touch', () => {
-  const {life}=makeLifecycle(makeRuntime());
-  life.releaseViewer('window', 1, 'a');
-  expect(life.touchViewer('window','a',1)).toBeNull();
-  expect(life.touchViewer('window','b',1)).not.toBeNull();
-  life.releaseViewer('window',2,'a');
+it("isolates identical viewer ids by session and tombstones releases before first touch", () => {
+  const { life } = makeLifecycle(makeRuntime());
+  life.releaseViewer("window", 1, "a");
+  expect(life.touchViewer("window", "a", 1)).toBeNull();
+  expect(life.touchViewer("window", "b", 1)).not.toBeNull();
+  life.releaseViewer("window", 2, "a");
   expect(life.status().leases.viewers).toBe(1);
-  expect(life.touchViewer('window','a',3)).not.toBeNull();
-  life.releaseViewer('window',1,'a');
+  expect(life.touchViewer("window", "a", 3)).not.toBeNull();
+  life.releaseViewer("window", 1, "a");
   expect(life.status().leases.viewers).toBe(2);
   life.shutdown();
 });
-it('does not reuse an initial success after an unknown ownership observation', async () => {
-  const runtime=makeRuntime({browserRunning:[true,null,null]});
-  const {life}=makeLifecycle(runtime);
+it("does not reuse an initial success after an unknown ownership observation", async () => {
+  const runtime = makeRuntime({ browserRunning: [true, null, null] });
+  const { life } = makeLifecycle(runtime);
   await life.ready();
   await life.observeRuntime();
   await expect(life.ready()).rejects.toThrow();
@@ -1517,7 +1561,8 @@ describe("BrowserLifecycle while the container is stopped", () => {
       }
       return await snapshot.call(runtime, opts);
     };
-    runtime.stop = async (opts) => (world.up ? await stop.call(runtime, opts) : (runtime.calls.stop += 1, { ok: false }));
+    runtime.stop = async (opts) =>
+      world.up ? await stop.call(runtime, opts) : ((runtime.calls.stop += 1), { ok: false });
     return { runtime, world };
   }
 
@@ -1666,7 +1711,10 @@ describe("BrowserLifecycle review fixes", () => {
     const { life: stalled } = makeLifecycle(never, { releaseWhenIdle: false });
     never.script.browserRunning = false;
     await stalled.observeRuntime();
-    never.wake = async () => { k += 1; return { ok: false, message: "ran past its time budget", failedTabs: 0, reason: "deadline_exceeded" }; };
+    never.wake = async () => {
+      k += 1;
+      return { ok: false, message: "ran past its time budget", failedTabs: 0, reason: "deadline_exceeded" };
+    };
     await expect(stalled.wake()).rejects.toThrow("Couldn't restore the browser");
     expect(k).toBe(3);
     expect(stalled.status().restorePending).toBe(true);
@@ -1679,7 +1727,13 @@ describe("BrowserLifecycle review fixes", () => {
     mcp.script.browserRunning = false;
     await settling.observeRuntime();
     const answers: WakeOutcome[] = [
-      { ok: false, message: "browser MCP page connection check failed; snapshot kept", restoredTabs: 8, failedTabs: 0, reason: "mcp_unready" },
+      {
+        ok: false,
+        message: "browser MCP page connection check failed; snapshot kept",
+        restoredTabs: 8,
+        failedTabs: 0,
+        reason: "mcp_unready",
+      },
       { ok: true, restoredTabs: 8 },
     ];
     let woken = 0;
@@ -1699,7 +1753,10 @@ describe("BrowserLifecycle review fixes", () => {
       again.script.browserRunning = false;
       await other.observeRuntime();
       let n = 0;
-      again.wake = async () => { n += 1; return failed; };
+      again.wake = async () => {
+        n += 1;
+        return failed;
+      };
       await expect(other.wake()).rejects.toThrow("Couldn't restore the browser");
       expect(n).toBe(1);
       other.shutdown();
@@ -1711,7 +1768,10 @@ describe("BrowserLifecycle review fixes", () => {
     stuck.script.browserRunning = false;
     await last.observeRuntime();
     let m = 0;
-    stuck.wake = async () => { m += 1; return { ok: false, message: "1 tab(s) were not fully restored", failedTabs: 1 }; };
+    stuck.wake = async () => {
+      m += 1;
+      return { ok: false, message: "1 tab(s) were not fully restored", failedTabs: 1 };
+    };
     await expect(last.wake()).rejects.toThrow("Couldn't restore the browser");
     expect(m).toBe(3);
     expect(last.status().restorePending).toBe(true);

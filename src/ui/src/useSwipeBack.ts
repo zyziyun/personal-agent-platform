@@ -1,19 +1,38 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { EASE, FLING, PAST, SETTLE_MS, SLOP, edgeWidth, ownsTouch, swallowClick } from "./useDrawerSwipe";
 
-type Gesture = { id: number; x: number; y: number; locked: boolean; width: number; dx: number; moves: { x: number; t: number }[] };
+type Gesture = {
+  id: number;
+  x: number;
+  y: number;
+  locked: boolean;
+  width: number;
+  dx: number;
+  moves: { x: number; t: number }[];
+};
 
 /** A full-screen page on a phone goes back the way an app's page does: dragged right from the left edge it follows the finger,
  * and past 40% or flicked it slides away and `onBack` runs; otherwise it springs back. The iOS app and a home-screen web app
  * have no back swipe of their own; where the browser has one, it takes the touch over and goes back through history.
  * While moved, the page carries `data-swiping` so its edge can stand out from what it uncovers. */
-export function useSwipeBack({ enabled, page, onBack }: { enabled: boolean; page: RefObject<HTMLElement | null>; onBack: () => void }) {
+export function useSwipeBack({
+  enabled,
+  page,
+  onBack,
+}: {
+  enabled: boolean;
+  page: RefObject<HTMLElement | null>;
+  onBack: () => void;
+}) {
   const latest = useRef(onBack);
   latest.current = onBack;
 
   useEffect(() => {
     if (!enabled) return;
-    let edge = edgeWidth(), frame = 0, unpaintTimer = 0, gesture: Gesture | null = null;
+    let edge = edgeWidth(),
+      frame = 0,
+      unpaintTimer = 0,
+      gesture: Gesture | null = null;
     const paint = (x: number, animate: boolean) => {
       const node = page.current;
       if (!node) return;
@@ -27,7 +46,9 @@ export function useSwipeBack({ enabled, page, onBack }: { enabled: boolean; page
     };
     // A page opened again before the last one finished leaving starts where it belongs.
     unpaint();
-    const measure = () => { edge = edgeWidth(); };
+    const measure = () => {
+      edge = edgeWidth();
+    };
     const settle = (g: Gesture, back: boolean) => {
       cancelAnimationFrame(frame);
       const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -56,11 +77,15 @@ export function useSwipeBack({ enabled, page, onBack }: { enabled: boolean; page
     const move = (event: PointerEvent) => {
       const g = gesture;
       if (!g || event.pointerId !== g.id) return;
-      const dx = event.clientX - g.x, dy = event.clientY - g.y;
+      const dx = event.clientX - g.x,
+        dy = event.clientY - g.y;
       if (!g.locked) {
         if (Math.hypot(dx, dy) < SLOP) return;
         // Only sideways and to the right; anything else stays the page's.
-        if (Math.abs(dx) <= Math.abs(dy) || dx < 0) { gesture = null; return; }
+        if (Math.abs(dx) <= Math.abs(dy) || dx < 0) {
+          gesture = null;
+          return;
+        }
         g.locked = true;
         g.width = page.current?.offsetWidth || innerWidth;
         clearTimeout(unpaintTimer);
@@ -68,7 +93,11 @@ export function useSwipeBack({ enabled, page, onBack }: { enabled: boolean; page
       g.dx = Math.min(g.width, Math.max(0, dx));
       g.moves.push({ x: event.clientX, t: event.timeStamp });
       while (g.moves.length > 2 && event.timeStamp - g.moves[0].t > 100) g.moves.shift();
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(g.dx, false); });
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          paint(g.dx, false);
+        });
     };
     const up = (event: PointerEvent) => {
       const g = gesture;
@@ -77,14 +106,19 @@ export function useSwipeBack({ enabled, page, onBack }: { enabled: boolean; page
       if (!g.locked) return;
       swallowClick();
       // The browser took the touch over: back to where it started.
-      if (event.type === "pointercancel") { settle(g, false); return; }
+      if (event.type === "pointercancel") {
+        settle(g, false);
+        return;
+      }
       g.moves.push({ x: event.clientX, t: event.timeStamp });
-      const first = g.moves.find(m => event.timeStamp - m.t <= 100) ?? g.moves[0];
+      const first = g.moves.find((m) => event.timeStamp - m.t <= 100) ?? g.moves[0];
       const speed = event.timeStamp > first.t ? (event.clientX - first.x) / (event.timeStamp - first.t) : 0;
       settle(g, speed > FLING || (speed >= -FLING && g.dx >= g.width * PAST));
     };
     // Pointer events alone lose a sideways drag to the browser's own panning; holding the moves keeps it ours.
-    const hold = (event: TouchEvent) => { if (gesture?.locked && event.cancelable) event.preventDefault(); };
+    const hold = (event: TouchEvent) => {
+      if (gesture?.locked && event.cancelable) event.preventDefault();
+    };
     const options = { passive: true, capture: true };
     window.addEventListener("pointerdown", down, options);
     window.addEventListener("pointermove", move, options);

@@ -12,8 +12,17 @@ it("names the account on every line, also from children made after it was set", 
   log.setAccount("cora");
   log.child("browser").error("browser restore failed", { reason: "mcp_unready" });
   await new Promise((r) => setTimeout(r, 50));
-  const [before, after] = fs.readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const [before, after] = fs
+    .readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
   expect(before.account).toBeUndefined();
-  expect(after).toMatchObject({ account: "cora", scope: "browser", msg: "browser restore failed", fields: { reason: "mcp_unready" } });
+  expect(after).toMatchObject({
+    account: "cora",
+    scope: "browser",
+    msg: "browser restore failed",
+    fields: { reason: "mcp_unready" },
+  });
   fs.rmSync(dir, { recursive: true, force: true });
 });

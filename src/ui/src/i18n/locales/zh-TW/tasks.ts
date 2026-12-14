@@ -1,4 +1,4 @@
-import type { tasks as zh } from '../zh/tasks';
+import type { tasks as zh } from "../zh/tasks";
 export const tasks: typeof zh = {
   list: {
     title: "任務列表",

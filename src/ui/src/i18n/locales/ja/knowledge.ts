@@ -1,4 +1,4 @@
-import type { knowledge as zh } from '../zh/knowledge';
+import type { knowledge as zh } from "../zh/knowledge";
 
 export const knowledge: typeof zh = {
   list: {
@@ -7,7 +7,8 @@ export const knowledge: typeof zh = {
     loading: "読み込み中…",
     hint: "ナレッジキーパーがこれまでのタスクから整理したもので、どれにも出典が付いています。覚えておいてほしくない内容は削除できます。",
     enabled: "ナレッジを整理して活用する",
-    disabledHint: "オフ：新しいタスクは整理されず、タスクにもナレッジは渡されません。既存の内容は残り、閲覧や削除ができます。",
+    disabledHint:
+      "オフ：新しいタスクは整理されず、タスクにもナレッジは渡されません。既存の内容は残り、閲覧や削除ができます。",
     pending: (n: number) => `あと ${n} 件を整理中`,
     filterGroup: "分野で絞り込む",
     all: "すべて",
@@ -20,7 +21,8 @@ export const knowledge: typeof zh = {
     flagged: (n: number) => `${n} 件が訂正待ち`,
     updated: (day: string) => `${day} 更新`,
     deleteDomain: (name: string) => `「${name}」の分野をまとめて削除`,
-    deleteDomainWarning: (name: string, n: number) => `「${name}」の ${n} 件のナレッジと出典の抜粋を完全に削除します。元に戻せません。`,
+    deleteDomainWarning: (name: string, n: number) =>
+      `「${name}」の ${n} 件のナレッジと出典の抜粋を完全に削除します。元に戻せません。`,
     deletedDomain: (name: string, n: number) => `「${name}」の ${n} 件のナレッジを削除しました。`,
     confirmDelete: "削除する",
     cancel: "キャンセル",
@@ -84,7 +86,8 @@ export const knowledge: typeof zh = {
       contradicts: "矛盾",
     },
     pendingTitle: "未処理の訂正があります",
-    pendingHint: "ナレッジキーパーが以下の訂正をまだ処理していません。処理されるまで、上の内容は正確でない可能性があります。",
+    pendingHint:
+      "ナレッジキーパーが以下の訂正をまだ処理していません。処理されるまで、上の内容は正確でない可能性があります。",
     correction: {
       correct: "訂正が必要",
       outdated: "古い可能性あり",
@@ -111,13 +114,16 @@ export const knowledge: typeof zh = {
       preset: "このルールから始める",
       presets: { family: "家族", project: "プロジェクト", blank: "白紙" },
       rules: "追加のルール",
-      rulesHint: "ナレッジキーパーはこのルールに沿って、どのナレッジをここに入れるかを決めます。メンバーはいつでも変更できます。",
+      rulesHint:
+        "ナレッジキーパーはこのルールに沿って、どのナレッジをここに入れるかを決めます。メンバーはいつでも変更できます。",
       submit: "作成",
       failed: "作成できませんでした",
     },
     join: {
-      invited: (inviter: string, name: string, members: number) => `${inviter} さんから共有ナレッジベース「${name}」に招待されました（現在のメンバー ${members} 人）。`,
-      explain: "参加すると、あなたのナレッジキーパーがルールに合う内容をここに追加します。ほかのメンバーが入れた内容も閲覧・編集できます。",
+      invited: (inviter: string, name: string, members: number) =>
+        `${inviter} さんから共有ナレッジベース「${name}」に招待されました（現在のメンバー ${members} 人）。`,
+      explain:
+        "参加すると、あなたのナレッジキーパーがルールに合う内容をここに追加します。ほかのメンバーが入れた内容も閲覧・編集できます。",
       accept: "参加する",
       decline: "今はしない",
       already: (name: string) => `すでに「${name}」のメンバーです。`,
@@ -170,7 +176,8 @@ export const knowledge: typeof zh = {
       remove: "外す",
       makeAdmin: "管理者にする",
       invite: "招待リンクを作成",
-      inviteHint: "リンクの有効期限は 7 日間です。リンクを開いて「参加する」をタップすると参加できます。リンクはいつでも無効にできます。",
+      inviteHint:
+        "リンクの有効期限は 7 日間です。リンクを開いて「参加する」をタップすると参加できます。リンクはいつでも無効にできます。",
       newLink: "新しい招待リンク（表示は今回だけです。今すぐコピーしてください）",
       copy: "コピー",
       copied: "コピーしました",

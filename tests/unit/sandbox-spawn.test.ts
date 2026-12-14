@@ -46,7 +46,13 @@ describe("sandbox Codex launch with the bridge enabled", () => {
     const base = testConfig("/tmp/pa-spawn-bridge", 1);
     const cfg = {
       ...base,
-      bridge: { ...base.bridge, enabled: "on", baseUrl: "http://host.docker.internal:4996/u/user_g/v1", models: ["gpt-6.2-sol"], secretsFile: file },
+      bridge: {
+        ...base.bridge,
+        enabled: "on",
+        baseUrl: "http://host.docker.internal:4996/u/user_g/v1",
+        models: ["gpt-6.2-sol"],
+        secretsFile: file,
+      },
     };
     const bridge = new BridgeModel(cfg, new Logger("error", undefined, false));
     const { container, calls } = capture(cfg);
@@ -74,7 +80,15 @@ describe("sandbox Codex launch with the bridge enabled", () => {
 
     const { argv, env } = calls[0]!;
     // The agent runs on the deployment's clock, not the image's TZ=Asia/Singapore.
-    expect(argv.slice(0, 7)).toEqual(["env", `CODEX_HOME=${cfg.sandbox.containerCodexHome}`, "TZ=America/Los_Angeles", cfg.sandbox.codexBin, "app-server", "--listen", "stdio://"]);
+    expect(argv.slice(0, 7)).toEqual([
+      "env",
+      `CODEX_HOME=${cfg.sandbox.containerCodexHome}`,
+      "TZ=America/Los_Angeles",
+      cfg.sandbox.codexBin,
+      "app-server",
+      "--listen",
+      "stdio://",
+    ]);
     expect(argv.join(" ")).not.toContain("model_providers");
     expect(env?.PA_MEMBER_MODEL_TOKEN).toBeUndefined();
     // The isolation flags still come last and stay intact.
@@ -99,7 +113,9 @@ describe("sandbox clock", () => {
     expect(calls[0]!.argv).toContain("TZ=America/New_York");
     expect(container.spec().extraEnv).toContain("TZ=America/New_York");
     // An operator's own TZ in PA_SANDBOX_EXTRA_ENV wins.
-    const own = capture(testConfig("/tmp/pa-spawn-tz2", 1, { PA_SANDBOX_EXTRA_ENV: "BROWSER_NO_SANDBOX=--no-sandbox,TZ=Europe/Paris" }));
+    const own = capture(
+      testConfig("/tmp/pa-spawn-tz2", 1, { PA_SANDBOX_EXTRA_ENV: "BROWSER_NO_SANDBOX=--no-sandbox,TZ=Europe/Paris" }),
+    );
     expect(own.container.spec().extraEnv.filter((e) => e.startsWith("TZ="))).toEqual(["TZ=Europe/Paris"]);
   });
 });

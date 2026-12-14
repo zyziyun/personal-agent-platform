@@ -16,8 +16,13 @@ const UPLOADS = `${SANDBOX_WORKSPACE_ROOT}/uploads/`;
 
 const SHELF: Record<WorkspaceFileKind, Exclude<FileShelf, "all">> = {
   image: "images",
-  video: "media", audio: "media",
-  pdf: "documents", word: "documents", excel: "documents", ppt: "documents", text: "documents",
+  video: "media",
+  audio: "media",
+  pdf: "documents",
+  word: "documents",
+  excel: "documents",
+  ppt: "documents",
+  text: "documents",
   unsupported: "other",
 };
 
@@ -45,7 +50,12 @@ export function libraryFiles(messages: readonly FileMessage[]): LibraryFile[] {
     for (const ref of extractFileRefs(embedMediaLinks(message.result))) {
       if (seen.has(ref.path) || ref.path.startsWith(UPLOADS)) continue;
       seen.add(ref.path);
-      files.push({ ...ref, taskId: message.taskId, taskTitle: message.title, at: message.completedAt ?? message.createdAt });
+      files.push({
+        ...ref,
+        taskId: message.taskId,
+        taskTitle: message.title,
+        at: message.completedAt ?? message.createdAt,
+      });
     }
   }
   return files;

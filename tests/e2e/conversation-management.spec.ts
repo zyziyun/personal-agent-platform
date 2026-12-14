@@ -60,7 +60,7 @@ test.describe("conversation management", () => {
     await expect(open).toBeVisible();
     await expect(open.getByRole("menuitem")).toHaveText(["重命名", "归档"]);
     await expect(open.getByRole("menuitem", { name: /删除/ })).toHaveCount(0);
-    await expect.poll(() => open.evaluate(n => n.getAnimations().length)).toBe(0);
+    await expect.poll(() => open.evaluate((n) => n.getAnimations().length)).toBe(0);
     const box = await open.boundingBox();
     const viewport = page.viewportSize()!;
     expect(box).not.toBeNull();
@@ -117,7 +117,10 @@ test.describe("conversation management", () => {
     await expect(page.locator(".chat")).toBeVisible({ timeout: 20_000 });
     await showSidebar(page);
 
-    await page.locator(".conv", { hasText: TITLE }).getByRole("button", { name: `${TITLE} 的操作` }).click();
+    await page
+      .locator(".conv", { hasText: TITLE })
+      .getByRole("button", { name: `${TITLE} 的操作` })
+      .click();
     await menu(page).getByRole("menuitem", { name: "重命名" }).click();
     const dialog = page.getByRole("dialog", { name: "重命名会话" });
     const input = dialog.getByLabel("会话标题");
@@ -137,7 +140,10 @@ test.describe("conversation management", () => {
     await expect(page.locator(".chat")).toBeVisible({ timeout: 20_000 });
     await showSidebar(page);
 
-    await page.locator(".conv", { hasText: TITLE }).getByRole("button", { name: `${TITLE} 的操作` }).click();
+    await page
+      .locator(".conv", { hasText: TITLE })
+      .getByRole("button", { name: `${TITLE} 的操作` })
+      .click();
     await menu(page).getByRole("menuitem", { name: "重命名" }).click();
     const dialog = page.getByRole("dialog", { name: "重命名会话" });
     await dialog.getByLabel("会话标题").fill("   ");

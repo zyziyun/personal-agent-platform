@@ -30,31 +30,54 @@ export function isSupportCard(clientMessageId: string): boolean {
 }
 
 /** Write the card into the account's runtime database. */
-export function postSupportCard(db: Db, input: SupportCardInput): { taskId: string; conversationId: string; duplicate: boolean } {
-  const title = input.title.trim(), body = input.body.trim(), key = (input.key ?? randomId("card")).trim();
-  if (!title || [...title].length > SUPPORT_LIMITS.title) throw new Error(`The title must be 1–${SUPPORT_LIMITS.title} characters`);
-  if (!body || body.length > SUPPORT_LIMITS.body) throw new Error(`The body must be 1–${SUPPORT_LIMITS.body} characters`);
-  if (!/^[A-Za-z0-9_.:-]+$/.test(key) || key.length > SUPPORT_LIMITS.key) throw new Error("--id may only use letters, digits and _ . : -");
+export function postSupportCard(
+  db: Db,
+  input: SupportCardInput,
+): { taskId: string; conversationId: string; duplicate: boolean } {
+  const title = input.title.trim(),
+    body = input.body.trim(),
+    key = (input.key ?? randomId("card")).trim();
+  if (!title || [...title].length > SUPPORT_LIMITS.title)
+    throw new Error(`The title must be 1–${SUPPORT_LIMITS.title} characters`);
+  if (!body || body.length > SUPPORT_LIMITS.body)
+    throw new Error(`The body must be 1–${SUPPORT_LIMITS.body} characters`);
+  if (!/^[A-Za-z0-9_.:-]+$/.test(key) || key.length > SUPPORT_LIMITS.key)
+    throw new Error("--id may only use letters, digits and _ . : -");
   const clientMessageId = SUPPORT_PREFIX + key;
-  const existing = db.prepare("SELECT t.id, t.conversation_id, c.owner_id FROM tasks t JOIN conversations c ON c.id=t.conversation_id WHERE t.client_message_id=?").get(clientMessageId) as
-    | { id: string; conversation_id: string; owner_id: string }
-    | undefined;
+  const existing = db
+    .prepare(
+      "SELECT t.id, t.conversation_id, c.owner_id FROM tasks t JOIN conversations c ON c.id=t.conversation_id WHERE t.client_message_id=?",
+    )
+    .get(clientMessageId) as { id: string; conversation_id: string; owner_id: string } | undefined;
   if (existing) {
     if (existing.owner_id !== input.ownerId) throw new Error("This --id is already used for another account");
     return { taskId: existing.id, conversationId: existing.conversation_id, duplicate: true };
   }
   // A follow-up that quotes the card reads its plan; nothing is dispatched for the card itself.
-  const plan = { title, description: null, related: [], dependencies: [], resources: [], appendTo: null, resume: null, decision: { kind: "new" }, clarification: null };
-  const taskId = randomId("task"), conversationId = randomId("conv");
+  const plan = {
+    title,
+    description: null,
+    related: [],
+    dependencies: [],
+    resources: [],
+    appendTo: null,
+    resume: null,
+    decision: { kind: "new" },
+    clarification: null,
+  };
+  const taskId = randomId("task"),
+    conversationId = randomId("conv");
   db.exec("BEGIN IMMEDIATE");
   try {
     const last = db.prepare("SELECT MAX(created_at) AS n FROM tasks").get() as { n: number | null };
     // Strictly after everything already in the feed, as a submitted task is.
     const now = Math.max(input.now ?? Date.now(), (last.n ?? 0) + 1);
-    db.prepare("INSERT INTO conversations (id, owner_id, title, model, cwd, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, 'idle', ?, ?)")
-      .run(conversationId, input.ownerId, title, input.cwd, now, now);
-    db.prepare("INSERT INTO tasks (id,client_message_id,conversation_id,title,input_text,attachments_json,status,plan_json,result,created_at,completed_at) VALUES (?,?,?,?,'','[]','completed',?,?,?,?)")
-      .run(taskId, clientMessageId, conversationId, title, JSON.stringify(plan), body, now, now);
+    db.prepare(
+      "INSERT INTO conversations (id, owner_id, title, model, cwd, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, 'idle', ?, ?)",
+    ).run(conversationId, input.ownerId, title, input.cwd, now, now);
+    db.prepare(
+      "INSERT INTO tasks (id,client_message_id,conversation_id,title,input_text,attachments_json,status,plan_json,result,created_at,completed_at) VALUES (?,?,?,?,'','[]','completed',?,?,?,?)",
+    ).run(taskId, clientMessageId, conversationId, title, JSON.stringify(plan), body, now, now);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");

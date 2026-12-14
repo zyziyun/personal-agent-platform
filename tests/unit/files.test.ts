@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fileOperationError, interpretShellResult, requireAbsoluteSandboxPath, shellQuote } from "../../src/control/http/routes/shell.js";
+import {
+  fileOperationError,
+  interpretShellResult,
+  requireAbsoluteSandboxPath,
+  shellQuote,
+} from "../../src/control/http/routes/shell.js";
 
 describe("sandbox shell result interpretation", () => {
   it("accepts a completed command with exit code 0", () => {
@@ -58,7 +63,10 @@ describe("file operation errors", () => {
 
 describe("sandbox path validation", () => {
   it("accepts absolute paths inside the sandbox", () => {
-    expect(requireAbsoluteSandboxPath("/home/gem/workspace/a.txt")).toEqual({ ok: true, path: "/home/gem/workspace/a.txt" });
+    expect(requireAbsoluteSandboxPath("/home/gem/workspace/a.txt")).toEqual({
+      ok: true,
+      path: "/home/gem/workspace/a.txt",
+    });
   });
 
   it("normalises traversal away", () => {

@@ -29,11 +29,15 @@ export async function ensureOwner(
   if (existing && !opts.reset) {
     // Never silently invent a new password for an existing owner: the operator
     // would be locked out with no way to discover the old one.
-    const source = db.prepare("SELECT value FROM meta WHERE key = ?").get(OWNER_SOURCE_META_KEY) as { value: string } | undefined;
+    const source = db.prepare("SELECT value FROM meta WHERE key = ?").get(OWNER_SOURCE_META_KEY) as
+      { value: string } | undefined;
     if (source?.value === "generated" && !fs.existsSync(opts.secretPath)) {
-      opts.log.error("owner password was generated but the local secret file is missing; set PA_OWNER_PASSWORD or run with PA_OWNER_PASSWORD_RESET=1 to rotate", {
-        path: opts.secretPath,
-      });
+      opts.log.error(
+        "owner password was generated but the local secret file is missing; set PA_OWNER_PASSWORD or run with PA_OWNER_PASSWORD_RESET=1 to rotate",
+        {
+          path: opts.secretPath,
+        },
+      );
     }
     return { created: false };
   }
@@ -75,8 +79,13 @@ export async function ensureOwner(
       generatedSecretPath ? "generated" : "env",
     );
     // Rotating the password must invalidate every existing login.
-    const revoked = db.prepare("UPDATE sessions SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL").run(Date.now(), existing.id);
-    opts.log.warn("owner password rotated", { generatedSecret: Boolean(generatedSecretPath), sessionsRevoked: revoked.changes });
+    const revoked = db
+      .prepare("UPDATE sessions SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL")
+      .run(Date.now(), existing.id);
+    opts.log.warn("owner password rotated", {
+      generatedSecret: Boolean(generatedSecretPath),
+      sessionsRevoked: revoked.changes,
+    });
     return { created: false, reset: true, generatedSecretPath };
   }
 
@@ -98,25 +107,40 @@ export async function ensureOwner(
 }
 
 export type UserRole = "owner" | "member";
-export interface User { id: string; username: string; role: UserRole }
+export interface User {
+  id: string;
+  username: string;
+  role: UserRole;
+}
 export function getUser(db: Db, id: string): User | null {
-  return db.prepare("SELECT id,username,role FROM owners WHERE id=?").get(id) as User | undefined ?? null;
+  return (db.prepare("SELECT id,username,role FROM owners WHERE id=?").get(id) as User | undefined) ?? null;
 }
 export async function createMember(db: Db, username: string, password: string): Promise<User> {
   if (!/^[a-zA-Z0-9_-]{2,40}$/.test(username) || username === BOOTSTRAP_USERNAME) throw new Error("invalid username");
   if (password.length < 12) throw new Error("the password needs at least 12 characters");
   const rec = await hashPassword(password);
   const id = randomId("user");
-  db.prepare("INSERT INTO owners (id,username,password_hash,password_salt,password_params,created_at,role) VALUES (?,?,?,?,?,?,'member')")
-    .run(id,username,rec.hash,rec.salt,rec.params,Date.now());
+  db.prepare(
+    "INSERT INTO owners (id,username,password_hash,password_salt,password_params,created_at,role) VALUES (?,?,?,?,?,?,'member')",
+  ).run(id, username, rec.hash, rec.salt, rec.params, Date.now());
   return { id, username, role: "member" };
 }
 /** Sign in with the account's email (any case), or with its username as accounts from before email do. */
 export async function authenticateUser(db: Db, identifier: string, password: string): Promise<User | null> {
-  const row = db.prepare(identifier.includes("@") ? "SELECT * FROM owners WHERE lower(email)=?" : "SELECT * FROM owners WHERE username=?")
+  const row = db
+    .prepare(
+      identifier.includes("@") ? "SELECT * FROM owners WHERE lower(email)=?" : "SELECT * FROM owners WHERE username=?",
+    )
     .get(identifier.includes("@") ? identifier.toLowerCase() : identifier) as
     (User & { password_hash: string; password_salt: string; password_params: string }) | undefined;
-  if (!row) { await dummyVerify(password); return null; }
-  const ok = await verifyPassword(password, { hash: row.password_hash, salt: row.password_salt, params: row.password_params });
+  if (!row) {
+    await dummyVerify(password);
+    return null;
+  }
+  const ok = await verifyPassword(password, {
+    hash: row.password_hash,
+    salt: row.password_salt,
+    params: row.password_params,
+  });
   return ok ? { id: row.id, username: row.username, role: row.role } : null;
 }

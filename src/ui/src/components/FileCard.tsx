@@ -53,9 +53,18 @@ export const FileCard = memo(function FileCard({ path, name, title, kind, onOpen
     // message or the preview is not loaded again. Only an image response is used.
     const load = (): void => {
       if (release) return;
-      const held = holdImage(path, (url) => { if (live) setThumbUrl(url); });
+      const held = holdImage(path, (url) => {
+        if (live) setThumbUrl(url);
+      });
       release = held.release;
-      held.promise.then((url) => { if (live) setThumbUrl(url); }, () => { if (live) setThumbFailed(true); });
+      held.promise.then(
+        (url) => {
+          if (live) setThumbUrl(url);
+        },
+        () => {
+          if (live) setThumbFailed(true);
+        },
+      );
     };
 
     // Only start loading when the card is actually visible (at once if it is already cached).
@@ -84,29 +93,78 @@ export const FileCard = memo(function FileCard({ path, name, title, kind, onOpen
   if (media && image) {
     const ready = showThumb && thumbUrl;
     return (
-      <div ref={cardRef} className={`file-card file-card-media${ready ? " ready" : ""}`} data-testid="file-card" data-kind="image" data-path={path} title={path}
+      <div
+        ref={cardRef}
+        className={`file-card file-card-media${ready ? " ready" : ""}`}
+        data-testid="file-card"
+        data-kind="image"
+        data-path={path}
+        title={path}
         data-shape={ratio && ratio < 0.95 ? "tall" : undefined}
         // A tall picture (a phone screenshot) is shown narrower and cut at 3:4, as chat apps do; open it to see all of it.
-        style={ratio ? { ["--media-ratio" as string]: String(Math.min(Math.max(ratio, 0.75), 1.6)) } : undefined}>
-        <button type="button" className="file-card-open" onClick={() => onOpen(path)} aria-label={t.files.card.preview(title || name)}>
+        style={ratio ? { ["--media-ratio" as string]: String(Math.min(Math.max(ratio, 0.75), 1.6)) } : undefined}
+      >
+        <button
+          type="button"
+          className="file-card-open"
+          onClick={() => onOpen(path)}
+          aria-label={t.files.card.preview(title || name)}
+        >
           {ready ? (
-            <img src={thumbUrl} alt="" decoding="async" data-testid="file-card-thumb"
-              onLoad={(e) => { const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight); }}
-              onError={() => setThumbFailed(true)} />
+            <img
+              src={thumbUrl}
+              alt=""
+              decoding="async"
+              data-testid="file-card-thumb"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+              }}
+              onError={() => setThumbFailed(true)}
+            />
           ) : (
             <span className="file-card-media-empty">{thumbFailed ? t.files.card.imageUnavailable : ""}</span>
           )}
         </button>
-        <a className="file-card-media-download" href={api.downloadUrl(path)} download={name} onClick={onDownloadClick} data-testid="file-card-download" aria-label={t.files.card.downloadName(name)} title={t.files.card.download}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        <a
+          className="file-card-media-download"
+          href={api.downloadUrl(path)}
+          download={name}
+          onClick={onDownloadClick}
+          data-testid="file-card-download"
+          aria-label={t.files.card.downloadName(name)}
+          title={t.files.card.download}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </a>
       </div>
     );
   }
 
   return (
-    <div ref={cardRef} className="file-card" data-testid="file-card" data-kind={html ? "html" : markdown ? "markdown" : kind} data-path={path} title={path}>
-      <button type="button" className="file-card-open" onClick={() => onOpen(path)} aria-label={t.files.card.preview(title || name)}>
+    <div
+      ref={cardRef}
+      className="file-card"
+      data-testid="file-card"
+      data-kind={html ? "html" : markdown ? "markdown" : kind}
+      data-path={path}
+      title={path}
+    >
+      <button
+        type="button"
+        className="file-card-open"
+        onClick={() => onOpen(path)}
+        aria-label={t.files.card.preview(title || name)}
+      >
         <span className="file-card-thumb" aria-hidden="true">
           {showThumb && thumbUrl ? (
             <img
@@ -126,20 +184,46 @@ export const FileCard = memo(function FileCard({ path, name, title, kind, onOpen
           <span className="file-card-name">{title || name}</span>
           {title && <span className="file-card-filename muted tiny">{name}</span>}
           <span className="muted tiny">
-            {html ? t.files.card.htmlPage : markdown ? t.files.card.markdownDoc : kindLabel(kind)}{kind === "video" ? t.files.card.hintPlay : kind === "audio" ? t.files.card.hintPlayable : kind !== "unsupported" ? t.files.card.hintPreview : t.files.card.hintDownload}
+            {html ? t.files.card.htmlPage : markdown ? t.files.card.markdownDoc : kindLabel(kind)}
+            {kind === "video"
+              ? t.files.card.hintPlay
+              : kind === "audio"
+                ? t.files.card.hintPlayable
+                : kind !== "unsupported"
+                  ? t.files.card.hintPreview
+                  : t.files.card.hintDownload}
             {image && thumbFailed ? t.files.card.thumbUnavailable : ""}
           </span>
         </span>
       </button>
-      <a className="file-card-download" href={api.downloadUrl(path)} download={name} onClick={onDownloadClick} data-testid="file-card-download">
+      <a
+        className="file-card-download"
+        href={api.downloadUrl(path)}
+        download={name}
+        onClick={onDownloadClick}
+        data-testid="file-card-download"
+      >
         {t.files.card.download}
       </a>
       {/* Nothing loads until play is pressed (preload none), so a long history stays light. */}
       {kind === "audio" && (
-        <audio className="file-card-audio" data-testid="file-card-audio" src={api.documentMediaUrl(path)} controls preload="none" aria-label={t.files.card.play(title || name)}
-          onError={(e) => { if ((e.currentTarget as HTMLAudioElement).error) setAudioFailed(true); }} />
+        <audio
+          className="file-card-audio"
+          data-testid="file-card-audio"
+          src={api.documentMediaUrl(path)}
+          controls
+          preload="none"
+          aria-label={t.files.card.play(title || name)}
+          onError={(e) => {
+            if ((e.currentTarget as HTMLAudioElement).error) setAudioFailed(true);
+          }}
+        />
       )}
-      {kind === "audio" && audioFailed && <p className="file-card-note muted tiny" role="status">{t.files.card.audioFailed}</p>}
+      {kind === "audio" && audioFailed && (
+        <p className="file-card-note muted tiny" role="status">
+          {t.files.card.audioFailed}
+        </p>
+      )}
     </div>
   );
 });

@@ -6,7 +6,11 @@ function setup() {
   const tracker = new Attention({
     now: () => world.now,
     visible: () => world.visible,
-    setTimeout: (fn, ms) => { const id = world.next++; world.timers.set(id, { at: world.now + ms, fn }); return id; },
+    setTimeout: (fn, ms) => {
+      const id = world.next++;
+      world.timers.set(id, { at: world.now + ms, fn });
+      return id;
+    },
     clearTimeout: (id) => void world.timers.delete(id as number),
   });
   const advance = (ms: number) => {

@@ -44,7 +44,8 @@ export const workspace: typeof zh = {
     released: "The browser was released to save memory",
     restorePending: "; the last snapshot is still waiting to be restored.",
     end: ".",
-    restoreNote: "Restoring rebuilds pages from the saved tabs, scroll positions and site sessions. Downloads in progress and unsubmitted forms aren't restored.",
+    restoreNote:
+      "Restoring rebuilds pages from the saved tabs, scroll positions and site sessions. Downloads in progress and unsubmitted forms aren't restored.",
     retrying: "Restoring…",
     retry: "Retry restoring the browser",
   },
@@ -89,7 +90,8 @@ export const workspace: typeof zh = {
     run: "Convert",
     cancel: "Cancel",
     currentKind: (kind: string) => `File type: ${kind}`,
-    disabled: "Document processing is turned off in the configuration. Browsing, uploading and downloading files still work.",
+    disabled:
+      "Document processing is turned off in the configuration. Browsing, uploading and downloading files still work.",
     authoringReady: "Creating and editing are ready; PDF and image previews still work.",
     notReady: "Converting needs document processing to be ready; PDF and image previews still work.",
     generated: "Created ",

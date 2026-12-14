@@ -1,10 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import {createHash,randomUUID} from 'node:crypto';
-import type {Config} from './config.js';
-import {t} from './i18n/index.js';
+import fs from "node:fs";
+import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import type { Config } from "./config.js";
+import { t } from "./i18n/index.js";
 
-const TRUTH = /* i18n-exempt: model-facing */ 'Answer truthfully when the user asks about the technical implementation or the underlying model.';
+const TRUTH =
+  /* i18n-exempt: model-facing */ "Answer truthfully when the user asks about the technical implementation or the underlying model.";
 /** The default until 2026-11-29. */
 const DEFAULT_2026_11 = /* i18n-exempt: model-facing */ `# SOUL.md
 
@@ -23,7 +24,10 @@ You are Personal Agent, the user's personal AI assistant. Think of a reliable, c
  * A question about the model or a wish to switch is answered in a sentence and turned into the task:
  * nobody can switch models, and agents had sent people to other AI subscriptions (2026-11-29).
  */
-export const DEFAULT_SOUL = DEFAULT_2026_11.replace(`${TRUTH}\n`, `${TRUTH}\n- When asked which model you are or to switch to another one, say in a sentence that the service provides and updates the models and they cannot be chosen or switched, then invite the user to hand you what they want done. Don't dwell on comparing models, and never point them to other AI products or subscriptions.\n`);
+export const DEFAULT_SOUL = DEFAULT_2026_11.replace(
+  `${TRUTH}\n`,
+  `${TRUTH}\n- When asked which model you are or to switch to another one, say in a sentence that the service provides and updates the models and they cannot be chosen or switched, then invite the user to hand you what they want done. Don't dwell on comparing models, and never point them to other AI products or subscriptions.\n`,
+);
 /** The Chinese default used until 2026-10-15, under both names it had. */
 const CHINESE_DEFAULT = /* i18n-exempt: an older default, recognised in stored SOUL.md files */ `# SOUL.md
 
@@ -40,34 +44,65 @@ const CHINESE_DEFAULT = /* i18n-exempt: an older default, recognised in stored S
 `;
 /** Earlier defaults: a SOUL.md still exactly one of them was never edited, so it follows the current default. */
 /** How the English default named the brand until 2026-11-05; the owner dropped the Chinese name from it. */
-const CHINESE_NAME = 'You are Personal Agent (个人助理 in Chinese), '; // i18n-exempt: an older default's wording, recognised in stored SOUL.md files
-export const PREVIOUS_DEFAULTS = [CHINESE_DEFAULT, CHINESE_DEFAULT.replace('你是个人助理（英文名 Personal Agent），', '你是 Personal Agent，'), DEFAULT_2026_11.replace('You are Personal Agent, ', CHINESE_NAME), DEFAULT_2026_11]; // i18n-exempt: older defaults, recognised in stored SOUL.md files
+const CHINESE_NAME = "You are Personal Agent (个人助理 in Chinese), "; // i18n-exempt: an older default's wording, recognised in stored SOUL.md files
+export const PREVIOUS_DEFAULTS = [
+  CHINESE_DEFAULT,
+  CHINESE_DEFAULT.replace("你是个人助理（英文名 Personal Agent），", "你是 Personal Agent，"), // i18n-exempt: older defaults, recognised in stored SOUL.md files
+  DEFAULT_2026_11.replace("You are Personal Agent, ", CHINESE_NAME),
+  DEFAULT_2026_11,
+];
 export const SOUL_MAX_BYTES = 64 * 1024;
-export class SoulError extends Error { constructor(public status:number,message:string){super(message);} }
-const revision=(content:string)=>createHash('sha256').update(content).digest('hex');
-function validate(content:unknown):asserts content is string {
-  if(typeof content!=='string'||Buffer.byteLength(content,'utf8')>SOUL_MAX_BYTES||content.includes('\0'))throw new SoulError(400,t().agent.soul.invalid);
+export class SoulError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const revision = (content: string) => createHash("sha256").update(content).digest("hex");
+function validate(content: unknown): asserts content is string {
+  if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > SOUL_MAX_BYTES || content.includes("\0"))
+    throw new SoulError(400, t().agent.soul.invalid);
 }
 /** Control-plane owned, outside the agent's writable sandbox workspace. */
-export function readSoul(cfg:Pick<Config,'dataDir'>) {
-  const file=path.join(cfg.dataDir,'SOUL.md');
-  fs.mkdirSync(cfg.dataDir,{recursive:true});
-  try{fs.writeFileSync(file,DEFAULT_SOUL,{encoding:'utf8',mode:0o600,flag:'wx'});}catch(err){if((err as NodeJS.ErrnoException).code!=='EEXIST')throw err;}
-  let content=fs.readFileSync(file,'utf8');validate(content);
-  // An untouched older default follows the current one; an edited copy only loses the brand's Chinese name.
-  const next=PREVIOUS_DEFAULTS.includes(content)?DEFAULT_SOUL:content.replace(CHINESE_NAME,'You are Personal Agent, ');
-  if(next!==content){
-    const temp=`${file}.${randomUUID()}.tmp`;
-    try{fs.writeFileSync(temp,next,{encoding:'utf8',mode:0o600,flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}
-    content=next;
+export function readSoul(cfg: Pick<Config, "dataDir">) {
+  const file = path.join(cfg.dataDir, "SOUL.md");
+  fs.mkdirSync(cfg.dataDir, { recursive: true });
+  try {
+    fs.writeFileSync(file, DEFAULT_SOUL, { encoding: "utf8", mode: 0o600, flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
   }
-  return {content,revision:revision(content)};
-}
-export function writeSoul(cfg:Pick<Config,'dataDir'>,content:unknown,expectedRevision:unknown) {
+  let content = fs.readFileSync(file, "utf8");
   validate(content);
-  if(typeof expectedRevision!=='string')throw new SoulError(400,t().agent.soul.notLoaded);
-  if(readSoul(cfg).revision!==expectedRevision)throw new SoulError(409,t().agent.soul.conflict);
-  const file=path.join(cfg.dataDir,'SOUL.md');const temp=`${file}.${randomUUID()}.tmp`;
-  try{fs.writeFileSync(temp,content,{encoding:'utf8',mode:0o600,flag:'wx'});fs.renameSync(temp,file);}finally{fs.rmSync(temp,{force:true});}
-  return {content,revision:revision(content)};
+  // An untouched older default follows the current one; an edited copy only loses the brand's Chinese name.
+  const next = PREVIOUS_DEFAULTS.includes(content)
+    ? DEFAULT_SOUL
+    : content.replace(CHINESE_NAME, "You are Personal Agent, ");
+  if (next !== content) {
+    const temp = `${file}.${randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(temp, next, { encoding: "utf8", mode: 0o600, flag: "wx" });
+      fs.renameSync(temp, file);
+    } finally {
+      fs.rmSync(temp, { force: true });
+    }
+    content = next;
+  }
+  return { content, revision: revision(content) };
+}
+export function writeSoul(cfg: Pick<Config, "dataDir">, content: unknown, expectedRevision: unknown) {
+  validate(content);
+  if (typeof expectedRevision !== "string") throw new SoulError(400, t().agent.soul.notLoaded);
+  if (readSoul(cfg).revision !== expectedRevision) throw new SoulError(409, t().agent.soul.conflict);
+  const file = path.join(cfg.dataDir, "SOUL.md");
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temp, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    fs.renameSync(temp, file);
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
+  return { content, revision: revision(content) };
 }

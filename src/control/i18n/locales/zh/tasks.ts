@@ -45,7 +45,8 @@ export const tasks = {
     browser: "等待浏览器",
     files: "等待文件操作",
     /** `title` is null when the other task belongs to another account. */
-    busyMessage: (title: string | null, browser: boolean) => `${title === null ? "另一项任务" : `“${title}”`}正在使用${browser ? "共享浏览器" : "同一文件范围或共享环境"}，结束后自动继续。`,
+    busyMessage: (title: string | null, browser: boolean) =>
+      `${title === null ? "另一项任务" : `“${title}”`}正在使用${browser ? "共享浏览器" : "同一文件范围或共享环境"}，结束后自动继续。`,
     slot: "等待执行空位",
     slotMessage: (n: number) => `已有 ${n} 个任务执行中，空位释放后自动开始。`,
     appending: "正在追加",
@@ -95,20 +96,25 @@ export const tasks = {
     emptyTitle: "title 不能为空",
     emptyInstruction: "instruction 不能为空：写每次运行要做的事",
     builtinFeed: (title: string) => `「${title}」是内置的每日推送，请用推送设置修改（feed_update），这里不能改`,
-    limitReached: (active: number, max: number) => `没有创建定时任务：已有 ${active} 个进行中的定时任务（上限 ${max} 个）。请先在「定时任务」页暂停或删除不需要的。`,
-    limitRestart: (active: number, max: number) => `已有 ${active} 个进行中的定时任务（上限 ${max} 个），这个已结束的不能再开始。请先暂停或删除不需要的。`,
-    created: (title: string, rule: string, timezone: string, next: string) => `已创建定时任务「${title}」：${rule}（按 ${timezone} 时间），下次运行 ${next}。`,
+    limitReached: (active: number, max: number) =>
+      `没有创建定时任务：已有 ${active} 个进行中的定时任务（上限 ${max} 个）。请先在「定时任务」页暂停或删除不需要的。`,
+    limitRestart: (active: number, max: number) =>
+      `已有 ${active} 个进行中的定时任务（上限 ${max} 个），这个已结束的不能再开始。请先暂停或删除不需要的。`,
+    created: (title: string, rule: string, timezone: string, next: string) =>
+      `已创建定时任务「${title}」：${rule}（按 ${timezone} 时间），下次运行 ${next}。`,
     eachRun: (instruction: string) => `每次会做：${instruction}`,
     manageHint: "可以在「定时任务」页暂停、立即运行或删除，也可以直接告诉我。",
     createdRunningNow: (rule: string, next: string) => `已创建定时任务（${rule}，下次 ${next}），现在先运行一次。`,
     /** `when` is one of updatedPaused, updatedDone, updatedNext. */
-    updated: (title: string, rule: string, timezone: string, when: string) => `已更新定时任务「${title}」：${rule}（按 ${timezone} 时间），${when}`,
+    updated: (title: string, rule: string, timezone: string, when: string) =>
+      `已更新定时任务「${title}」：${rule}（按 ${timezone} 时间），${when}`,
     updatedPaused: "目前已暂停，恢复后按新的时间运行。",
     updatedDone: "已经没有下一次运行。",
     updatedNext: (next: string) => `下次运行 ${next}。`,
     notUpdated: (error: string) => `没有修改定时任务：${error}`,
     missing: "没有找到这个定时任务，可能已经删除了。",
-    builtinClosed: (title: string) => `「${title}」是内置的定时任务，已为你关闭。想恢复时告诉我，或在「定时任务」页重新开启。`,
+    builtinClosed: (title: string) =>
+      `「${title}」是内置的定时任务，已为你关闭。想恢复时告诉我，或在「定时任务」页重新开启。`,
     cancelled: (title: string) => `已取消定时任务「${title}」，之后不会再运行。`,
     paused: (title: string) => `已暂停定时任务「${title}」。需要时告诉我，或在「定时任务」页恢复。`,
     noNextRun: (title: string) => `定时任务「${title}」已经没有下一次运行（时间或结束日期已过），没有恢复。`,
@@ -138,7 +144,8 @@ export const tasks = {
     /** A rule in words: "每天 08:00", "每周一、三 09:30", "每 2 小时", "10月8日 09:00、10月15日 14:30（共 2 次）". */
     rule: {
       once: (date: string, at: string) => `${date} ${at}（一次）`,
-      dates: (shown: string[], more: boolean, total: number) => `${shown.join("、")}${more ? " 等" : ""}（共 ${total} 次）`,
+      dates: (shown: string[], more: boolean, total: number) =>
+        `${shown.join("、")}${more ? " 等" : ""}（共 ${total} 次）`,
       daily: (times: string[]) => `每天 ${times.join("、")}`,
       weekly: (days: string[], times: string[]) => `每周${days.join("、")} ${times.join("、")}`,
       monthly: (day: number, times: string[]) => `每月 ${day} 日 ${times.join("、")}`,

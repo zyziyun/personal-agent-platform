@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import type { DeviceLink } from "../types";
 import { locale, t } from "../i18n";
-import { ABILITIES, appAtLeast, askDeviceTools, hasDeviceTools, listenDeviceTools, type Ability, type NativeTools } from "../deviceTools";
+import {
+  ABILITIES,
+  appAtLeast,
+  askDeviceTools,
+  hasDeviceTools,
+  listenDeviceTools,
+  type Ability,
+  type NativeTools,
+} from "../deviceTools";
 
 const day = (ms: number) => new Date(ms).toLocaleDateString(locale);
 
@@ -13,8 +21,15 @@ export function useIphoneEntry(): boolean {
   useEffect(() => {
     if (inApp) return;
     let live = true;
-    api.deviceLinks("ios").then((r) => { if (live) setLinked(r.links.length > 0); }, () => undefined);
-    return () => { live = false; };
+    api.deviceLinks("ios").then(
+      (r) => {
+        if (live) setLinked(r.links.length > 0);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
   }, [inApp]);
   return inApp || linked;
 }
@@ -45,22 +60,38 @@ export function IphoneSettings() {
       setLinks(listed);
       setEnvs(answer.envs === true);
       if (!inApp && listed.length) setRemote(await api.iosDevice());
-    } catch { setLinks((l) => l ?? []); }
+    } catch {
+      setLinks((l) => l ?? []);
+    }
   }, [inApp]);
-  const refreshNative = useCallback(() => { if (inApp) void askDeviceTools({ type: "status" }).then(setNative, () => undefined); }, [inApp]);
-  useEffect(() => { void load(); refreshNative(); }, [load, refreshNative]);
-  useEffect(() => inApp ? listenDeviceTools((next) => {
-    setNative(next);
-    if (next.state === "online" || next.state === "revoked") void load();
-  }) : undefined, [inApp, load]);
+  const refreshNative = useCallback(() => {
+    if (inApp) void askDeviceTools({ type: "status" }).then(setNative, () => undefined);
+  }, [inApp]);
+  useEffect(() => {
+    void load();
+    refreshNative();
+  }, [load, refreshNative]);
+  useEffect(
+    () =>
+      inApp
+        ? listenDeviceTools((next) => {
+            setNative(next);
+            if (next.state === "online" || next.state === "revoked") void load();
+          })
+        : undefined,
+    [inApp, load],
+  );
   // Back from iOS Settings, where a permission may have just been allowed.
   useEffect(() => {
-    const back = () => { if (document.visibilityState === "visible") refreshNative(); };
+    const back = () => {
+      if (document.visibilityState === "visible") refreshNative();
+    };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, [refreshNative]);
 
-  const thisPhone = native?.linked && native.linkId && links?.some((l) => l.id === native.linkId) ? native.linkId : null;
+  const thisPhone =
+    native?.linked && native.linkId && links?.some((l) => l.id === native.linkId) ? native.linkId : null;
   /** The app's own browser and folder have a switch: the app has them, and the account's agent can reach them. */
   const ownBrowser = inApp && envs && appAtLeast(native?.app, "0.1.5");
 
@@ -69,7 +100,12 @@ export function IphoneSettings() {
     const session = await api.session();
     if (!session.username) throw new Error(t.app.iphone.failed);
     const created = await api.createDeviceLink(name, "ios");
-    const next = await askDeviceTools({ type: "link", token: created.token, linkId: created.link.id, account: session.username });
+    const next = await askDeviceTools({
+      type: "link",
+      token: created.token,
+      linkId: created.link.id,
+      account: session.username,
+    });
     await load();
     return next;
   };
@@ -78,7 +114,10 @@ export function IphoneSettings() {
     setBusy(true);
     setError(null);
     try {
-      if (on) { setNative(await linkThisPhone(native!.name)); return; }
+      if (on) {
+        setNative(await linkThisPhone(native!.name));
+        return;
+      }
       if (thisPhone) await api.deleteDeviceLink(thisPhone);
       setNative(await askDeviceTools({ type: "unlink" }));
       await load();
@@ -126,7 +165,11 @@ export function IphoneSettings() {
   if (!inApp && !links?.length) return null;
   if (inApp && !native) return null;
   const others = (links ?? []).filter((l) => l.id !== thisPhone);
-  const enabledNames = remote?.abilities ? ABILITIES.filter((a) => remote.abilities![a].enabled).map((a) => t.app.iphone.abilities[a]).join(t.app.iphone.separator) : "";
+  const enabledNames = remote?.abilities
+    ? ABILITIES.filter((a) => remote.abilities![a].enabled)
+        .map((a) => t.app.iphone.abilities[a])
+        .join(t.app.iphone.separator)
+    : "";
 
   return (
     <section className="settings-card iphone-settings" aria-label={t.app.iphone.label}>
@@ -134,46 +177,90 @@ export function IphoneSettings() {
         <h3>{t.app.iphone.label}</h3>
         <p>{inApp ? t.app.iphone.description : t.app.iphone.descriptionWeb}</p>
       </div>
-      {inApp && native && <ul className="iphone-abilities">
-        {ownBrowser && <li>
-          <label className="debug-toggle">
-            <input type="checkbox" checked={Boolean(thisPhone)} disabled={busy} onChange={(event) => void toggleBrowser(event.target.checked)} />
-            <span>{t.app.iphone.browser}</span>
-          </label>
-          <span className="muted tiny">{t.app.iphone.browserHint}</span>
-        </li>}
-        {ABILITIES.map((ability) => {
-          const { enabled, permission } = native.abilities[ability] ?? { enabled: false, permission: "notDetermined" as const };
-          const refused = permission === "denied" || permission === "writeOnly";
-          return <li key={ability}>
-            <label className="debug-toggle">
-              <input type="checkbox" checked={enabled} disabled={busy} onChange={(event) => void toggle(ability, event.target.checked)} />
-              <span>{t.app.iphone.abilities[ability]}</span>
-            </label>
-            <span className="muted tiny">{t.app.iphone.hints[ability]}</span>
-            {(enabled || refused || permission === "limited") && <span className="muted tiny" role="status">{t.app.iphone.permission[permission]}</span>}
-            {refused && <button type="button" onClick={() => void askDeviceTools({ type: "settings" })}>{t.app.iphone.openSettings}</button>}
-          </li>;
-        })}
-      </ul>}
-      {inApp && thisPhone && native && <p className="muted tiny" role="status">{t.app.iphone.state[native.state]} · {t.app.iphone.background}</p>}
-      {error && <p className="banner error" role="alert">{error}</p>}
-      {others.length > 0 && <ul className="invite-list">
-        {others.map((l) => (
-          <li key={l.id}>
-            <div className="invite-main">
-              <strong>{l.name || t.app.iphone.unnamed}</strong>
-              <span className="muted tiny" role="status">
-                {l.online ? t.app.iphone.online : l.lastSeenAt ? t.app.iphone.lastSeen(day(l.lastSeenAt)) : t.app.iphone.neverSeen} · {t.app.iphone.linkedOn(day(l.createdAt))}
-                {l.online && remote?.reachable && enabledNames ? ` · ${t.app.iphone.enabled(enabledNames)}` : ""}
-              </span>
-            </div>
-            <div className="invite-actions">
-              <button type="button" className="link danger-text" onClick={() => void remove(l.id)}>{t.app.iphone.remove}</button>
-            </div>
-          </li>
-        ))}
-      </ul>}
+      {inApp && native && (
+        <ul className="iphone-abilities">
+          {ownBrowser && (
+            <li>
+              <label className="debug-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(thisPhone)}
+                  disabled={busy}
+                  onChange={(event) => void toggleBrowser(event.target.checked)}
+                />
+                <span>{t.app.iphone.browser}</span>
+              </label>
+              <span className="muted tiny">{t.app.iphone.browserHint}</span>
+            </li>
+          )}
+          {ABILITIES.map((ability) => {
+            const { enabled, permission } = native.abilities[ability] ?? {
+              enabled: false,
+              permission: "notDetermined" as const,
+            };
+            const refused = permission === "denied" || permission === "writeOnly";
+            return (
+              <li key={ability}>
+                <label className="debug-toggle">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    disabled={busy}
+                    onChange={(event) => void toggle(ability, event.target.checked)}
+                  />
+                  <span>{t.app.iphone.abilities[ability]}</span>
+                </label>
+                <span className="muted tiny">{t.app.iphone.hints[ability]}</span>
+                {(enabled || refused || permission === "limited") && (
+                  <span className="muted tiny" role="status">
+                    {t.app.iphone.permission[permission]}
+                  </span>
+                )}
+                {refused && (
+                  <button type="button" onClick={() => void askDeviceTools({ type: "settings" })}>
+                    {t.app.iphone.openSettings}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {inApp && thisPhone && native && (
+        <p className="muted tiny" role="status">
+          {t.app.iphone.state[native.state]} · {t.app.iphone.background}
+        </p>
+      )}
+      {error && (
+        <p className="banner error" role="alert">
+          {error}
+        </p>
+      )}
+      {others.length > 0 && (
+        <ul className="invite-list">
+          {others.map((l) => (
+            <li key={l.id}>
+              <div className="invite-main">
+                <strong>{l.name || t.app.iphone.unnamed}</strong>
+                <span className="muted tiny" role="status">
+                  {l.online
+                    ? t.app.iphone.online
+                    : l.lastSeenAt
+                      ? t.app.iphone.lastSeen(day(l.lastSeenAt))
+                      : t.app.iphone.neverSeen}{" "}
+                  · {t.app.iphone.linkedOn(day(l.createdAt))}
+                  {l.online && remote?.reachable && enabledNames ? ` · ${t.app.iphone.enabled(enabledNames)}` : ""}
+                </span>
+              </div>
+              <div className="invite-actions">
+                <button type="button" className="link danger-text" onClick={() => void remove(l.id)}>
+                  {t.app.iphone.remove}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

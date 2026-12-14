@@ -3,14 +3,27 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api } from "../api";
 import { cachedImage, holdImage } from "../imageCache";
-import { isWebLink, isSandboxLink, isWorkspaceFilePath, workspaceFileKind, workspaceFilePathFromHref } from "../sandboxLink";
+import {
+  isWebLink,
+  isSandboxLink,
+  isWorkspaceFilePath,
+  workspaceFileKind,
+  workspaceFilePathFromHref,
+} from "../sandboxLink";
 import { openNativeBrowser } from "../deviceBrowser";
 import { t } from "../i18n";
 import { embedMediaLinks } from "../fileRefs";
 import { splitMapBlocks, type MessagePart } from "../mapBlocks";
 import { splitSvgBlocks, type SvgPart } from "../svgBlocks";
 import { splitMermaidBlocks, type MermaidPart } from "../mermaidBlocks";
-import { splitAskBlocks, splitChoiceBlocks, splitFormBlocks, type AskPart, type ChoicePart, type FormPart } from "../choices";
+import {
+  splitAskBlocks,
+  splitChoiceBlocks,
+  splitFormBlocks,
+  type AskPart,
+  type ChoicePart,
+  type FormPart,
+} from "../choices";
 import { FormCard } from "./FormCard";
 import { splitProductBlocks, type ProductPart } from "../productBlocks";
 import { cjkStrong } from "../markdownStrong";
@@ -32,7 +45,8 @@ import { downloadFile } from "../saveFile";
 
 marked.setOptions({ gfm: true, breaks: true });
 
-const COPY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9.5A1.5 1.5 0 0 1 10.5 8h8A1.5 1.5 0 0 1 20 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9 18.5Z M15 8V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H9"/></svg>';
+const COPY_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9.5A1.5 1.5 0 0 1 10.5 8h8A1.5 1.5 0 0 1 20 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9 18.5Z M15 8V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H9"/></svg>';
 
 function escapeAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -72,7 +86,8 @@ marked.use({
       const filePath = workspaceFilePathFromHref(href);
       if (filePath) {
         const kind = workspaceFileKind(filePath);
-        if (kind === "image") return `<img class="inline-media" data-sandbox-image="${escapeAttr(filePath)}" alt="${escapeAttr(text)}"${titleAttr}>`;
+        if (kind === "image")
+          return `<img class="inline-media" data-sandbox-image="${escapeAttr(filePath)}" alt="${escapeAttr(text)}"${titleAttr}>`;
         // Audio and video are a small card: what it is (tap to open the preview), a 下载 of its own
         // (the player's own menu has no save, least of all in the iOS app) and the player.
         if (kind === "video" || kind === "audio") {
@@ -80,9 +95,10 @@ marked.use({
           const label = escapeAttr(name);
           const save = `<span class="media-card-download" role="button" tabindex="0" data-sandbox-download="${escapeAttr(filePath)}" aria-label="${escapeAttr(t.files.card.downloadName(name))}">${escapeAttr(t.files.card.download)}</span>`;
           const caption = `<figcaption><span class="media-card-icon" aria-hidden="true">${kind === "video" ? "▶" : "♪"}</span><a role="button" tabindex="0" data-sandbox-file="${escapeAttr(filePath)}">${label}</a>${save}</figcaption>`;
-          const player = kind === "video"
-            ? `<video class="inline-media" data-sandbox-video="${escapeAttr(filePath)}" controls playsinline preload="metadata"${titleAttr}></video>`
-            : `<audio class="inline-audio" data-sandbox-audio="${escapeAttr(filePath)}" controls preload="metadata" title="${escapeAttr(text)}"></audio>`;
+          const player =
+            kind === "video"
+              ? `<video class="inline-media" data-sandbox-video="${escapeAttr(filePath)}" controls playsinline preload="metadata"${titleAttr}></video>`
+              : `<audio class="inline-audio" data-sandbox-audio="${escapeAttr(filePath)}" controls preload="metadata" title="${escapeAttr(text)}"></audio>`;
           return `<figure class="media-card" data-kind="${kind}">${caption}${player}</figure>`;
         }
         return "";
@@ -126,51 +142,108 @@ type MarkdownProps = {
  */
 export function Markdown(props: MarkdownProps) {
   const parts = useMemo(
-    () => splitMapBlocks(props.source ?? "")
-      .flatMap<MessagePart | SvgPart>((part) => (part.kind === "text" ? splitSvgBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart>((part) => (part.kind === "text" ? splitMermaidBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart>((part) => (part.kind === "text" ? splitChoiceBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart>((part) => (part.kind === "text" ? splitProductBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart>((part) => (part.kind === "text" ? splitAskBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart>((part) => (part.kind === "text" ? splitFormBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart>((part) => (part.kind === "text" ? splitCameraBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart | ChartPart>((part) => (part.kind === "text" ? splitChartBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart | ChartPart | ComparePart>((part) => (part.kind === "text" ? splitCompareBlocks(part.text) : [part]))
-      .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart | ChartPart | ComparePart | WidgetPart>((part) => (part.kind === "text" ? splitWidgetBlocks(part.text) : [part])),
+    () =>
+      splitMapBlocks(props.source ?? "")
+        .flatMap<MessagePart | SvgPart>((part) => (part.kind === "text" ? splitSvgBlocks(part.text) : [part]))
+        .flatMap<MessagePart | SvgPart | MermaidPart>((part) =>
+          part.kind === "text" ? splitMermaidBlocks(part.text) : [part],
+        )
+        .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart>((part) =>
+          part.kind === "text" ? splitChoiceBlocks(part.text) : [part],
+        )
+        .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart>((part) =>
+          part.kind === "text" ? splitProductBlocks(part.text) : [part],
+        )
+        .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart>((part) =>
+          part.kind === "text" ? splitAskBlocks(part.text) : [part],
+        )
+        .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart>((part) =>
+          part.kind === "text" ? splitFormBlocks(part.text) : [part],
+        )
+        .flatMap<MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart>(
+          (part) => (part.kind === "text" ? splitCameraBlocks(part.text) : [part]),
+        )
+        .flatMap<
+          MessagePart | SvgPart | MermaidPart | ChoicePart | ProductPart | AskPart | FormPart | CameraPart | ChartPart
+        >((part) => (part.kind === "text" ? splitChartBlocks(part.text) : [part]))
+        .flatMap<
+          | MessagePart
+          | SvgPart
+          | MermaidPart
+          | ChoicePart
+          | ProductPart
+          | AskPart
+          | FormPart
+          | CameraPart
+          | ChartPart
+          | ComparePart
+        >((part) => (part.kind === "text" ? splitCompareBlocks(part.text) : [part]))
+        .flatMap<
+          | MessagePart
+          | SvgPart
+          | MermaidPart
+          | ChoicePart
+          | ProductPart
+          | AskPart
+          | FormPart
+          | CameraPart
+          | ChartPart
+          | ComparePart
+          | WidgetPart
+        >((part) => (part.kind === "text" ? splitWidgetBlocks(part.text) : [part])),
     [props.source],
   );
   if (parts.length === 1 && parts[0]!.kind === "text") return <MarkdownBlock {...props} source={parts[0]!.text} />;
   return (
     <>
-      {parts.map((part, i) => part.kind === "map"
-        ? <MapCard key={i} place={part.place} />
-        : part.kind === "svg"
-          ? <SvgCard key={i} code={part.code} />
-          : part.kind === "mermaid"
-            ? <MermaidCard key={i} code={part.code} />
-          : part.kind === "camera"
-            ? <CameraCard key={i} spec={part.spec} />
-          : part.kind === "chart"
-            ? <ChartCard key={i} spec={part.spec} />
-          : part.kind === "widget"
-            ? <WidgetCard key={i} spec={part.spec} />
-          : part.kind === "compare"
-            ? <PhotoCompare key={i} items={part.items} onOpenFile={props.onOpenFile} />
-          : part.kind === "products"
-            ? <ProductCards key={i} items={part.items} onOpenLink={props.onOpenLink} onOpenFile={props.onOpenFile} />
-          : part.kind === "choices"
-            ? <ChoiceList key={i} options={part.options} chosen={props.choices?.chosen ?? null} disabled={props.choices?.disabled} onChoose={props.choices?.onChoose} />
-          : part.kind === "ask"
-            ? <div key={i} className="task-question ask-block" role="note" aria-label={t.cards.markdown.ask}>
-                <div className="task-question-heading"><span aria-hidden="true">?</span><strong>{t.cards.markdown.ask}</strong></div>
-                <p>{part.question}</p>
-                {part.options && <ChoiceList options={part.options} disabled />}
-                {part.form && <FormCard spec={part.form} embedded />}
-              </div>
-          : part.kind === "form"
-            // Sent like a tapped answer: the reply to this message is what closes it.
-            ? <FormCard key={i} spec={part.spec} sent={props.choices?.chosen ?? null} disabled={props.choices?.disabled} onSubmit={props.choices?.onChoose} />
-            : <MarkdownBlock key={i} {...props} source={part.text} />)}
+      {parts.map((part, i) =>
+        part.kind === "map" ? (
+          <MapCard key={i} place={part.place} />
+        ) : part.kind === "svg" ? (
+          <SvgCard key={i} code={part.code} />
+        ) : part.kind === "mermaid" ? (
+          <MermaidCard key={i} code={part.code} />
+        ) : part.kind === "camera" ? (
+          <CameraCard key={i} spec={part.spec} />
+        ) : part.kind === "chart" ? (
+          <ChartCard key={i} spec={part.spec} />
+        ) : part.kind === "widget" ? (
+          <WidgetCard key={i} spec={part.spec} />
+        ) : part.kind === "compare" ? (
+          <PhotoCompare key={i} items={part.items} onOpenFile={props.onOpenFile} />
+        ) : part.kind === "products" ? (
+          <ProductCards key={i} items={part.items} onOpenLink={props.onOpenLink} onOpenFile={props.onOpenFile} />
+        ) : part.kind === "choices" ? (
+          <ChoiceList
+            key={i}
+            options={part.options}
+            chosen={props.choices?.chosen ?? null}
+            disabled={props.choices?.disabled}
+            onChoose={props.choices?.onChoose}
+          />
+        ) : part.kind === "ask" ? (
+          <div key={i} className="task-question ask-block" role="note" aria-label={t.cards.markdown.ask}>
+            <div className="task-question-heading">
+              <span aria-hidden="true">?</span>
+              <strong>{t.cards.markdown.ask}</strong>
+            </div>
+            <p>{part.question}</p>
+            {part.options && <ChoiceList options={part.options} disabled />}
+            {part.form && <FormCard spec={part.form} embedded />}
+          </div>
+        ) : part.kind === "form" ? (
+          // Sent like a tapped answer: the reply to this message is what closes it.
+          <FormCard
+            key={i}
+            spec={part.spec}
+            sent={props.choices?.chosen ?? null}
+            disabled={props.choices?.disabled}
+            onSubmit={props.choices?.onChoose}
+          />
+        ) : (
+          <MarkdownBlock key={i} {...props} source={part.text} />
+        ),
+      )}
     </>
   );
 }
@@ -181,15 +254,12 @@ function saveWorkspaceFile(path: string): void {
   downloadFile(api.downloadUrl(path), path.slice(path.lastIndexOf("/") + 1) || "download");
 }
 
-function MarkdownBlock({
-  source,
-  onOpenLink,
-  onOpenFile,
-  document = false,
-}: MarkdownProps) {
+function MarkdownBlock({ source, onOpenLink, onOpenFile, document = false }: MarkdownProps) {
   const html = useMemo(() => {
     // In a message, a media link on a line of its own plays where it stands (see embedMediaLinks).
-    const rendered = marked.parse(document ? source ?? "" : embedMediaLinks(source ?? ""), { async: false }) as string;
+    const rendered = marked.parse(document ? (source ?? "") : embedMediaLinks(source ?? ""), {
+      async: false,
+    }) as string;
     const clean = DOMPurify.sanitize(rendered, {
       // Only web URLs survive sanitisation; everything else loses its href.
       ALLOWED_URI_REGEXP: /^(?:https?):/i,
@@ -197,11 +267,41 @@ function MarkdownBlock({
       // applied to every non-URI-safe attribute, it must be marked URI-safe or
       // DOMPurify would strip `tabindex="0"` and break keyboard focus.
       ADD_URI_SAFE_ATTR: ["tabindex"],
-      ADD_ATTR: ["target", "rel", "data-sandbox-file", "data-sandbox-download", "data-sandbox-image", "data-sandbox-video", "data-sandbox-audio", "data-web-image", "role", "tabindex", "controls", "playsinline", "preload", "loading"],
-      ...(document ? {
-        FORBID_TAGS: ["form", "input", "button", "textarea", "select", "option", "iframe", "object", "embed", "svg", "math", "style"],
-        FORBID_ATTR: ["style", "id", "name"],
-      } : {}),
+      ADD_ATTR: [
+        "target",
+        "rel",
+        "data-sandbox-file",
+        "data-sandbox-download",
+        "data-sandbox-image",
+        "data-sandbox-video",
+        "data-sandbox-audio",
+        "data-web-image",
+        "role",
+        "tabindex",
+        "controls",
+        "playsinline",
+        "preload",
+        "loading",
+      ],
+      ...(document
+        ? {
+            FORBID_TAGS: [
+              "form",
+              "input",
+              "button",
+              "textarea",
+              "select",
+              "option",
+              "iframe",
+              "object",
+              "embed",
+              "svg",
+              "math",
+              "style",
+            ],
+            FORBID_ATTR: ["style", "id", "name"],
+          }
+        : {}),
     });
     return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
   }, [source, document]);
@@ -216,43 +316,85 @@ function MarkdownBlock({
     const fail = (img: HTMLImageElement) => {
       const note = window.document.createElement("span");
       note.className = "inline-media-failed muted tiny";
-      note.textContent = t.cards.markdown.imageFailed(img.alt || img.getAttribute("data-sandbox-image")?.split("/").pop() || img.getAttribute("data-web-image") || "");
+      note.textContent = t.cards.markdown.imageFailed(
+        img.alt || img.getAttribute("data-sandbox-image")?.split("/").pop() || img.getAttribute("data-web-image") || "",
+      );
       img.replaceWith(note);
     };
     const load = (el: Element) => {
       if (el instanceof HTMLMediaElement) {
         const attr = el instanceof HTMLVideoElement ? "data-sandbox-video" : "data-sandbox-audio";
         const path = el.getAttribute(attr) ?? "";
-        if (!isWorkspaceFilePath(path) || workspaceFileKind(path) !== (el instanceof HTMLVideoElement ? "video" : "audio")) return;
+        if (
+          !isWorkspaceFilePath(path) ||
+          workspaceFileKind(path) !== (el instanceof HTMLVideoElement ? "video" : "audio")
+        )
+          return;
         // A file that cannot play says so in words; the title above still opens the preview and the download.
-        el.addEventListener("error", () => {
-          const note = window.document.createElement("span");
-          note.className = "inline-media-failed muted tiny";
-          note.textContent = t.cards.markdown.mediaFailed;
-          el.replaceWith(note);
-        }, { once: true });
+        el.addEventListener(
+          "error",
+          () => {
+            const note = window.document.createElement("span");
+            note.className = "inline-media-failed muted tiny";
+            note.textContent = t.cards.markdown.mediaFailed;
+            el.replaceWith(note);
+          },
+          { once: true },
+        );
         el.src = api.documentMediaUrl(path);
         return;
       }
       const img = el as HTMLImageElement;
       const web = img.getAttribute("data-web-image");
       const path = img.getAttribute("data-sandbox-image") ?? "";
-      if (web !== null ? !/^https:\/\//i.test(web) : !isWorkspaceFilePath(path) || workspaceFileKind(path) !== "image") return fail(img);
+      if (web !== null ? !/^https:\/\//i.test(web) : !isWorkspaceFilePath(path) || workspaceFileKind(path) !== "image")
+        return fail(img);
       // Fetched once and shared: the same picture elsewhere (a task panel, the preview) reuses it.
-      const held = holdImage(web ?? path, (url) => { if (live) img.src = url; });
+      const held = holdImage(web ?? path, (url) => {
+        if (live) img.src = url;
+      });
       releases.push(held.release);
-      held.promise.then((url) => { if (live) img.src = url; }, () => { if (live) fail(img); });
+      held.promise.then(
+        (url) => {
+          if (live) img.src = url;
+        },
+        () => {
+          if (live) fail(img);
+        },
+      );
     };
-    const media = [...container.querySelectorAll("img[data-sandbox-image], img[data-web-image], video[data-sandbox-video], audio[data-sandbox-audio]")];
+    const media = [
+      ...container.querySelectorAll(
+        "img[data-sandbox-image], img[data-web-image], video[data-sandbox-video], audio[data-sandbox-audio]",
+      ),
+    ];
     let observer: IntersectionObserver | null = null;
     if (typeof IntersectionObserver === "function") {
-      observer = new IntersectionObserver((entries) => {
-        for (const entry of entries) if (entry.isIntersecting) { observer!.unobserve(entry.target); load(entry.target); }
-      }, { rootMargin: "200px" });
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries)
+            if (entry.isIntersecting) {
+              observer!.unobserve(entry.target);
+              load(entry.target);
+            }
+        },
+        { rootMargin: "200px" },
+      );
       // A picture already fetched is drawn at once, without waiting to come into view.
-      media.forEach((el) => { if (el instanceof HTMLImageElement && cachedImage(el.getAttribute("data-web-image") ?? el.getAttribute("data-sandbox-image"))) load(el); else observer!.observe(el); });
+      media.forEach((el) => {
+        if (
+          el instanceof HTMLImageElement &&
+          cachedImage(el.getAttribute("data-web-image") ?? el.getAttribute("data-sandbox-image"))
+        )
+          load(el);
+        else observer!.observe(el);
+      });
     } else media.forEach(load);
-    return () => { live = false; observer?.disconnect(); releases.forEach((release) => release()); };
+    return () => {
+      live = false;
+      observer?.disconnect();
+      releases.forEach((release) => release());
+    };
   }, [html]);
 
   // Every code block gets a copy button in its corner (outside the part that scrolls sideways).
@@ -273,7 +415,11 @@ function MarkdownBlock({
       button.addEventListener("click", () => {
         void copyText((pre.textContent ?? "").replace(/\n$/, "")).then((ok) => {
           button.textContent = ok ? t.cards.markdown.copied : t.cards.markdown.copyFailed;
-          timers.push(window.setTimeout(() => { button.innerHTML = COPY_ICON; }, 1500));
+          timers.push(
+            window.setTimeout(() => {
+              button.innerHTML = COPY_ICON;
+            }, 1500),
+          );
         });
       });
       block.appendChild(button);
@@ -297,7 +443,9 @@ function MarkdownBlock({
         onOpenFile(imagePath);
         return;
       }
-      const anchor = (event.target as HTMLElement | null)?.closest?.("[data-sandbox-file]") ?? (event.target as HTMLElement | null)?.closest?.("a");
+      const anchor =
+        (event.target as HTMLElement | null)?.closest?.("[data-sandbox-file]") ??
+        (event.target as HTMLElement | null)?.closest?.("a");
       if (!anchor) return;
       const file = anchor.getAttribute("data-sandbox-file") ?? "";
       // Re-check the path on click: the data attribute could have arrived through
@@ -344,5 +492,13 @@ function MarkdownBlock({
   );
 
   // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-  return <div ref={root} className="markdown" onClick={onClick} onKeyDown={onKeyDown} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div
+      ref={root}
+      className="markdown"
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }

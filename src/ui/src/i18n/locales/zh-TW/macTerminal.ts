@@ -1,7 +1,8 @@
 export const macTerminal = {
   title: "Mac 終端機",
   loading: "正在讀取 Mac 的終端機…",
-  unlinked: "還沒有連接 Mac。在裝了 Personal Agent Mac App 的 Mac 上，打開「手機」裡的「Mac 上的手機和瀏覽器」連接這台 Mac。",
+  unlinked:
+    "還沒有連接 Mac。在裝了 Personal Agent Mac App 的 Mac 上，打開「手機」裡的「Mac 上的手機和瀏覽器」連接這台 Mac。",
   linkMac: "去連接 Mac",
   offline: "連接的 Mac 現在不在線：Mac 上的 App 沒打開，或者 Mac 睡眠了。",
   outdated: "那台 Mac 上的 Personal Agent App 版本太舊，還沒有終端機。更新 App 後再來這裡開啟。",

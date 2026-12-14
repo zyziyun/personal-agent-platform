@@ -65,9 +65,20 @@ export const http = {
   },
   /** The emails with those codes, and the notice to an address that already belongs to another account (no code then). */
   accountMail: {
-    password: { subject: (code: string) => `Personal Agent 验证码：${code}`, intro: "你正在修改 Personal Agent 的登录密码，邮箱验证码是：", ignore: "如果不是你本人操作，请忽略这封邮件，密码不会改变。" },
-    bind: { subject: (code: string) => `Personal Agent 验证码：${code}`, intro: "你正在为 Personal Agent 账号绑定这个邮箱并修改登录密码，邮箱验证码是：", ignore: "如果不是你本人操作，忽略这封邮件即可。" },
-    bindTaken: { subject: "Personal Agent：这个邮箱已有账号", body: "有人想把这个邮箱绑定到 Personal Agent 账号，但它已经是另一个账号的邮箱，所以没有绑定。" },
+    password: {
+      subject: (code: string) => `Personal Agent 验证码：${code}`,
+      intro: "你正在修改 Personal Agent 的登录密码，邮箱验证码是：",
+      ignore: "如果不是你本人操作，请忽略这封邮件，密码不会改变。",
+    },
+    bind: {
+      subject: (code: string) => `Personal Agent 验证码：${code}`,
+      intro: "你正在为 Personal Agent 账号绑定这个邮箱并修改登录密码，邮箱验证码是：",
+      ignore: "如果不是你本人操作，忽略这封邮件即可。",
+    },
+    bindTaken: {
+      subject: "Personal Agent：这个邮箱已有账号",
+      body: "有人想把这个邮箱绑定到 Personal Agent 账号，但它已经是另一个账号的邮箱，所以没有绑定。",
+    },
   },
   session: {
     expired: "会话已过期",
@@ -123,7 +134,8 @@ export const http = {
     envAway: "任务在等你回到 Personal Agent",
     envAwayBody: (name: string) => `AI 正在使用 ${name}，回到 App 后会自动继续。`,
     inkLow: "打印机墨水不多了",
-    inkLevel: (name: string, level: number) => `${({"black":"黑色","cyan":"青色","magenta":"品红","yellow":"黄色"} as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
+    inkLevel: (name: string, level: number) =>
+      `${({ black: "黑色", cyan: "青色", magenta: "品红", yellow: "黄色" } as Record<string, string>)[name.toLowerCase()] ?? name} ${level}%`,
     inkLowBody: (inks: string[], threshold: number) => `${inks.join("、")}，已到你设的 ${threshold}% 提醒线。`,
   },
   tasks: {
@@ -268,7 +280,15 @@ export const http = {
     invalid: "资料格式不对",
     tooLong: (field: string, max: number) => `${field}最多 ${max} 个字`,
     sensitive: "资料里像是有密码、验证码、证件号或卡号，请删掉后再保存",
-    fields: { nickname: "昵称", preferredName: "称呼", location: "所在地或时区", language: "常用语言", occupation: "职业或身份", interests: "兴趣", notes: "想让助理注意的事" } as Record<string, string>,
+    fields: {
+      nickname: "昵称",
+      preferredName: "称呼",
+      location: "所在地或时区",
+      language: "常用语言",
+      occupation: "职业或身份",
+      interests: "兴趣",
+      notes: "想让助理注意的事",
+    } as Record<string, string>,
     /** What a sharepage calls a signed-in visitor who has no nickname: made from their public id, never their username or email. */
     anonymous: (code: string) => `Personal Agent 用户 ${code}`,
     memory: {

@@ -65,11 +65,20 @@ const MARGINS = ["media-top-margin", "media-bottom-margin", "media-left-margin",
 const pixels = (hundredthsMm: number, dpi: number) => Math.round((hundredthsMm / 2540) * dpi);
 const isPhoto = (p: Paper) => !!p.type?.startsWith("photographic");
 const isPlain = (p: Paper) => !p.type || p.type.startsWith("stationery");
-const kindOf = (type: string) => (type.startsWith("stationery") ? "plain paper" : type.startsWith("photographic") ? "photo paper" : type);
-const describe = (p: Paper) => `${p.label}${p.type ? ` (${[kindOf(p.type), p.source ? `${p.source} tray` : "", p.borderless ? "borderless available" : ""].filter(Boolean).join(", ")})` : ""}`;
+const kindOf = (type: string) =>
+  type.startsWith("stationery") ? "plain paper" : type.startsWith("photographic") ? "photo paper" : type;
+const describe = (p: Paper) =>
+  `${p.label}${p.type ? ` (${[kindOf(p.type), p.source ? `${p.source} tray` : "", p.borderless ? "borderless available" : ""].filter(Boolean).join(", ")})` : ""}`;
 
 function sized(x: number, y: number): Pick<Paper, "media" | "label" | "x" | "y"> {
-  return SIZES.find((s) => s.x === x && s.y === y) ?? { media: `custom_${x / 100}x${y / 100}mm`, label: `${x / 100}x${y / 100}mm`, x, y };
+  return (
+    SIZES.find((s) => s.x === x && s.y === y) ?? {
+      media: `custom_${x / 100}x${y / 100}mm`,
+      label: `${x / 100}x${y / 100}mm`,
+      x,
+      y,
+    }
+  );
 }
 
 /** The papers loaded now: one per size and tray, in the printer's order. */
@@ -98,12 +107,18 @@ function loadedPapers(res: Pick<IppResponse, "attrs" | "collections">): Paper[] 
     const m = /_(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(in|mm)$/.exec(name);
     const unit = m?.[3] === "in" ? 2540 : 100;
     if (known) add({ ...known });
-    else if (m) add({ media: name, label: name, x: Math.round(Number(m[1]) * unit), y: Math.round(Number(m[2]) * unit) });
+    else if (m)
+      add({ media: name, label: name, x: Math.round(Number(m[1]) * unit), y: Math.round(Number(m[2]) * unit) });
   }
   return papers;
 }
 
-const paperKey = (text: string) => text.toLowerCase().replace(/[\s"”″]/g, "").replace(/[×*]/g, "x").replace(/(in|inch|inches)$/, "");
+const paperKey = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[\s"”″]/g, "")
+    .replace(/[×*]/g, "x")
+    .replace(/(in|inch|inches)$/, "");
 
 /** The paper for one job: the one asked for, or plain document paper when none is named. */
 function choosePaper(papers: Paper[], wanted: string): Paper {
@@ -111,18 +126,32 @@ function choosePaper(papers: Paper[], wanted: string): Paper {
   if (wanted) {
     const key = paperKey(wanted);
     const found = papers.find((p) => paperKey(p.label) === key || p.media === wanted);
-    if (!found) throw new PrintError(`${wanted} paper is not loaded; nothing was printed. Loaded now: ${loaded || "unknown"}. Ask the user to load it (and set its size on the printer), or print on a loaded paper.`);
+    if (!found)
+      throw new PrintError(
+        `${wanted} paper is not loaded; nothing was printed. Loaded now: ${loaded || "unknown"}. Ask the user to load it (and set its size on the printer), or print on a loaded paper.`,
+      );
     return found;
   }
   // A printer that does not say what is loaded gets Letter, its usual default.
   if (!papers.length) return { ...LETTER };
   const plain = papers.find(isPlain);
-  if (!plain) throw new PrintError(`No plain paper is loaded (loaded now: ${loaded}); nothing was printed. Pass paper to print on what is loaded, or ask the user to load plain paper.`);
+  if (!plain)
+    throw new PrintError(
+      `No plain paper is loaded (loaded now: ${loaded}); nothing was printed. Pass paper to print on what is loaded, or ask the user to load plain paper.`,
+    );
   return plain;
 }
 
 const STATES: Record<number, string> = { 3: "idle", 4: "printing", 5: "stopped" };
-const JOB_STATES: Record<number, string> = { 3: "queued", 4: "held", 5: "printing", 6: "paused", 7: "canceled", 8: "aborted", 9: "finished printing" };
+const JOB_STATES: Record<number, string> = {
+  3: "queued",
+  4: "held",
+  5: "printing",
+  6: "paused",
+  7: "canceled",
+  8: "aborted",
+  9: "finished printing",
+};
 const REASONS: Record<string, string> = {
   "media-empty": "out of paper",
   "media-needed": "paper needs loading",
@@ -141,7 +170,8 @@ const REASONS: Record<string, string> = {
 const TOOLS = [
   {
     name: "printer_status",
-    description: "Check the current state of the home printer: whether it is idle, problems such as being out of paper or a paper jam, the ink level of each color, and the loaded paper.",
+    description:
+      "Check the current state of the home printer: whether it is idle, problems such as being out of paper or a paper jam, the ink level of each color, and the loaded paper.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -152,14 +182,39 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "The file to print: an absolute path in the workspace, e.g. /home/gem/workspace/tasks/<task id>/report.pdf" },
-        pages: { type: "string", description: "Print only these pages of the PDF, e.g. \"1-3,5\"; omit to print all pages" },
+        path: {
+          type: "string",
+          description:
+            "The file to print: an absolute path in the workspace, e.g. /home/gem/workspace/tasks/<task id>/report.pdf",
+        },
+        pages: {
+          type: "string",
+          description: 'Print only these pages of the PDF, e.g. "1-3,5"; omit to print all pages',
+        },
         copies: { type: "integer", minimum: 1, maximum: MAX_COPIES, description: "Number of copies, default 1" },
-        sides: { type: "string", enum: SIDES, description: "One- or two-sided: one-sided (default); two-sided-long-edge flips on the long edge (ordinary portrait documents); two-sided-short-edge flips on the short edge" },
+        sides: {
+          type: "string",
+          enum: SIDES,
+          description:
+            "One- or two-sided: one-sided (default); two-sided-long-edge flips on the long edge (ordinary portrait documents); two-sided-short-edge flips on the short edge",
+        },
         color: { type: "boolean", description: "false prints in black and white (saves color ink); color by default" },
-        paper: { type: "string", description: "The paper to print on, one of the papers printer_status lists as loaded, e.g. \"Letter\", \"A4\", \"4x6\". Omit for plain document paper; photo paper is used only when named here" },
-        quality: { type: "string", enum: Object.keys(QUALITIES), description: "Print quality: high is the printer's finest mode (slower, more ink), for photos; normal for documents. Default: high on photo paper, normal otherwise" },
-        borderless: { type: "boolean", description: "true prints to the very edge of the paper with no white border, on a paper printer_status lists as \"borderless available\": an image is enlarged to cover the whole sheet (its overhang is cropped), a PDF page keeps its size. Default false: a white margin all around" },
+        paper: {
+          type: "string",
+          description:
+            'The paper to print on, one of the papers printer_status lists as loaded, e.g. "Letter", "A4", "4x6". Omit for plain document paper; photo paper is used only when named here',
+        },
+        quality: {
+          type: "string",
+          enum: Object.keys(QUALITIES),
+          description:
+            "Print quality: high is the printer's finest mode (slower, more ink), for photos; normal for documents. Default: high on photo paper, normal otherwise",
+        },
+        borderless: {
+          type: "boolean",
+          description:
+            'true prints to the very edge of the paper with no white border, on a paper printer_status lists as "borderless available": an image is enlarged to cover the whole sheet (its overhang is cropped), a PDF page keeps its size. Default false: a white margin all around',
+        },
       },
       required: ["path"],
     },
@@ -171,7 +226,14 @@ const TOOLS = [
       "Use it to answer what was printed and how much ink printing has used. Jobs of other accounts appear without their file names.",
     inputSchema: {
       type: "object",
-      properties: { limit: { type: "integer", minimum: 1, maximum: HISTORY_MAX, description: `How many jobs to list, default ${HISTORY_DEFAULT}` } },
+      properties: {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: HISTORY_MAX,
+          description: `How many jobs to list, default ${HISTORY_DEFAULT}`,
+        },
+      },
     },
   },
   {
@@ -181,7 +243,15 @@ const TOOLS = [
       "use this whenever the user asks to be told or reminded when ink runs low, and never create a schedule for it. The user is notified once per color, and again after that cartridge was replaced and runs low again. Call it without arguments to see the current setting.",
     inputSchema: {
       type: "object",
-      properties: { threshold: { type: "integer", minimum: 0, maximum: 99, description: "Notify at or below this percentage, 1 to 99; 0 turns the alert off; omit to only read the current setting" } },
+      properties: {
+        threshold: {
+          type: "integer",
+          minimum: 0,
+          maximum: 99,
+          description:
+            "Notify at or below this percentage, 1 to 99; 0 turns the alert off; omit to only read the current setting",
+        },
+      },
     },
   },
 ];
@@ -212,7 +282,19 @@ export const PRINTER_POLICY =
 
 /** Turning one account's workspace file into printer pages. */
 export interface PrintFiles {
-  rasterize(file: string, opts: { color: boolean; sides: Sides; media: string; width: number; height: number; pages: number[]; borderless: boolean; dpi: number }): Promise<{ bytes: Buffer; pages: number }>;
+  rasterize(
+    file: string,
+    opts: {
+      color: boolean;
+      sides: Sides;
+      media: string;
+      width: number;
+      height: number;
+      pages: number[];
+      borderless: boolean;
+      dpi: number;
+    },
+  ): Promise<{ bytes: Buffer; pages: number }>;
 }
 
 class PrintError extends Error {}
@@ -231,7 +313,20 @@ export function sandboxPrintFiles(ctx: Pick<AppContext, "documents" | "container
       const out = `/tmp/pa-print-${randomUUID()}.pwg`;
       try {
         const run = await ctx.container.execInSandbox(
-          ["python3", "-", stat.realPath, out, opts.color ? "srgb" : "sgray", opts.sides, String(opts.width), String(opts.height), opts.media, opts.pages.join(","), opts.borderless ? "borderless" : "margins", String(opts.dpi)],
+          [
+            "python3",
+            "-",
+            stat.realPath,
+            out,
+            opts.color ? "srgb" : "sgray",
+            opts.sides,
+            String(opts.width),
+            String(opts.height),
+            opts.media,
+            opts.pages.join(","),
+            opts.borderless ? "borderless" : "margins",
+            String(opts.dpi),
+          ],
           { stdin: script, timeoutMs: 240_000 },
         );
         const last = run.stdout.trim().split("\n").pop() ?? "";
@@ -242,7 +337,9 @@ export function sandboxPrintFiles(ctx: Pick<AppContext, "documents" | "container
           throw new Error(`Failed to convert the file for printing: ${(run.stderr || run.stdout).trim().slice(-300)}`);
         }
         if (!result.ok) throw new PrintError(result.message ?? "Failed to convert the file for printing");
-        const res = await ctx.container.fetch(`/v1/file/download?path=${encodeURIComponent(out)}`, { signal: AbortSignal.timeout(180_000) });
+        const res = await ctx.container.fetch(`/v1/file/download?path=${encodeURIComponent(out)}`, {
+          signal: AbortSignal.timeout(180_000),
+        });
         if (!res.ok) throw new Error(`Failed to read the conversion result (${res.status})`);
         return { bytes: Buffer.from(await res.arrayBuffer()), pages: result.pages ?? 0 };
       } finally {
@@ -261,7 +358,8 @@ export function parsePages(raw: unknown): number[] {
     const m = /^(\d+)(?:[-–~](\d+))?$/.exec(part);
     const from = m ? Number(m[1]) : 0;
     const to = m?.[2] ? Number(m[2]) : from;
-    if (!m || from < 1 || to < from || to > 10_000) throw new PrintError(`pages is not written correctly: ${text} (e.g. "1-3,5")`);
+    if (!m || from < 1 || to < from || to > 10_000)
+      throw new PrintError(`pages is not written correctly: ${text} (e.g. "1-3,5")`);
     for (let p = from; p <= to; p += 1) pages.add(p);
     if (pages.size > 50) throw new PrintError("At most 50 pages can be printed at a time");
   }
@@ -336,52 +434,90 @@ export class PrinterGateway {
   #inkSeen(a: IppResponse["attrs"]): void {
     if (!this.#db || !this.#alerts) return;
     const levels = a["marker-levels"] ?? [];
-    const inks = (a["marker-names"] ?? []).map((n, i) => ({ name: String(n).replace(/ ink$/i, ""), level: Number(levels[i]) })).filter((ink) => Number.isFinite(ink.level) && ink.level >= 0);
+    const inks = (a["marker-names"] ?? [])
+      .map((n, i) => ({ name: String(n).replace(/ ink$/i, ""), level: Number(levels[i]) }))
+      .filter((ink) => Number.isFinite(ink.level) && ink.level >= 0);
     if (!inks.length) return;
-    const db = this.#db, alerts = this.#alerts;
-    this.#checking = this.#checking.then(async () => {
-      const rows = db.prepare("SELECT owner_id, threshold, notified FROM printer_ink_alerts").all() as Array<{ owner_id: string; threshold: number; notified: string }>;
-      for (const row of rows) {
-        const low = inks.filter((ink) => ink.level <= row.threshold);
-        const told = new Set(JSON.parse(row.notified) as string[]);
-        // A color back above the line (a new cartridge) is reported again the next time it runs low.
-        const still = low.filter((ink) => told.has(ink.name)).map((ink) => ink.name);
-        if (low.some((ink) => !told.has(ink.name))) {
-          const sent = await alerts.send(row.owner_id, low, row.threshold).catch(() => 0);
-          this.#log.info("ink alert", { owner: row.owner_id, threshold: row.threshold, low: low.map((ink) => `${ink.name} ${ink.level}%`), sent });
-          // Nobody was reached: it stays due, and goes out once a device has notifications on.
-          if (sent > 0) db.prepare("UPDATE printer_ink_alerts SET notified=?, notified_at=? WHERE owner_id=? AND threshold=?").run(JSON.stringify(low.map((ink) => ink.name)), Date.now(), row.owner_id, row.threshold);
-        } else if (still.length !== told.size) db.prepare("UPDATE printer_ink_alerts SET notified=? WHERE owner_id=? AND threshold=?").run(JSON.stringify(still), row.owner_id, row.threshold);
-      }
-    }).catch((err) => this.#log.warn("ink check failed", { error: err instanceof Error ? err.message : String(err) }));
+    const db = this.#db,
+      alerts = this.#alerts;
+    this.#checking = this.#checking
+      .then(async () => {
+        const rows = db.prepare("SELECT owner_id, threshold, notified FROM printer_ink_alerts").all() as Array<{
+          owner_id: string;
+          threshold: number;
+          notified: string;
+        }>;
+        for (const row of rows) {
+          const low = inks.filter((ink) => ink.level <= row.threshold);
+          const told = new Set(JSON.parse(row.notified) as string[]);
+          // A color back above the line (a new cartridge) is reported again the next time it runs low.
+          const still = low.filter((ink) => told.has(ink.name)).map((ink) => ink.name);
+          if (low.some((ink) => !told.has(ink.name))) {
+            const sent = await alerts.send(row.owner_id, low, row.threshold).catch(() => 0);
+            this.#log.info("ink alert", {
+              owner: row.owner_id,
+              threshold: row.threshold,
+              low: low.map((ink) => `${ink.name} ${ink.level}%`),
+              sent,
+            });
+            // Nobody was reached: it stays due, and goes out once a device has notifications on.
+            if (sent > 0)
+              db.prepare(
+                "UPDATE printer_ink_alerts SET notified=?, notified_at=? WHERE owner_id=? AND threshold=?",
+              ).run(JSON.stringify(low.map((ink) => ink.name)), Date.now(), row.owner_id, row.threshold);
+          } else if (still.length !== told.size)
+            db.prepare("UPDATE printer_ink_alerts SET notified=? WHERE owner_id=? AND threshold=?").run(
+              JSON.stringify(still),
+              row.owner_id,
+              row.threshold,
+            );
+        }
+      })
+      .catch((err) => this.#log.warn("ink check failed", { error: err instanceof Error ? err.message : String(err) }));
   }
 
   #alertLine(account: { userId: string }): string {
-    const row = this.#db?.prepare("SELECT threshold, notified, notified_at FROM printer_ink_alerts WHERE owner_id=?").get(account.userId) as { threshold: number; notified: string; notified_at: number | null } | undefined;
+    const row = this.#db
+      ?.prepare("SELECT threshold, notified, notified_at FROM printer_ink_alerts WHERE owner_id=?")
+      .get(account.userId) as { threshold: number; notified: string; notified_at: number | null } | undefined;
     if (!row) return "Ink alert: off";
     const told = JSON.parse(row.notified) as string[];
     return `Ink alert: the user is notified once a color is at or below ${row.threshold}%${told.length ? `; already notified about ${told.join(", ")} on ${new Date(row.notified_at ?? 0).toLocaleString("sv-SE")}` : ""}`;
   }
 
   async #inkAlert(account: { userId: string }, args: Record<string, unknown>): Promise<string> {
-    const db = this.#db, alerts = this.#alerts;
+    const db = this.#db,
+      alerts = this.#alerts;
     if (!db || !alerts) throw new PrintError("Ink alerts are not available on this installation");
     if (args.threshold !== undefined) {
       const threshold = Number(args.threshold);
-      if (!Number.isInteger(threshold) || threshold < 0 || threshold > 99) throw new PrintError("threshold must be an integer from 0 to 99");
+      if (!Number.isInteger(threshold) || threshold < 0 || threshold > 99)
+        throw new PrintError("threshold must be an integer from 0 to 99");
       if (threshold === 0) db.prepare("DELETE FROM printer_ink_alerts WHERE owner_id=?").run(account.userId);
-      else db.prepare("INSERT INTO printer_ink_alerts (owner_id, threshold, created_at) VALUES (?,?,?) ON CONFLICT(owner_id) DO UPDATE SET threshold=excluded.threshold, created_at=excluded.created_at, notified='[]', notified_at=NULL").run(account.userId, threshold, Date.now());
+      else
+        db.prepare(
+          "INSERT INTO printer_ink_alerts (owner_id, threshold, created_at) VALUES (?,?,?) ON CONFLICT(owner_id) DO UPDATE SET threshold=excluded.threshold, created_at=excluded.created_at, notified='[]', notified_at=NULL",
+        ).run(account.userId, threshold, Date.now());
     }
     // Reading the printer also checks the new alert right away: ink already under the line is reported now.
-    const now = await this.#printer().then((res) => inkOf(res.attrs) || "not reported", (err) => `unknown (${err instanceof Error ? err.message : String(err)})`);
+    const now = await this.#printer().then(
+      (res) => inkOf(res.attrs) || "not reported",
+      (err) => `unknown (${err instanceof Error ? err.message : String(err)})`,
+    );
     await this.#checking;
     const on = !!db.prepare("SELECT 1 FROM printer_ink_alerts WHERE owner_id=?").get(account.userId);
     return [
       this.#alertLine(account),
       `Ink now: ${now}`,
-      on ? "The server watches the ink itself (after every print and every few minutes) and sends a notification to the user's devices; no schedule is needed, and none should be created for this." : "",
-      on && !alerts.devices(account.userId) ? "None of the user's devices has notifications turned on, so the alert cannot reach them yet: tell them to turn notifications on in Settings; it is sent as soon as one is on." : "",
-    ].filter(Boolean).join("\n");
+      on
+        ? "The server watches the ink itself (after every print and every few minutes) and sends a notification to the user's devices; no schedule is needed, and none should be created for this."
+        : "",
+      on && !alerts.devices(account.userId)
+        ? "None of the user's devices has notifications turned on, so the alert cannot reach them yet: tell them to turn notifications on in Settings; it is sent as soon as one is on."
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   /** Give a granted runtime its printer URL. */
@@ -426,7 +562,8 @@ export class PrinterGateway {
       return send(400, { error: "bad request" });
     }
     const headers: Record<string, string> = {};
-    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize") headers["mcp-session-id"] = randomUUID();
+    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize")
+      headers["mcp-session-id"] = randomUUID();
     const messages = Array.isArray(body) ? body : [body];
     const out = (await Promise.all(messages.map((m) => this.#rpc(account, m)))).filter(Boolean);
     if (!out.length) return send(202, undefined, headers);
@@ -434,7 +571,11 @@ export class PrinterGateway {
   }
 
   async #rpc(account: { userId: string; username: string }, message: unknown): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: Record<string, unknown> };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: Record<string, unknown>;
+    };
     if (id === undefined || id === null) return null; // a notification
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
@@ -473,20 +614,39 @@ export class PrinterGateway {
     }
   }
 
-  async #ipp(op: number, operation: Parameters<typeof encodeRequest>[3], job: Parameters<typeof encodeRequest>[4] = [], document?: Buffer, timeoutMs = 20_000): Promise<IppResponse> {
+  async #ipp(
+    op: number,
+    operation: Parameters<typeof encodeRequest>[3],
+    job: Parameters<typeof encodeRequest>[4] = [],
+    document?: Buffer,
+    timeoutMs = 20_000,
+  ): Promise<IppResponse> {
     const request = encodeRequest(op, this.#requestId++, this.#printerUri, operation, job);
     return await ippRequest(this.#printerUri, document ? Buffer.concat([request, document]) : request, timeoutMs);
   }
 
   async #printer(): Promise<IppResponse> {
-    const wanted = ["media-col-ready", "printer-state", "printer-state-reasons", "printer-state-message", "marker-names", "marker-levels", "media-ready", "printer-make-and-model", "queued-job-count"];
+    const wanted = [
+      "media-col-ready",
+      "printer-state",
+      "printer-state-reasons",
+      "printer-state-message",
+      "marker-names",
+      "marker-levels",
+      "media-ready",
+      "printer-make-and-model",
+      "queued-job-count",
+    ];
     let res: IppResponse;
     try {
       res = await this.#ipp(OP.getPrinterAttributes, [[TAG.keyword, "requested-attributes", wanted]]);
     } catch (err) {
-      throw new PrintError(`Cannot reach the printer (${err instanceof Error ? err.message : String(err)}): it may be turned off or not on the network`);
+      throw new PrintError(
+        `Cannot reach the printer (${err instanceof Error ? err.message : String(err)}): it may be turned off or not on the network`,
+      );
     }
-    if (res.status >= 0x0100) throw new PrintError(`The printer refused the query (IPP status 0x${res.status.toString(16)})`);
+    if (res.status >= 0x0100)
+      throw new PrintError(`The printer refused the query (IPP status 0x${res.status.toString(16)})`);
     this.#inkSeen(res.attrs);
     return res;
   }
@@ -504,14 +664,39 @@ export class PrinterGateway {
       ink ? `Ink: ${ink}` : "",
       this.#alerts ? this.#alertLine(account) : "",
       paper ? `Paper: ${paper}` : "",
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
-  #remember(account: { userId: string }, job: { file: string; pages: number; copies: number; settings: string; outcome: "sent" | "refused" | "unknown"; jobId?: unknown; ink: string }): void {
+  #remember(
+    account: { userId: string },
+    job: {
+      file: string;
+      pages: number;
+      copies: number;
+      settings: string;
+      outcome: "sent" | "refused" | "unknown";
+      jobId?: unknown;
+      ink: string;
+    },
+  ): void {
     try {
       this.#db
-        ?.prepare("INSERT INTO print_jobs (created_at, owner_id, file, pages, copies, settings, outcome, job_id, ink) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run(Date.now(), account.userId, job.file, job.pages, job.copies, job.settings, job.outcome, Number.isInteger(job.jobId) ? (job.jobId as number) : null, job.ink);
+        ?.prepare(
+          "INSERT INTO print_jobs (created_at, owner_id, file, pages, copies, settings, outcome, job_id, ink) VALUES (?,?,?,?,?,?,?,?,?)",
+        )
+        .run(
+          Date.now(),
+          account.userId,
+          job.file,
+          job.pages,
+          job.copies,
+          job.settings,
+          job.outcome,
+          Number.isInteger(job.jobId) ? (job.jobId as number) : null,
+          job.ink,
+        );
     } catch (err) {
       this.#log.warn("print job not recorded", { error: err instanceof Error ? err.message : String(err) });
     }
@@ -519,12 +704,30 @@ export class PrinterGateway {
 
   async #history(account: { userId: string }, args: Record<string, unknown>): Promise<string> {
     const limit = args.limit === undefined ? HISTORY_DEFAULT : Number(args.limit);
-    if (!Number.isInteger(limit) || limit < 1 || limit > HISTORY_MAX) throw new PrintError(`limit must be an integer from 1 to ${HISTORY_MAX}`);
+    if (!Number.isInteger(limit) || limit < 1 || limit > HISTORY_MAX)
+      throw new PrintError(`limit must be an integer from 1 to ${HISTORY_MAX}`);
     if (!this.#db) throw new PrintError("Print history is not kept on this installation");
-    const rows = this.#db.prepare("SELECT * FROM print_jobs ORDER BY id DESC LIMIT ?").all(limit) as Array<{ created_at: number; owner_id: string; file: string; pages: number; copies: number; settings: string; outcome: string; job_id: number | null; ink: string }>;
+    const rows = this.#db.prepare("SELECT * FROM print_jobs ORDER BY id DESC LIMIT ?").all(limit) as Array<{
+      created_at: number;
+      owner_id: string;
+      file: string;
+      pages: number;
+      copies: number;
+      settings: string;
+      outcome: string;
+      job_id: number | null;
+      ink: string;
+    }>;
     const total = (this.#db.prepare("SELECT COUNT(*) AS n FROM print_jobs").get() as { n: number }).n;
-    const now = await this.#printer().then((res) => inkOf(res.attrs) || "not reported", (err) => `unknown (${err instanceof Error ? err.message : String(err)})`);
-    const outcomes: Record<string, string> = { sent: "sent", refused: "refused by the printer, not printed", unknown: "outcome unknown" };
+    const now = await this.#printer().then(
+      (res) => inkOf(res.attrs) || "not reported",
+      (err) => `unknown (${err instanceof Error ? err.message : String(err)})`,
+    );
+    const outcomes: Record<string, string> = {
+      sent: "sent",
+      refused: "refused by the printer, not printed",
+      unknown: "outcome unknown",
+    };
     return [
       `Ink now: ${now}`,
       rows.length ? `Jobs, newest first (${rows.length} of ${total}):` : "No print jobs recorded yet.",
@@ -533,7 +736,9 @@ export class PrinterGateway {
           `${new Date(r.created_at).toLocaleString("sv-SE")}: ${r.owner_id === account.userId ? r.file : "(another account's job)"}, ${r.pages} pages × ${r.copies} copies, ${r.settings}`,
           `${outcomes[r.outcome] ?? r.outcome}${r.job_id === null ? "" : `, job ${r.job_id}`}`,
           r.ink ? `ink then: ${r.ink}` : "",
-        ].filter(Boolean).join("; "),
+        ]
+          .filter(Boolean)
+          .join("; "),
       ),
     ].join("\n");
   }
@@ -542,65 +747,128 @@ export class PrinterGateway {
     const checked = requireWorkspaceFilePath(String(args.path ?? ""), this.#workspace);
     if (!checked.ok) throw new PrintError(`path: ${checked.message}`);
     const file = checked.path;
-    if (!PDF.test(file) && !PICTURE.test(file)) throw new PrintError("Only PDFs or images can be printed; convert other formats to PDF in the sandbox first, then print");
+    if (!PDF.test(file) && !PICTURE.test(file))
+      throw new PrintError(
+        "Only PDFs or images can be printed; convert other formats to PDF in the sandbox first, then print",
+      );
     const pages = parsePages(args.pages);
     if (pages.length && !PDF.test(file)) throw new PrintError("pages applies only to PDFs");
     const copies = args.copies === undefined ? 1 : Number(args.copies);
-    if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES) throw new PrintError(`copies must be an integer from 1 to ${MAX_COPIES}`);
+    if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES)
+      throw new PrintError(`copies must be an integer from 1 to ${MAX_COPIES}`);
     const sides = (args.sides ?? "one-sided") as Sides;
     if (!SIDES.includes(sides)) throw new PrintError(`sides must be ${SIDES.join(" / ")}`);
     const color = args.color !== false;
     const wanted = typeof args.paper === "string" ? args.paper.trim() : "";
     const borderless = args.borderless === true;
-    if (args.quality !== undefined && !Object.hasOwn(QUALITIES, String(args.quality))) throw new PrintError(`quality must be ${Object.keys(QUALITIES).join(" / ")}`);
+    if (args.quality !== undefined && !Object.hasOwn(QUALITIES, String(args.quality)))
+      throw new PrintError(`quality must be ${Object.keys(QUALITIES).join(" / ")}`);
 
     const job = this.#queue.then(async () => {
       const printer = await this.#printer();
       const a = printer.attrs;
-      if (Number(a["printer-state"]?.[0]) === 5) throw new PrintError(`The printer is stopped; nothing was printed: ${problems(a).join(", ") || "reason unknown"}`);
+      if (Number(a["printer-state"]?.[0]) === 5)
+        throw new PrintError(
+          `The printer is stopped; nothing was printed: ${problems(a).join(", ") || "reason unknown"}`,
+        );
       const paper = choosePaper(loadedPapers(printer), wanted);
       const { media } = paper;
-      if (borderless && !paper.borderless) throw new PrintError(`The printer does not offer borderless printing on ${describe(paper)}; nothing was printed. Print it with margins, or on a paper listed as borderless available.`);
+      if (borderless && !paper.borderless)
+        throw new PrintError(
+          `The printer does not offer borderless printing on ${describe(paper)}; nothing was printed. Print it with margins, or on a paper listed as borderless available.`,
+        );
       const quality = (args.quality as Quality | undefined) ?? (isPhoto(paper) ? "high" : "normal");
       const dpi = quality === "high" && paper.x <= FINE_MAX_WIDTH ? FINE_DPI : DPI;
       const [width, height] = [pixels(paper.x, dpi), pixels(paper.y, dpi)];
       // Size, tray and paper type together when the printer told us them, so it cannot feed from another tray.
       const mediaAttr: Parameters<typeof encodeRequest>[4] = paper.source
-        ? [[TAG.begCollection, "media-col", { "media-size": { "x-dimension": paper.x, "y-dimension": paper.y }, "media-source": paper.source, ...(paper.type ? { "media-type": paper.type } : {}), ...(borderless ? Object.fromEntries(MARGINS.map((m) => [m, 0])) : {}) }]]
+        ? [
+            [
+              TAG.begCollection,
+              "media-col",
+              {
+                "media-size": { "x-dimension": paper.x, "y-dimension": paper.y },
+                "media-source": paper.source,
+                ...(paper.type ? { "media-type": paper.type } : {}),
+                ...(borderless ? Object.fromEntries(MARGINS.map((m) => [m, 0])) : {}),
+              },
+            ],
+          ]
         : [[TAG.keyword, "media", media]];
       const files = await this.#filesFor(account.userId);
       const raster = await files.rasterize(file, { color, sides, media, width, height, pages, borderless, dpi });
       const settings = `${sides === "one-sided" ? "one-sided" : "two-sided"}, ${color ? "color" : "black and white"}, on ${paper.label}${borderless ? ", borderless" : ""}, ${quality} quality`;
       const remember = (outcome: "sent" | "refused" | "unknown", jobId?: unknown) =>
-        this.#remember(account, { file: path.posix.basename(file), pages: raster.pages, copies, settings, outcome, jobId, ink: inkOf(a) });
+        this.#remember(account, {
+          file: path.posix.basename(file),
+          pages: raster.pages,
+          copies,
+          settings,
+          outcome,
+          jobId,
+          ink: inkOf(a),
+        });
       const started = Date.now();
       let res: IppResponse;
       try {
         res = await this.#ipp(
           OP.printJob,
-          [[TAG.name, "requesting-user-name", account.username], [TAG.name, "job-name", path.posix.basename(file).slice(0, 200)], [TAG.mime, "document-format", "image/pwg-raster"]],
-          [[TAG.integer, "copies", copies], [TAG.keyword, "sides", sides], [TAG.keyword, "print-color-mode", color ? "color" : "monochrome"], [TAG.enum, "print-quality", QUALITIES[quality]], ...mediaAttr],
+          [
+            [TAG.name, "requesting-user-name", account.username],
+            [TAG.name, "job-name", path.posix.basename(file).slice(0, 200)],
+            [TAG.mime, "document-format", "image/pwg-raster"],
+          ],
+          [
+            [TAG.integer, "copies", copies],
+            [TAG.keyword, "sides", sides],
+            [TAG.keyword, "print-color-mode", color ? "color" : "monochrome"],
+            [TAG.enum, "print-quality", QUALITIES[quality]],
+            ...mediaAttr,
+          ],
           raster.bytes,
           180_000,
         );
       } catch (err) {
         // The document may or may not have reached the printer: never resend on our own.
         remember("unknown");
-        this.#log.warn("print job outcome unknown", { user: account.username, error: err instanceof Error ? err.message : String(err) });
-        throw new PrintError(`An error occurred while sending (${err instanceof Error ? err.message : String(err)}); not sure whether the printer received it. Do not resend automatically; first ask the user to check whether the printer printed anything.`);
+        this.#log.warn("print job outcome unknown", {
+          user: account.username,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw new PrintError(
+          `An error occurred while sending (${err instanceof Error ? err.message : String(err)}); not sure whether the printer received it. Do not resend automatically; first ask the user to check whether the printer printed anything.`,
+        );
       }
       if (res.status >= 0x0100) remember("refused");
-      if (res.status >= 0x0100) throw new PrintError(`The printer refused this job (IPP status 0x${res.status.toString(16)}${res.attrs["status-message"] ? `: ${res.attrs["status-message"][0]}` : ""}); nothing was printed`);
+      if (res.status >= 0x0100)
+        throw new PrintError(
+          `The printer refused this job (IPP status 0x${res.status.toString(16)}${res.attrs["status-message"] ? `: ${res.attrs["status-message"][0]}` : ""}); nothing was printed`,
+        );
       const jobId = res.attrs["job-id"]?.[0];
       remember("sent", jobId);
       const state = JOB_STATES[Number(res.attrs["job-state"]?.[0])] ?? "received";
-      this.#log.info("print job sent", { user: account.username, jobId, pages: raster.pages, copies, sides, color, paper: describe(paper), borderless, quality, dpi, bytes: raster.bytes.length, ms: Date.now() - started });
+      this.#log.info("print job sent", {
+        user: account.username,
+        jobId,
+        pages: raster.pages,
+        copies,
+        sides,
+        color,
+        paper: describe(paper),
+        borderless,
+        quality,
+        dpi,
+        bytes: raster.bytes.length,
+        ms: Date.now() - started,
+      });
       const warn = problems(a);
       return [
         `Sent to the printer: ${path.posix.basename(file)}, ${raster.pages} pages × ${copies} copies, ${settings}.`,
         `Job ${jobId ?? "unknown"}, status: ${state}.`,
         warn.length ? `Printer notes: ${warn.join(", ")}` : "",
-      ].filter(Boolean).join("\n");
+      ]
+        .filter(Boolean)
+        .join("\n");
     });
     this.#queue = job.catch(() => undefined);
     return await job;
@@ -610,13 +878,22 @@ export class PrinterGateway {
 /** Each ink's level, in words. */
 function inkOf(a: IppResponse["attrs"]): string {
   const levels = a["marker-levels"] ?? [];
-  return (a["marker-names"] ?? []).map((n, i) => `${String(n).replace(/ ink$/i, "")} ${Number(levels[i]) >= 0 ? `${levels[i]}%` : "unknown"}`).join(", ");
+  return (a["marker-names"] ?? [])
+    .map((n, i) => `${String(n).replace(/ ink$/i, "")} ${Number(levels[i]) >= 0 ? `${levels[i]}%` : "unknown"}`)
+    .join(", ");
 }
 
 /** The printer's state reasons that matter to a person, in words. */
 function problems(a: IppResponse["attrs"]): string[] {
-  return [...new Set((a["printer-state-reasons"] ?? []).map(String).filter((r) => r !== "none").map((r) => {
-    const base = r.replace(/-(report|warning|error)$/, "");
-    return REASONS[base] ?? r;
-  }))];
+  return [
+    ...new Set(
+      (a["printer-state-reasons"] ?? [])
+        .map(String)
+        .filter((r) => r !== "none")
+        .map((r) => {
+          const base = r.replace(/-(report|warning|error)$/, "");
+          return REASONS[base] ?? r;
+        }),
+    ),
+  ];
 }

@@ -15,14 +15,21 @@ export function isSuspended(db: Db, userId: string): boolean {
 
 /** The account a page address names (`/u/<username>/share/...`); none for a suspended one, so its pages are not served. */
 export function pageAccount(db: Db, username: string): string | null {
-  return (db.prepare(`SELECT id FROM owners WHERE username=? AND ${ACTIVE}`).get(username) as { id: string } | undefined)?.id ?? null;
+  return (
+    (db.prepare(`SELECT id FROM owners WHERE username=? AND ${ACTIVE}`).get(username) as { id: string } | undefined)
+      ?.id ?? null
+  );
 }
 
 /** The members whose runtimes start with the service. */
 export function activeMembers(db: Db): string[] {
-  return (db.prepare(`SELECT id FROM owners WHERE role='member' AND ${ACTIVE}`).all() as { id: string }[]).map(r => r.id);
+  return (db.prepare(`SELECT id FROM owners WHERE role='member' AND ${ACTIVE}`).all() as { id: string }[]).map(
+    (r) => r.id,
+  );
 }
 
 export class AccountSuspendedError extends Error {
-  constructor() { super("account suspended"); }
+  constructor() {
+    super("account suspended");
+  }
 }

@@ -103,9 +103,18 @@ export function documentKind(path: string): DocumentKind {
 
 /** The content type a media file is served with, by extension. */
 const MEDIA_TYPES: Record<string, string> = {
-  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm",
-  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav",
-  ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", flac: "audio/flac",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  flac: "audio/flac",
 };
 
 export function mediaType(path: string): string | null {
@@ -122,16 +131,33 @@ export function mediaSignatureMatches(path: string, head: Uint8Array): boolean {
   const id3 = head.length >= 3 && ascii(0, 3) === "ID3";
   const sync = head.length >= 2 && head[0] === 0xff && (head[1]! & 0xe0) === 0xe0;
   switch (extensionOf(path)) {
-    case "mp4": case "m4v": case "m4a": return box === "ftyp";
+    case "mp4":
+    case "m4v":
+    case "m4a":
+      return box === "ftyp";
     // QuickTime files from older cameras start with the movie or data atom instead.
-    case "mov": return ["ftyp", "moov", "mdat", "free", "wide", "skip"].includes(box);
-    case "webm": return head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
-    case "mp3": return id3 || sync;
-    case "aac": return id3 || (head.length >= 2 && head[0] === 0xff && (head[1]! & 0xf6) === 0xf0) || (head.length >= 4 && ascii(0, 4) === "ADIF");
-    case "wav": return head.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE";
-    case "ogg": case "oga": case "opus": return head.length >= 4 && ascii(0, 4) === "OggS";
-    case "flac": return id3 || (head.length >= 4 && ascii(0, 4) === "fLaC");
-    default: return false;
+    case "mov":
+      return ["ftyp", "moov", "mdat", "free", "wide", "skip"].includes(box);
+    case "webm":
+      return head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+    case "mp3":
+      return id3 || sync;
+    case "aac":
+      return (
+        id3 ||
+        (head.length >= 2 && head[0] === 0xff && (head[1]! & 0xf6) === 0xf0) ||
+        (head.length >= 4 && ascii(0, 4) === "ADIF")
+      );
+    case "wav":
+      return head.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE";
+    case "ogg":
+    case "oga":
+    case "opus":
+      return head.length >= 4 && ascii(0, 4) === "OggS";
+    case "flac":
+      return id3 || (head.length >= 4 && ascii(0, 4) === "fLaC");
+    default:
+      return false;
   }
 }
 

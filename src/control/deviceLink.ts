@@ -52,7 +52,10 @@ export interface TunnelResponse {
 export class TunnelChannel extends EventEmitter {
   open = false;
   closed = false;
-  constructor(private tunnel: Tunnel, readonly id: number) {
+  constructor(
+    private tunnel: Tunnel,
+    readonly id: number,
+  ) {
     super();
   }
   send(data: Buffer | string, binary: boolean): void {
@@ -70,11 +73,19 @@ export class Tunnel {
   /** What the device says unasked (`{ t: "event", name, data }`): its environments changed, say (envs/registry.ts). */
   readonly events = new EventEmitter();
   #next = 1;
-  #pending = new Map<number, { resolve: (r: TunnelResponse) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  #pending = new Map<
+    number,
+    { resolve: (r: TunnelResponse) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+  >();
   #channels = new Map<number, TunnelChannel>();
   readonly connectedAt = Date.now();
 
-  constructor(readonly linkId: string, readonly ownerId: string, private ws: WebSocket, readonly kind: DeviceKind = "mac") {
+  constructor(
+    readonly linkId: string,
+    readonly ownerId: string,
+    private ws: WebSocket,
+    readonly kind: DeviceKind = "mac",
+  ) {
     ws.on("message", (data, binary) => this.#receive(data as Buffer, binary));
     ws.on("close", () => this.#shutdown());
   }
@@ -83,7 +94,11 @@ export class Tunnel {
     return this.ws.readyState === WebSocket.OPEN;
   }
 
-  request(method: string, path: string, opts: { headers?: Record<string, string>; body?: Buffer; timeoutMs: number }): Promise<TunnelResponse> {
+  request(
+    method: string,
+    path: string,
+    opts: { headers?: Record<string, string>; body?: Buffer; timeoutMs: number },
+  ): Promise<TunnelResponse> {
     if (!this.alive) return Promise.reject(new Error("device offline"));
     const id = this.#next++;
     return new Promise((resolve, reject) => {
@@ -92,7 +107,16 @@ export class Tunnel {
         reject(new Error("device timeout"));
       }, opts.timeoutMs);
       this.#pending.set(id, { resolve, reject, timer });
-      this.ws.send(JSON.stringify({ t: "req", id, method, path, headers: opts.headers ?? {}, body: opts.body?.toString("base64") ?? "" }));
+      this.ws.send(
+        JSON.stringify({
+          t: "req",
+          id,
+          method,
+          path,
+          headers: opts.headers ?? {},
+          body: opts.body?.toString("base64") ?? "",
+        }),
+      );
     });
   }
 
@@ -100,7 +124,12 @@ export class Tunnel {
     const ch = new TunnelChannel(this, this.#next++);
     this.#channels.set(ch.id, ch);
     if (this.alive) this.ws.send(JSON.stringify({ t: "open", ch: ch.id, path }));
-    else queueMicrotask(() => { ch.closed = true; ch.emit("error", new Error("device offline")); ch.emit("close", 1011); });
+    else
+      queueMicrotask(() => {
+        ch.closed = true;
+        ch.emit("error", new Error("device offline"));
+        ch.emit("close", 1011);
+      });
     return ch;
   }
 
@@ -131,7 +160,16 @@ export class Tunnel {
       this.#channels.get(data.readUInt32BE(0))?.emit("message", data.subarray(4), true);
       return;
     }
-    let msg: { t?: string; id?: number; ch?: number; status?: number; headers?: Record<string, string>; body?: string; data?: string; code?: number };
+    let msg: {
+      t?: string;
+      id?: number;
+      ch?: number;
+      status?: number;
+      headers?: Record<string, string>;
+      body?: string;
+      data?: string;
+      code?: number;
+    };
     try {
       msg = JSON.parse(data.toString("utf8"));
     } catch {
@@ -146,7 +184,11 @@ export class Tunnel {
       if (!pending) return;
       this.#pending.delete(msg.id);
       clearTimeout(pending.timer);
-      pending.resolve({ status: Number(msg.status) || 502, headers: msg.headers ?? {}, body: Buffer.from(msg.body ?? "", "base64") });
+      pending.resolve({
+        status: Number(msg.status) || 502,
+        headers: msg.headers ?? {},
+        body: Buffer.from(msg.body ?? "", "base64"),
+      });
       return;
     }
     const ch = typeof msg.ch === "number" ? this.#channels.get(msg.ch) : undefined;
@@ -187,7 +229,11 @@ export class DeviceLinks {
   /** Told when an account's first link of a kind appears or its last one goes, so its runtime gains or loses the tools. */
   onAccountChange?: (ownerId: string) => void;
 
-  constructor(private db: Db, private cfg: Config, log: Logger) {
+  constructor(
+    private db: Db,
+    private cfg: Config,
+    log: Logger,
+  ) {
     this.#log = log.child("device-link");
   }
 
@@ -196,20 +242,36 @@ export class DeviceLinks {
     const first = !this.hasLink(ownerId, kind);
     const token = `dl_${randomBytes(32).toString("base64url")}`;
     const link = { id: randomId("dlink"), name: name.trim().slice(0, NAME_MAX), createdAt: Date.now() };
-    this.db.prepare("INSERT INTO device_links (id,owner_id,token_hash,name,created_at,kind) VALUES (?,?,?,?,?,?)").run(link.id, ownerId, hash(token), link.name, link.createdAt, kind);
+    this.db
+      .prepare("INSERT INTO device_links (id,owner_id,token_hash,name,created_at,kind) VALUES (?,?,?,?,?,?)")
+      .run(link.id, ownerId, hash(token), link.name, link.createdAt, kind);
     if (first) this.onAccountChange?.(ownerId);
     return { link: { ...link, lastSeenAt: null, online: false }, token };
   }
 
   list(ownerId: string, kind: DeviceKind = "mac"): DeviceLinkInfo[] {
-    return (this.db.prepare("SELECT id,name,created_at,last_seen_at FROM device_links WHERE owner_id=? AND kind=? ORDER BY created_at DESC").all(ownerId, kind) as Array<{ id: string; name: string; created_at: number; last_seen_at: number | null }>)
-      .map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, lastSeenAt: r.last_seen_at, online: Boolean(this.#tunnels.get(r.id)?.alive) }));
+    return (
+      this.db
+        .prepare(
+          "SELECT id,name,created_at,last_seen_at FROM device_links WHERE owner_id=? AND kind=? ORDER BY created_at DESC",
+        )
+        .all(ownerId, kind) as Array<{ id: string; name: string; created_at: number; last_seen_at: number | null }>
+    ).map((r) => ({
+      id: r.id,
+      name: r.name,
+      createdAt: r.created_at,
+      lastSeenAt: r.last_seen_at,
+      online: Boolean(this.#tunnels.get(r.id)?.alive),
+    }));
   }
 
   /** Only the account's own link; its socket closes at once. */
   revoke(ownerId: string, id: string): boolean {
-    const row = this.db.prepare("SELECT kind FROM device_links WHERE id=? AND owner_id=?").get(id, ownerId) as { kind: DeviceKind } | undefined;
-    const removed = Boolean(row) && Number(this.db.prepare("DELETE FROM device_links WHERE id=? AND owner_id=?").run(id, ownerId).changes) > 0;
+    const row = this.db.prepare("SELECT kind FROM device_links WHERE id=? AND owner_id=?").get(id, ownerId) as
+      { kind: DeviceKind } | undefined;
+    const removed =
+      Boolean(row) &&
+      Number(this.db.prepare("DELETE FROM device_links WHERE id=? AND owner_id=?").run(id, ownerId).changes) > 0;
     if (!removed) return false;
     this.#tunnels.get(id)?.close(4001, "revoked");
     this.#tunnels.delete(id);
@@ -218,13 +280,16 @@ export class DeviceLinks {
   }
 
   hasLink(ownerId: string, kind: DeviceKind = "mac"): boolean {
-    return Boolean(this.db.prepare("SELECT 1 FROM device_links WHERE owner_id=? AND kind=? LIMIT 1").get(ownerId, kind));
+    return Boolean(
+      this.db.prepare("SELECT 1 FROM device_links WHERE owner_id=? AND kind=? LIMIT 1").get(ownerId, kind),
+    );
   }
 
   /** The account's most recently connected device of a kind that is online. */
   tunnelFor(ownerId: string, kind: DeviceKind = "mac"): Tunnel | null {
     let best: Tunnel | null = null;
-    for (const t of this.#tunnels.values()) if (t.ownerId === ownerId && t.kind === kind && t.alive && (!best || t.connectedAt > best.connectedAt)) best = t;
+    for (const t of this.#tunnels.values())
+      if (t.ownerId === ownerId && t.kind === kind && t.alive && (!best || t.connectedAt > best.connectedAt)) best = t;
     return best;
   }
 
@@ -241,7 +306,11 @@ export class DeviceLinks {
 
   #tell(tunnel: Tunnel, online: boolean): void {
     for (const fn of this.#watchers) {
-      try { fn(tunnel, online); } catch (err) { this.#log.warn("device link watcher failed", { error: err instanceof Error ? err.message : String(err) }); }
+      try {
+        fn(tunnel, online);
+      } catch (err) {
+        this.#log.warn("device link watcher failed", { error: err instanceof Error ? err.message : String(err) });
+      }
     }
   }
 
@@ -253,23 +322,37 @@ export class DeviceLinks {
   handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
     const host = req.headers.host;
     const token = /^Bearer (dl_[A-Za-z0-9_-]{43})$/.exec(String(req.headers.authorization ?? ""))?.[1];
-    const row = token ? (this.db.prepare("SELECT id,owner_id,kind FROM device_links WHERE token_hash=?").get(hash(token)) as { id: string; owner_id: string; kind: DeviceKind } | undefined) : undefined;
+    const row = token
+      ? (this.db.prepare("SELECT id,owner_id,kind FROM device_links WHERE token_hash=?").get(hash(token)) as
+          { id: string; owner_id: string; kind: DeviceKind } | undefined)
+      : undefined;
     if (classifyHost(this.cfg, host) !== "primary" || !row) {
       this.#log.warn("device link refused", { host, known: Boolean(row) });
       return endSocket(socket, "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     }
     let name = "";
-    try { name = decodeURIComponent(String(req.headers["x-pa-device-name"] ?? "")).trim().slice(0, NAME_MAX); } catch { /* keep the stored name */ }
+    try {
+      name = decodeURIComponent(String(req.headers["x-pa-device-name"] ?? ""))
+        .trim()
+        .slice(0, NAME_MAX);
+    } catch {
+      /* keep the stored name */
+    }
     this.#wss.handleUpgrade(req, socket, head, (ws) => {
       this.#tunnels.get(row.id)?.close(4002, "replaced");
       const tunnel = new Tunnel(row.id, row.owner_id, ws, row.kind);
       this.#tunnels.set(row.id, tunnel);
-      const seen = () => this.db.prepare("UPDATE device_links SET last_seen_at=?" + (name ? ",name=?" : "") + " WHERE id=?").run(...(name ? [Date.now(), name, row.id] : [Date.now(), row.id]));
+      const seen = () =>
+        this.db
+          .prepare("UPDATE device_links SET last_seen_at=?" + (name ? ",name=?" : "") + " WHERE id=?")
+          .run(...(name ? [Date.now(), name, row.id] : [Date.now(), row.id]));
       seen();
       this.#log.info("device link online", { link: row.id, kind: row.kind });
       this.#tell(tunnel, true);
       let alive = true;
-      ws.on("pong", () => { alive = true; });
+      ws.on("pong", () => {
+        alive = true;
+      });
       const ping = setInterval(() => {
         if (!alive) return ws.terminate();
         alive = false;
@@ -278,7 +361,11 @@ export class DeviceLinks {
       ws.on("close", () => {
         clearInterval(ping);
         if (this.#tunnels.get(row.id) === tunnel) this.#tunnels.delete(row.id);
-        try { seen(); } catch { /* link revoked meanwhile */ }
+        try {
+          seen();
+        } catch {
+          /* link revoked meanwhile */
+        }
         this.#log.info("device link offline", { link: row.id });
         this.#tell(tunnel, false);
       });

@@ -7,9 +7,21 @@ const now = new Date(2026, 9, 4, 14, 30).getTime(); // Sunday
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime();
 let seq = 0;
 const task = (status: string, time: number, extra: Partial<Task> = {}): Task => ({
-  id: `t${++seq}`, title: `任务 ${seq}`, text: "", conversationId: "c", status, result: null, error: null, attachments: [],
-  relatedTaskId: null, dependencies: [], approvals: 0, revision: 1, createdAt: time,
-  completedAt: ["completed", "failed", "interrupted"].includes(status) ? time : null, ...extra,
+  id: `t${++seq}`,
+  title: `任务 ${seq}`,
+  text: "",
+  conversationId: "c",
+  status,
+  result: null,
+  error: null,
+  attachments: [],
+  relatedTaskId: null,
+  dependencies: [],
+  approvals: 0,
+  revision: 1,
+  createdAt: time,
+  completedAt: ["completed", "failed", "interrupted"].includes(status) ? time : null,
+  ...extra,
 });
 
 describe("task list grouping", () => {

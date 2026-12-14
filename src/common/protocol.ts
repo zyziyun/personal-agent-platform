@@ -88,7 +88,8 @@ export type SpawnClientMessage =
   | { type: "eof" }
   | { type: "kill"; signal?: string };
 
-export type SpawnServerMessage = { type: "exit"; code: number | null; signal: string | null } | { type: "error"; message: string };
+export type SpawnServerMessage =
+  { type: "exit"; code: number | null; signal: string | null } | { type: "error"; message: string };
 
 export const STREAM_STDOUT = 1;
 export const STREAM_STDERR = 2;

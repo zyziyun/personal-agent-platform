@@ -1,4 +1,4 @@
-import type { vault as zh } from '../zh/vault';
+import type { vault as zh } from "../zh/vault";
 
 export const vault: typeof zh = {
   list: {
@@ -51,14 +51,16 @@ export const vault: typeof zh = {
     title: "パスワード",
     cardLabel: (site: string) => `${site} にログイン`,
     reasonBefore: "ログインが必要です：",
-    reasonAfter: "。パスワードに一度保存すれば、AI はページに入力するだけで、パスワードを見ることはありません。このサイトが Google ログインに対応している場合は「Google でログイン」を押すだけで、パスワードは不要です。",
+    reasonAfter:
+      "。パスワードに一度保存すれば、AI はページに入力するだけで、パスワードを見ることはありません。このサイトが Google ログインに対応している場合は「Google でログイン」を押すだけで、パスワードは不要です。",
     outcome: {
       google: "Google でログインするよう AI に伝えました。AI がページの Google ボタンを押します。",
       no_form: "ページにユーザー名やパスワードの入力欄が見つかりません。AI がまずログインフォームを開きます。",
       username_only: "ユーザー名を入力しました。パスワードの入力欄が表示されたら、もう一度お聞きします。",
       failed: "今回はログインできませんでした。AI がログイン手順を書き直して再試行します（最大 3 回）。",
     } as Record<string, string>,
-    failedWith: (error: string) => `今回はログインできませんでした（${error}）。AI がログイン手順を書き直して再試行します（最大 3 回）。`,
+    failedWith: (error: string) =>
+      `今回はログインできませんでした（${error}）。AI がログイン手順を書き直して再試行します（最大 3 回）。`,
     useGoogleAs: (username: string) => `Google でログイン（${username}）`,
     useGoogle: "Google でログイン",
     useAccount: (username: string) => `${username} でログイン`,
@@ -67,6 +69,7 @@ export const vault: typeof zh = {
     saveToVault: "パスワードに保存して、次回から自動でログイン",
     filling: "入力中…",
     fillAndSignIn: "入力してログイン",
-    googleHint: "パスワード不要：AI がサイトの Google ログインボタンを押します。アカウント欄に Gmail を入力した場合はそのアカウントを選びます",
+    googleHint:
+      "パスワード不要：AI がサイトの Google ログインボタンを押します。アカウント欄に Gmail を入力した場合はそのアカウントを選びます",
   },
 };

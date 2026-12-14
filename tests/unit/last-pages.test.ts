@@ -5,8 +5,14 @@ import { afterEach, expect, it } from "vitest";
 import { LastPages } from "../../src/control/browser/lastPages.js";
 
 const dirs: string[] = [];
-const store = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), "last-pages-")); dirs.push(dir); return { dir, pages: new LastPages(dir) }; };
-afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
+const store = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "last-pages-"));
+  dirs.push(dir);
+  return { dir, pages: new LastPages(dir) };
+};
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
 
 it("keeps a task's last web page and its picture, and only web pages", () => {
   const { pages } = store();

@@ -1,6 +1,11 @@
 export const userBrowser = {
   task: {
-    states: { request: "需要你在 AI Chrome 里操作", human: "你正在操作 AI Chrome", ai: "AI 正在用 Mac 上的 Chrome", done: "Mac 上的 AI Chrome" },
+    states: {
+      request: "需要你在 AI Chrome 里操作",
+      human: "你正在操作 AI Chrome",
+      ai: "AI 正在用 Mac 上的 Chrome",
+      done: "Mac 上的 AI Chrome",
+    },
     group: (label: string) => `AI Chrome：${label}`,
     takeOver: "接管",
     done: "完成，继续",
@@ -31,12 +36,15 @@ export const userBrowser = {
     task: (title: string) => (title ? `任务：${title}` : "任务"),
     close: (place: string) => `关闭 ${place}`,
     loading: "正在读取 Mac 上的 AI Chrome…",
-    unlinked: "还没有连接 Mac。在装了 Personal Agent Mac App 的 Mac 上，打开「手机」里的「Mac 上的手机和浏览器」连接这台 Mac，AI 就能用那台 Mac 上专给它的 Chrome。",
+    unlinked:
+      "还没有连接 Mac。在装了 Personal Agent Mac App 的 Mac 上，打开「手机」里的「Mac 上的手机和浏览器」连接这台 Mac，AI 就能用那台 Mac 上专给它的 Chrome。",
     linkMac: "去连接 Mac",
     offline: "连接的 Mac 现在不在线：Mac 上的 App 没打开，或者 Mac 睡眠了。",
     unavailable: "Mac 上的 AI Chrome 没有启动：那台 Mac 需要装有 Google Chrome。",
-    empty: "现在没有打开的页面。AI 做任务时打开的页面会出现在这里；你也可以在上面输入网址，先把 AI 要用的网站登录好，登录状态会一直保留。",
-    taskWatch: (title: string) => (title ? `这是任务「${title}」的页面，只能看；要操作请点“接管”。` : "这是任务的页面，只能看；要操作请点“接管”。"),
+    empty:
+      "现在没有打开的页面。AI 做任务时打开的页面会出现在这里；你也可以在上面输入网址，先把 AI 要用的网站登录好，登录状态会一直保留。",
+    taskWatch: (title: string) =>
+      title ? `这是任务「${title}」的页面，只能看；要操作请点“接管”。` : "这是任务的页面，只能看；要操作请点“接管”。",
     note: "AI 专用的 Chrome：在你的 Mac 后台运行，不弹窗、不占你的屏幕，也碰不到你自己的 Chrome。",
     failed: "操作失败",
   },

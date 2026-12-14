@@ -33,7 +33,25 @@ function notDelivered(): Error {
  * otherwise the legacy single-page endpoint the sandbox Codex is limited to.
  */
 function mcpConfig(browserTask: BrowserTask | undefined, cfg: Config): string {
-  return JSON.stringify({ mcpServers: browserTask ? { ...tabMcpServers(browserTask), ...decisionMcpServers(cfg), ...scheduleMcpServers(cfg), ...taskKbMcpServers(cfg), ...imageMcpServers(cfg), ...ttsMcpServers(cfg), ...kbMcpServers(cfg), ...haMcpServers(cfg), ...printerMcpServers(cfg), ...opsMcpServers(cfg), ...macNativeMcpServers(cfg, browserTask), ...iosMcpServers(cfg), ...envMcpServers(cfg, browserTask) } : { pa_browser: { type: "http", url: "http://127.0.0.1:8080/mcp" } } });
+  return JSON.stringify({
+    mcpServers: browserTask
+      ? {
+          ...tabMcpServers(browserTask),
+          ...decisionMcpServers(cfg),
+          ...scheduleMcpServers(cfg),
+          ...taskKbMcpServers(cfg),
+          ...imageMcpServers(cfg),
+          ...ttsMcpServers(cfg),
+          ...kbMcpServers(cfg),
+          ...haMcpServers(cfg),
+          ...printerMcpServers(cfg),
+          ...opsMcpServers(cfg),
+          ...macNativeMcpServers(cfg, browserTask),
+          ...iosMcpServers(cfg),
+          ...envMcpServers(cfg, browserTask),
+        }
+      : { pa_browser: { type: "http", url: "http://127.0.0.1:8080/mcp" } },
+  });
 }
 
 /**
@@ -75,13 +93,17 @@ function userMessage(text: string): string {
 /** Attachments are sandbox paths; the CLI reads files and images itself. */
 export function withAttachments(text: string, attachments: TurnAttachment[] = []): string {
   if (!attachments.length) return text;
-  const lines = attachments.map((a) => `- ${a.path}${a.kind === "image" ? " (image)" : ""}${a.name ? ` (${a.name})` : ""}`);
+  const lines = attachments.map(
+    (a) => `- ${a.path}${a.kind === "image" ? " (image)" : ""}${a.name ? ` (${a.name})` : ""}`,
+  );
   return `${text}\n\nAttachments (paths in the sandbox):\n${lines.join("\n")}`;
 }
 
 function resultMessage(result: Json | null, stderrTail: string): string {
   const text = typeof result?.result === "string" ? result.result.trim() : "";
-  const errors = Array.isArray(result?.errors) ? (result!.errors as unknown[]).filter((e) => typeof e === "string").join("; ") : "";
+  const errors = Array.isArray(result?.errors)
+    ? (result!.errors as unknown[]).filter((e) => typeof e === "string").join("; ")
+    : "";
   return text || errors || stderrTail.trim().split("\n").slice(-3).join(" ") || t().agent.claude.failed;
 }
 
@@ -107,7 +129,13 @@ export class ClaudeCodeSession {
   #onNotification: ((method: string, params: unknown) => void) | null = null;
   #installing: Promise<void> | null = null;
 
-  constructor(cfg: Config, log: Logger, container: SandboxContainer, harness: ClaudeCodeHarness, private readonly usage?: import('../usage.js').UsageLedger) {
+  constructor(
+    cfg: Config,
+    log: Logger,
+    container: SandboxContainer,
+    harness: ClaudeCodeHarness,
+    private readonly usage?: import("../usage.js").UsageLedger,
+  ) {
     this.#cfg = cfg;
     this.#log = log.child("claude-code-session");
     this.#container = container;
@@ -135,12 +163,21 @@ export class ClaudeCodeSession {
     return this.#installing;
   }
 
-  async startThread(opts: { model?: string; developerInstructions?: string; browserTask?: BrowserTask }): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string }> {
+  async startThread(opts: {
+    model?: string;
+    developerInstructions?: string;
+    browserTask?: BrowserTask;
+  }): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string }> {
     if (!this.#harness.enabled) throw new Error(t().agent.claude.disabled);
     const threadId = `${CLAUDE_THREAD_PREFIX}${randomUUID()}`;
     if (opts.developerInstructions !== undefined) this.#instructions.set(threadId, opts.developerInstructions);
     if (opts.browserTask) this.#browserTasks.set(threadId, opts.browserTask);
-    return { threadId, model: opts.model ?? "", cwd: this.#cfg.sandbox.containerWorkspaceDir, modelProvider: CLAUDE_CODE_PROVIDER_ID };
+    return {
+      threadId,
+      model: opts.model ?? "",
+      cwd: this.#cfg.sandbox.containerWorkspaceDir,
+      modelProvider: CLAUDE_CODE_PROVIDER_ID,
+    };
   }
 
   async resumeThread(threadId: string, developerInstructions?: string, browserTask?: BrowserTask): Promise<void> {
@@ -148,7 +185,13 @@ export class ClaudeCodeSession {
     if (browserTask) this.#browserTasks.set(threadId, browserTask);
   }
 
-  async startTurn(params: { threadId: string; text: string; attachments?: TurnAttachment[]; model?: string | null; effort?: string | null }): Promise<string> {
+  async startTurn(params: {
+    threadId: string;
+    text: string;
+    attachments?: TurnAttachment[];
+    model?: string | null;
+    effort?: string | null;
+  }): Promise<string> {
     const { threadId } = params;
     if (!this.#harness.enabled) throw new Error(t().agent.claude.disabled);
     if (this.#runs.has(threadId)) throw new Error(t().agent.claude.busy);
@@ -158,21 +201,29 @@ export class ClaudeCodeSession {
     const soul = this.#instructions.get(threadId)?.trim();
     const args = [
       "-p",
-      "--input-format", "stream-json",
-      "--output-format", "stream-json",
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
       "--verbose",
       "--include-partial-messages",
       "--replay-user-messages",
       // The CLI asks for no thinking text by default (blocks arrive empty); summaries are what the timeline
       // shows between tool calls, as Codex's reasoning summaries are.
-      "--thinking-display", "summarized",
+      "--thinking-display",
+      "summarized",
       // Full access inside the container, like Codex's approval_policy=never.
-      "--permission-mode", "bypassPermissions",
-      "--strict-mcp-config", "--mcp-config", mcpConfig(this.#browserTasks.get(threadId), this.#cfg),
+      "--permission-mode",
+      "bypassPermissions",
+      "--strict-mcp-config",
+      "--mcp-config",
+      mcpConfig(this.#browserTasks.get(threadId), this.#cfg),
       // One `=` argument: the flag is variadic and would swallow what follows.
       `--disallowedTools=${SESSION_TIMER_TOOLS.join(",")}`,
-      "--setting-sources", "user,project",
-      resume ? "--resume" : "--session-id", sessionId,
+      "--setting-sources",
+      "user,project",
+      resume ? "--resume" : "--session-id",
+      sessionId,
       ...(params.model ? ["--model", params.model] : []),
       ...(params.effort ? ["--effort", params.effort] : []),
       ...(soul ? ["--append-system-prompt", soul] : []),
@@ -185,7 +236,9 @@ export class ClaudeCodeSession {
       sessionId,
       turnId,
       child,
-      translator: new ClaudeStreamTranslator(threadId, turnId, this.#cfg.sandbox.containerWorkspaceDir, (m, p) => this.#emit(m, p)),
+      translator: new ClaudeStreamTranslator(threadId, turnId, this.#cfg.sandbox.containerWorkspaceDir, (m, p) =>
+        this.#emit(m, p),
+      ),
       interruptRequested: false,
       promptAcked: false,
       pendingSteers: [],
@@ -242,7 +295,11 @@ export class ClaudeCodeSession {
       return;
     }
     if (event.type === "result") {
-      try { this.usage?.claude(event, run.sessionId, run.resumed); } catch { this.#log.error('token usage persistence failed'); }
+      try {
+        this.usage?.claude(event, run.sessionId, run.resumed);
+      } catch {
+        this.#log.error("token usage persistence failed");
+      }
       run.result = event;
       if (run.pendingSteers.length === 0) {
         run.child.stdin?.end();
@@ -285,7 +342,11 @@ export class ClaudeCodeSession {
       this.#emit("turn/completed", { threadId: run.threadId, turn: { id: run.turnId, status, error: { message } } });
       return;
     }
-    if (status === "unknown") this.#log.warn("claude code process ended without a result", { turnId: run.turnId, stderr: run.stderrTail.slice(-500) });
+    if (status === "unknown")
+      this.#log.warn("claude code process ended without a result", {
+        turnId: run.turnId,
+        stderr: run.stderrTail.slice(-500),
+      });
     this.#emit("turn/completed", { threadId: run.threadId, turn: { id: run.turnId, status } });
   }
 
@@ -293,7 +354,9 @@ export class ClaudeCodeSession {
     const run = this.#runs.get(threadId);
     if (!run || run.turnId !== turnId) return;
     run.interruptRequested = true;
-    run.child.stdin?.write(`${JSON.stringify({ type: "control_request", request_id: `int_${randomUUID()}`, request: { subtype: "interrupt" } })}\n`);
+    run.child.stdin?.write(
+      `${JSON.stringify({ type: "control_request", request_id: `int_${randomUUID()}`, request: { subtype: "interrupt" } })}\n`,
+    );
     const timer = setTimeout(() => {
       if (run.finished) return;
       this.#log.warn("claude code did not stop after interrupt; killing it", { turnId });
@@ -302,7 +365,12 @@ export class ClaudeCodeSession {
     timer.unref?.();
   }
 
-  async steerTurn(params: { threadId: string; expectedTurnId: string; text: string; attachments?: TurnAttachment[] }): Promise<void> {
+  async steerTurn(params: {
+    threadId: string;
+    expectedTurnId: string;
+    text: string;
+    attachments?: TurnAttachment[];
+  }): Promise<void> {
     const run = this.#runs.get(params.threadId);
     const stdinClosed = run?.result && run.pendingSteers.length === 0;
     if (!run || run.turnId !== params.expectedTurnId || run.finished || run.interruptRequested || stdinClosed) {
@@ -326,29 +394,56 @@ export class ClaudeCodeSession {
    * The main-session dispatcher on Claude Code: one tool-less, non-persisted
    * run that only classifies, like the Codex read-only ephemeral thread.
    */
-  async planTask(prompt: string, developerInstructions?: string, onTiming?: DispatchTimingSink): Promise<string | null> {
+  async planTask(
+    prompt: string,
+    developerInstructions?: string,
+    onTiming?: DispatchTimingSink,
+  ): Promise<string | null> {
     const started = Date.now();
     onTiming?.({ model: this.#cfg.claudeCode.auxModel, effort: "high", attempts: 1 });
-    try { return await this.#oneShot(prompt, "high", 90_000, developerInstructions); }
-    finally { onTiming?.({ classifierMs: Date.now() - started }); }
+    try {
+      return await this.#oneShot(prompt, "high", 90_000, developerInstructions);
+    } finally {
+      onTiming?.({ classifierMs: Date.now() - started });
+    }
   }
 
   /** A short task title: the same one-shot run at low effort. */
   async titleTask(prompt: string): Promise<string | null> {
-    try { return await this.#oneShot(prompt, "low", 30_000); } catch { return null; }
+    try {
+      return await this.#oneShot(prompt, "low", 30_000);
+    } catch {
+      return null;
+    }
   }
 
-  async #oneShot(prompt: string, effort: string, timeoutMs: number, developerInstructions?: string): Promise<string | null> {
+  async #oneShot(
+    prompt: string,
+    effort: string,
+    timeoutMs: number,
+    developerInstructions?: string,
+  ): Promise<string | null> {
     if (!this.#harness.enabled) return null;
     await this.#ensureCli();
     const sessionId = randomUUID();
     const soul = developerInstructions?.trim();
     const child = this.#container.spawnClaude(
       [
-        "-p", "--output-format", "json",
-        "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
-        "--session-id", sessionId,
-        "--model", this.#cfg.claudeCode.auxModel, "--effort", effort,
+        "-p",
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+        "--setting-sources",
+        "",
+        "--session-id",
+        sessionId,
+        "--model",
+        this.#cfg.claudeCode.auxModel,
+        "--effort",
+        effort,
         ...(soul ? ["--append-system-prompt", soul] : []),
       ],
       this.#harness.credentialEnv(),
@@ -380,7 +475,11 @@ export class ClaudeCodeSession {
     }
     try {
       const result = JSON.parse(stdout) as Json;
-      try { this.usage?.claude(result, sessionId, false); } catch { this.#log.error('token usage persistence failed'); }
+      try {
+        this.usage?.claude(result, sessionId, false);
+      } catch {
+        this.#log.error("token usage persistence failed");
+      }
       if (result.is_error || typeof result.result !== "string") {
         this.#log.warn("claude code auxiliary run failed", { message: resultMessage(result, stderr) });
         return null;

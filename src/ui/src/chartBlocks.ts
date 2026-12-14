@@ -20,7 +20,13 @@
  * parse stays an ordinary code block.
  */
 
-export type CartesianSeries = { name: string; data: Array<number | null>; type: "line" | "bar"; area: boolean; axis: "left" | "right" };
+export type CartesianSeries = {
+  name: string;
+  data: Array<number | null>;
+  type: "line" | "bar";
+  area: boolean;
+  axis: "left" | "right";
+};
 
 type Common = { title: string | null; note: string | null; unit: string | null };
 
@@ -50,7 +56,9 @@ const FENCE = /^```chart[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
 
 function text(value: unknown, max: number): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return typeof value === "string" && value.trim() ? [...value.trim().replace(/\s+/g, " ")].slice(0, max).join("") : null;
+  return typeof value === "string" && value.trim()
+    ? [...value.trim().replace(/\s+/g, " ")].slice(0, max).join("")
+    : null;
 }
 
 function num(value: unknown): number | null {
@@ -69,7 +77,9 @@ function candlestick(raw: Record<string, unknown>): ChartSpec | null {
   const volume: Array<number | null> = [];
   for (const row of raw.data.slice(-CHART_MAX_POINTS)) {
     const r = row as Record<string, unknown>;
-    const cells = Array.isArray(row) ? row : [r?.date, r?.open, r?.high, r?.low, r?.close, r?.volume ?? r?.volume_lots ?? r?.volume_shares];
+    const cells = Array.isArray(row)
+      ? row
+      : [r?.date, r?.open, r?.high, r?.low, r?.close, r?.volume ?? r?.volume_lots ?? r?.volume_shares];
     const date = text(cells[0], 32);
     const [o, h, l, c] = cells.slice(1, 5).map(num);
     if (date === null || o == null || h == null || l == null || c == null) continue;
@@ -78,9 +88,21 @@ function candlestick(raw: Record<string, unknown>): ChartSpec | null {
     volume.push(num(cells[5]));
   }
   if (ohlc.length === 0) return null;
-  const ma = Array.isArray(raw.ma) ? [...new Set(raw.ma.map(num).filter((n): n is number => n !== null && Number.isInteger(n) && n >= 2 && n <= 250))].slice(0, 4) : [];
+  const ma = Array.isArray(raw.ma)
+    ? [
+        ...new Set(raw.ma.map(num).filter((n): n is number => n !== null && Number.isInteger(n) && n >= 2 && n <= 250)),
+      ].slice(0, 4)
+    : [];
   const up = raw.up === "red" || raw.up === "green" ? raw.up : null;
-  return { type: "candlestick", ...common(raw), x, ohlc, volume: volume.some((v) => v !== null) ? volume : null, ma, up };
+  return {
+    type: "candlestick",
+    ...common(raw),
+    x,
+    ohlc,
+    volume: volume.some((v) => v !== null) ? volume : null,
+    ma,
+    up,
+  };
 }
 
 function cartesian(raw: Record<string, unknown>, kind: "line" | "bar" | "area"): ChartSpec | null {
@@ -101,13 +123,23 @@ function cartesian(raw: Record<string, unknown>, kind: "line" | "bar" | "area"):
     });
   }
   if (!series.some((s) => s.data.some((v) => v !== null))) return null;
-  return { type: "cartesian", ...common(raw), x, series, stack: raw.stack === true, unitRight: text(raw.unitRight, 12) };
+  return {
+    type: "cartesian",
+    ...common(raw),
+    x,
+    series,
+    stack: raw.stack === true,
+    unitRight: text(raw.unitRight, 12),
+  };
 }
 
 function pie(raw: Record<string, unknown>): ChartSpec | null {
   if (!Array.isArray(raw.data)) return null;
   const items = raw.data
-    .map((d) => ({ name: text((d as Record<string, unknown>)?.name, 40) ?? "", value: num((d as Record<string, unknown>)?.value) }))
+    .map((d) => ({
+      name: text((d as Record<string, unknown>)?.name, 40) ?? "",
+      value: num((d as Record<string, unknown>)?.value),
+    }))
     .filter((d): d is { name: string; value: number } => d.value !== null && d.value > 0)
     .slice(0, CHART_MAX_SLICES);
   return items.length ? { type: "pie", ...common(raw), items } : null;
@@ -168,7 +200,8 @@ export function movingAverage(close: number[], n: number): Array<number | null> 
 /** The room a chart takes in the message, known before the chart library loads so the feed does not jump. */
 export function chartHeight(spec: ChartSpec): number {
   const extra = (spec.title ? 22 : 0) + (spec.note ? 16 : 0);
-  if (spec.type === "candlestick") return 300 + extra + (spec.volume ? 40 : 0) + (spec.x.length > CHART_WINDOW ? 30 : 0) + (spec.ma.length ? 26 : 0);
+  if (spec.type === "candlestick")
+    return 300 + extra + (spec.volume ? 40 : 0) + (spec.x.length > CHART_WINDOW ? 30 : 0) + (spec.ma.length ? 26 : 0);
   if (spec.type === "pie") return 260 + extra;
   return 240 + extra + (spec.series.length > 1 ? 26 : 0) + (spec.x.length > CHART_WINDOW ? 30 : 0);
 }

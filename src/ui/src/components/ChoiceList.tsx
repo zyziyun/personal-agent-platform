@@ -4,7 +4,12 @@ import { t } from "../i18n";
  * A question's answers as a list to tap. The one already sent is checked and the
  * list is then closed; without `onChoose` it only shows the answers.
  */
-export function ChoiceList({ options, chosen = null, disabled = false, onChoose }: {
+export function ChoiceList({
+  options,
+  chosen = null,
+  disabled = false,
+  onChoose,
+}: {
   options: string[];
   chosen?: string | null;
   disabled?: boolean;
@@ -25,7 +30,11 @@ export function ChoiceList({ options, chosen = null, disabled = false, onChoose 
             onClick={() => onChoose?.(option)}
           >
             <span>{option}</span>
-            {picked && <span className="choice-check" aria-hidden="true">✓</span>}
+            {picked && (
+              <span className="choice-check" aria-hidden="true">
+                ✓
+              </span>
+            )}
           </button>
         );
       })}

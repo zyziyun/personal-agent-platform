@@ -1,4 +1,4 @@
-import type { settings as zh } from '../zh/settings';
+import type { settings as zh } from "../zh/settings";
 export const settings: typeof zh = {
   page: {
     title: "設定",
@@ -28,7 +28,8 @@ export const settings: typeof zh = {
     textOnlyHint: "該模型只支援文字輸入；帶圖片的附件會被拒絕，需要圖片能力請換回 ChatGPT 模型。",
     effort: "思考強度",
     effortAuto: "自動",
-    effortAutoHintWithDefault: (label: string) => `自動：依每個任務的難度決定；拿不準時用該模型的預設強度（${label}）。`,
+    effortAutoHintWithDefault: (label: string) =>
+      `自動：依每個任務的難度決定；拿不準時用該模型的預設強度（${label}）。`,
     effortAutoHint: "自動：依每個任務的難度決定；拿不準時用該模型的預設強度。",
     efforts: {
       minimal: "最低",
@@ -60,7 +61,8 @@ export const settings: typeof zh = {
   },
   recall: {
     title: "歷史召回",
-    intro: "派單時自動從全部歷史任務裡召回相關的幾條，必要時派單器再依關鍵字搜尋。手動引用的舊任務會用來衡量召回是否找得到。",
+    intro:
+      "派單時自動從全部歷史任務裡召回相關的幾條，必要時派單器再依關鍵字搜尋。手動引用的舊任務會用來衡量召回是否找得到。",
     range: "統計範圍",
     lastDays: (d: number) => `近 ${d} 天`,
     loadFailed: "讀取失敗",
@@ -76,7 +78,8 @@ export const settings: typeof zh = {
     chosen: "選取的關聯任務",
     chosenValue: (n: number, fromRecall: number) => `${n} 個，其中召回找到 ${fromRecall}`,
     labelled: "手動引用的舊任務",
-    labelledValue: (n: number, cap: number, rate: string, mrr: string) => `${n} 次 · 檢索能排進前 ${cap} 名 ${rate} · MRR ${mrr}`,
+    labelledValue: (n: number, cap: number, rate: string, mrr: string) =>
+      `${n} 次 · 檢索能排進前 ${cap} 名 ${rate} · MRR ${mrr}`,
     none: "暫無",
     cap: "每次召回上限",
     capValue: (n: number) => `${n} 條`,

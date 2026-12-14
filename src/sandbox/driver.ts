@@ -19,7 +19,11 @@ const GUARD_IMAGE = "pa-network-guard:1";
  * the person's language (control/sandbox/node.ts).
  */
 export class SandboxRefusal extends Error {
-  constructor(readonly code: string, message: string, readonly details: Record<string, string> = {}) {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly details: Record<string, string> = {},
+  ) {
     super(message);
   }
 }
@@ -37,21 +41,33 @@ export function specError(spec: SandboxSpec, images: string[]): string | null {
   for (const key of ["containerWorkspaceDir", "containerCodexHome"] as const) {
     if (typeof spec[key] !== "string" || !CONTAINER_PATH.test(spec[key])) return `invalid sandbox spec field ${key}`;
   }
-  if (!Array.isArray(spec.extraEnv) || spec.extraEnv.some((e) => typeof e !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*=[^\0\n]*$/.test(e))) return "invalid sandbox environment variables";
+  if (
+    !Array.isArray(spec.extraEnv) ||
+    spec.extraEnv.some((e) => typeof e !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*=[^\0\n]*$/.test(e))
+  )
+    return "invalid sandbox environment variables";
   if (spec.member) {
     if (!NAME.test(String(spec.member.networkName))) return "invalid sandbox network name";
     if (!validPort(spec.member.gatewayPort)) return "invalid gateway port";
   }
-  if (spec.peerPorts !== undefined && (!Array.isArray(spec.peerPorts) || !spec.peerPorts.every(validPort))) return "invalid port list";
+  if (spec.peerPorts !== undefined && (!Array.isArray(spec.peerPorts) || !spec.peerPorts.every(validPort)))
+    return "invalid port list";
   return null;
 }
 
 /** Why a command is refused, or null. The command itself runs inside the sandbox, never on the node. */
 export function execError(req: Pick<ExecRequest, "argv" | "user" | "workdir" | "env">): string | null {
-  if (!Array.isArray(req.argv) || !req.argv.length || req.argv.some((a) => typeof a !== "string" || a.includes("\0"))) return "invalid command";
+  if (!Array.isArray(req.argv) || !req.argv.length || req.argv.some((a) => typeof a !== "string" || a.includes("\0")))
+    return "invalid command";
   if (typeof req.user !== "string" || !USER.test(req.user)) return "invalid sandbox user";
-  if (req.workdir !== undefined && (typeof req.workdir !== "string" || !CONTAINER_PATH.test(req.workdir))) return "invalid working directory";
-  if (req.env !== undefined && (typeof req.env !== "object" || Object.entries(req.env).some(([k, v]) => !ENV_KEY.test(k) || typeof v !== "string" || v.includes("\0")))) return "invalid environment variables";
+  if (req.workdir !== undefined && (typeof req.workdir !== "string" || !CONTAINER_PATH.test(req.workdir)))
+    return "invalid working directory";
+  if (
+    req.env !== undefined &&
+    (typeof req.env !== "object" ||
+      Object.entries(req.env).some(([k, v]) => !ENV_KEY.test(k) || typeof v !== "string" || v.includes("\0")))
+  )
+    return "invalid environment variables";
   return null;
 }
 
@@ -88,11 +104,24 @@ export class SandboxDriver {
   async inspect(name: string): Promise<ContainerState> {
     if (!NAME.test(name)) throw new Error("invalid sandbox name");
     const res = await this.#docker.run(
-      ["inspect", "--format", '{{json .State}}|{{.Config.Image}}|{{index .Config.Labels "pa.managed"}}|{{json .Mounts}}', name],
+      [
+        "inspect",
+        "--format",
+        '{{json .State}}|{{.Config.Image}}|{{index .Config.Labels "pa.managed"}}|{{json .Mounts}}',
+        name,
+      ],
       { timeoutMs: 15_000 },
     );
     if (res.code !== 0 || !res.stdout.trim()) {
-      return { exists: false, running: false, healthy: false, image: null, startedAt: null, managedLabel: null, mounts: [] };
+      return {
+        exists: false,
+        running: false,
+        healthy: false,
+        image: null,
+        startedAt: null,
+        managedLabel: null,
+        mounts: [],
+      };
     }
     const [stateJson, image, managedLabel, mountsJson] = res.stdout.trim().split("|");
     let state: { Status?: string; Health?: { Status?: string }; StartedAt?: string } = {};
@@ -114,7 +143,12 @@ export class SandboxDriver {
       image: image ?? null,
       startedAt: state.StartedAt ?? null,
       managedLabel: managedLabel ?? null,
-      mounts: mounts.map((m) => ({ name: m.Name ?? "", source: m.Source ?? "", destination: m.Destination ?? "", type: m.Type ?? "" })),
+      mounts: mounts.map((m) => ({
+        name: m.Name ?? "",
+        source: m.Source ?? "",
+        destination: m.Destination ?? "",
+        type: m.Type ?? "",
+      })),
     };
   }
 
@@ -126,10 +160,18 @@ export class SandboxDriver {
   assertOwned(state: ContainerState, spec: SandboxSpec): void {
     if (!state.exists) return;
     if (state.managedLabel !== "1") {
-      throw new SandboxRefusal("container_foreign", `The container name ${spec.name} is taken by a container this system didn't create (it lacks the pa.managed=1 label). Check it by hand, then rename or remove that container.`, { name: spec.name });
+      throw new SandboxRefusal(
+        "container_foreign",
+        `The container name ${spec.name} is taken by a container this system didn't create (it lacks the pa.managed=1 label). Check it by hand, then rename or remove that container.`,
+        { name: spec.name },
+      );
     }
     if (state.image && state.image !== spec.image) {
-      throw new SandboxRefusal("image_mismatch", `Container ${spec.name} uses image ${state.image}, not the pinned image ${spec.image}, so it wasn't taken over automatically.`, { name: spec.name, image: state.image, expected: spec.image });
+      throw new SandboxRefusal(
+        "image_mismatch",
+        `Container ${spec.name} uses image ${state.image}, not the pinned image ${spec.image}, so it wasn't taken over automatically.`,
+        { name: spec.name, image: state.image, expected: spec.image },
+      );
     }
     const expected: Array<[string, string]> = [
       [spec.workspaceVolume, spec.containerWorkspaceDir],
@@ -138,8 +180,17 @@ export class SandboxDriver {
     ];
     for (const [volume, destination] of expected) {
       // Docker Desktop reports the source as an internal /var/lib/docker path, so match the name too.
-      const found = state.mounts.some((m) => m.destination === destination && (m.name === volume || m.source.endsWith(volume) || m.source.includes(`${volume}/`)));
-      if (!found) throw new SandboxRefusal("volume_missing", `Container ${spec.name} is missing the persistent volume mount ${volume} -> ${destination}, so it wasn't taken over, to avoid losing data.`, { name: spec.name, volume, destination });
+      const found = state.mounts.some(
+        (m) =>
+          m.destination === destination &&
+          (m.name === volume || m.source.endsWith(volume) || m.source.includes(`${volume}/`)),
+      );
+      if (!found)
+        throw new SandboxRefusal(
+          "volume_missing",
+          `Container ${spec.name} is missing the persistent volume mount ${volume} -> ${destination}, so it wasn't taken over, to avoid losing data.`,
+          { name: spec.name, volume, destination },
+        );
     }
   }
 
@@ -168,7 +219,11 @@ export class SandboxDriver {
         await this.#fixOwnership(spec);
         await this.#ensurePrograms(spec);
       })(),
-      spec.member ? this.#isolateNetwork(spec) : spec.peerPorts?.length ? this.peerPorts(spec.name, spec.peerPorts) : Promise.resolve(),
+      spec.member
+        ? this.#isolateNetwork(spec)
+        : spec.peerPorts?.length
+          ? this.peerPorts(spec.name, spec.peerPorts)
+          : Promise.resolve(),
     ]);
     this.#managed.set(spec.name, Date.now());
     return await this.inspect(spec.name);
@@ -191,15 +246,37 @@ export class SandboxDriver {
     const refused = execError(req);
     if (refused) throw new Error(refused);
     await this.#assertManaged(name);
-    const flags = [...(req.detached ? ["-d"] : ["-i"]), "-u", req.user, ...(req.workdir ? ["-w", req.workdir] : []), ...envFlags(req.env)];
-    return await this.#docker.run(["exec", ...flags, name, ...req.argv], { timeoutMs: req.detached ? 30_000 : req.timeoutMs ?? 60_000, stdin: req.stdin, env: req.env });
+    const flags = [
+      ...(req.detached ? ["-d"] : ["-i"]),
+      "-u",
+      req.user,
+      ...(req.workdir ? ["-w", req.workdir] : []),
+      ...envFlags(req.env),
+    ];
+    return await this.#docker.run(["exec", ...flags, name, ...req.argv], {
+      timeoutMs: req.detached ? 30_000 : (req.timeoutMs ?? 60_000),
+      stdin: req.stdin,
+      env: req.env,
+    });
   }
 
   async spawn(name: string, req: Omit<ExecRequest, "stdin" | "timeoutMs" | "detached">): Promise<ChildProcess> {
     const refused = execError(req);
     if (refused) throw new Error(refused);
     await this.#assertManaged(name);
-    return this.#docker.spawn(["exec", "-i", "-u", req.user, ...(req.workdir ? ["-w", req.workdir] : []), ...envFlags(req.env), name, ...req.argv], req.env);
+    return this.#docker.spawn(
+      [
+        "exec",
+        "-i",
+        "-u",
+        req.user,
+        ...(req.workdir ? ["-w", req.workdir] : []),
+        ...envFlags(req.env),
+        name,
+        ...req.argv,
+      ],
+      req.env,
+    );
   }
 
   /** Where the node reaches this sandbox's web port. */
@@ -212,35 +289,52 @@ export class SandboxDriver {
   async port(name: string): Promise<number> {
     const known = this.#ports.get(name);
     if (known) return known;
-    const res = await this.#docker.run(["inspect", "--format", '{{(index (index .HostConfig.PortBindings "8080/tcp") 0).HostPort}}', name], { timeoutMs: 15_000 });
+    const res = await this.#docker.run(
+      ["inspect", "--format", '{{(index (index .HostConfig.PortBindings "8080/tcp") 0).HostPort}}', name],
+      { timeoutMs: 15_000 },
+    );
     const port = Number(res.stdout.trim());
-    if (res.code !== 0 || !validPort(port)) throw new SandboxRefusal("no_web_port", `Sandbox ${name} doesn't publish a web port`, { name });
+    if (res.code !== 0 || !validPort(port))
+      throw new SandboxRefusal("no_web_port", `Sandbox ${name} doesn't publish a web port`, { name });
     this.#ports.set(name, port);
     return port;
   }
 
   /** Every managed sandbox on this node, with the machine's size. */
-  async info(): Promise<{ docker: boolean; sandboxes: Array<{ name: string; running: boolean }>; memTotal: number | null; cpus: number | null }> {
+  async info(): Promise<{
+    docker: boolean;
+    sandboxes: Array<{ name: string; running: boolean }>;
+    memTotal: number | null;
+    cpus: number | null;
+  }> {
     const [info, list] = await Promise.all([
       this.#docker.run(["info", "--format", "{{.MemTotal}}|{{.NCPU}}"], { timeoutMs: 15_000 }).catch(() => null),
-      this.#docker.run(["ps", "-a", "--filter", "label=pa.managed=1", "--format", "{{.Names}}|{{.State}}"], { timeoutMs: 15_000 }).catch(() => null),
+      this.#docker
+        .run(["ps", "-a", "--filter", "label=pa.managed=1", "--format", "{{.Names}}|{{.State}}"], { timeoutMs: 15_000 })
+        .catch(() => null),
     ]);
     const [mem, cpus] = (info?.code === 0 ? info.stdout.trim() : "").split("|").map(Number);
-    const sandboxes = (list?.code === 0 ? list.stdout.trim().split("\n") : [])
-      .filter(Boolean)
-      .map((line) => {
-        const [name = "", state = ""] = line.split("|");
-        return { name, running: state === "running" };
-      });
-    return { docker: info?.code === 0, sandboxes, memTotal: Number.isFinite(mem) && mem ? mem : null, cpus: Number.isFinite(cpus) && cpus ? cpus : null };
+    const sandboxes = (list?.code === 0 ? list.stdout.trim().split("\n") : []).filter(Boolean).map((line) => {
+      const [name = "", state = ""] = line.split("|");
+      return { name, running: state === "running" };
+    });
+    return {
+      docker: info?.code === 0,
+      sandboxes,
+      memTotal: Number.isFinite(mem) && mem ? mem : null,
+      cpus: Number.isFinite(cpus) && cpus ? cpus : null,
+    };
   }
 
   /** Ports of other accounts' sandboxes this one must not reach; the set only grows. */
   peerPorts(name: string, ports: number[]): Promise<void> {
-    if (!NAME.test(name) || !Array.isArray(ports) || !ports.every(validPort)) return Promise.reject(new Error("invalid port list"));
+    if (!NAME.test(name) || !Array.isArray(ports) || !ports.every(validPort))
+      return Promise.reject(new Error("invalid port list"));
     const merged = [...new Set([...(this.#peers.get(name) ?? []), ...ports])];
     this.#peers.set(name, merged);
-    const next = (this.#peerPolicy.get(name) ?? Promise.resolve()).catch(() => undefined).then(() => this.#applyPeerPorts(name, merged));
+    const next = (this.#peerPolicy.get(name) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => this.#applyPeerPorts(name, merged));
     this.#peerPolicy.set(name, next);
     return next;
   }
@@ -251,7 +345,10 @@ export class SandboxDriver {
     if (seen && Date.now() - seen < 60_000) return;
     const state = await this.inspect(name);
     if (!state.exists) throw new SandboxRefusal("sandbox_missing", `Sandbox ${name} doesn't exist`, { name });
-    if (state.managedLabel !== "1") throw new SandboxRefusal("sandbox_unmanaged", `Container ${name} isn't a sandbox managed by this system`, { name });
+    if (state.managedLabel !== "1")
+      throw new SandboxRefusal("sandbox_unmanaged", `Container ${name} isn't a sandbox managed by this system`, {
+        name,
+      });
     this.#managed.set(name, Date.now());
   }
 
@@ -261,14 +358,31 @@ export class SandboxDriver {
    * accounts after that could not get a sandbox at all.
    */
   async #createMemberNetwork(name: string): Promise<void> {
-    const ids = (await this.#docker.run(["network", "ls", "-q"], { timeoutMs: 15_000 })).stdout.split(/\s+/).filter(Boolean);
-    const used = ids.length ? await this.#docker.run(["network", "inspect", "--format", "{{range .IPAM.Config}}{{.Subnet}} {{end}}", ...ids], { timeoutMs: 15_000 }) : null;
+    const ids = (await this.#docker.run(["network", "ls", "-q"], { timeoutMs: 15_000 })).stdout
+      .split(/\s+/)
+      .filter(Boolean);
+    const used = ids.length
+      ? await this.#docker.run(
+          ["network", "inspect", "--format", "{{range .IPAM.Config}}{{.Subnet}} {{end}}", ...ids],
+          { timeoutMs: 15_000 },
+        )
+      : null;
     const taken = new Set((used?.stdout ?? "").split(/\s+/).filter(Boolean));
     let error = "no free subnet";
     for (let i = 0; i < 256; i++) {
       const subnet = `${MEMBER_SUBNETS}.${i}.0/24`;
       if (taken.has(subnet)) continue;
-      const created = await this.#docker.run(["network", "create", "--label", "pa.managed=1", "--opt", "com.docker.network.bridge.enable_icc=false", "--subnet", subnet, name]);
+      const created = await this.#docker.run([
+        "network",
+        "create",
+        "--label",
+        "pa.managed=1",
+        "--opt",
+        "com.docker.network.bridge.enable_icc=false",
+        "--subnet",
+        subnet,
+        name,
+      ]);
       if (created.code === 0) return;
       error = created.stderr.trim();
       // Taken by a network made meanwhile: the next one.
@@ -284,7 +398,24 @@ export class SandboxDriver {
     }
     // A fresh named volume is root-owned and the image starts Chromium at boot, long
     // before ownership is fixed; hand the mount root to the sandbox user first.
-    const owned = await this.#docker.run(["run", "--rm", "--network", "none", "--user", "0", "--entrypoint", "chown", "-v", `${spec.browserVolume}:/v`, spec.image, "1000:1000", "/v"], { timeoutMs: 60_000 });
+    const owned = await this.#docker.run(
+      [
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "0",
+        "--entrypoint",
+        "chown",
+        "-v",
+        `${spec.browserVolume}:/v`,
+        spec.image,
+        "1000:1000",
+        "/v",
+      ],
+      { timeoutMs: 60_000 },
+    );
     if (owned.code !== 0) throw new Error(`failed to prepare browser volume: ${owned.stderr.trim()}`);
     if (spec.member) {
       const found = await this.#docker.run(["network", "inspect", spec.member.networkName]);
@@ -301,7 +432,9 @@ export class SandboxDriver {
       // says otherwise); members are also limited in CPU and processes.
       "--memory",
       this.#cfg.memory,
-      ...(spec.member ? ["--network", spec.member.networkName, "--cap-drop", "NET_RAW", "--cpus", "2", "--pids-limit", "1024"] : []),
+      ...(spec.member
+        ? ["--network", spec.member.networkName, "--cap-drop", "NET_RAW", "--cpus", "2", "--pids-limit", "1024"]
+        : []),
       ...(this.#cfg.addHostGateway ? ["--add-host", "host.docker.internal:host-gateway"] : []),
       "--label",
       "pa.managed=1",
@@ -332,7 +465,9 @@ export class SandboxDriver {
     let lastError = "";
     while (Date.now() < deadline) {
       try {
-        const res = await fetch(`http://${this.#cfg.containerHost}:${port}/health`, { signal: AbortSignal.timeout(5000) });
+        const res = await fetch(`http://${this.#cfg.containerHost}:${port}/health`, {
+          signal: AbortSignal.timeout(5000),
+        });
         if (res.ok) return;
         lastError = `health ${res.status}`;
       } catch (err) {
@@ -348,7 +483,10 @@ export class SandboxDriver {
     const deadline = Date.now() + timeoutMs;
     let last = "";
     while (Date.now() < deadline) {
-      const res = await this.#docker.run(["exec", "-u", spec.containerUser, spec.name, "id", "-u", spec.containerUser], { timeoutMs: 15_000 });
+      const res = await this.#docker.run(
+        ["exec", "-u", spec.containerUser, spec.name, "id", "-u", spec.containerUser],
+        { timeoutMs: 15_000 },
+      );
       if (res.code === 0) return;
       last = res.stderr.trim();
       await delay(250);
@@ -418,7 +556,13 @@ done
   }
 
   async #guardImage(base: string): Promise<void> {
-    const exists = await this.#docker.run(["image", "inspect", GUARD_IMAGE, "--format", '{{ index .Config.Labels "pa.network-guard" }}']);
+    const exists = await this.#docker.run([
+      "image",
+      "inspect",
+      GUARD_IMAGE,
+      "--format",
+      '{{ index .Config.Labels "pa.network-guard" }}',
+    ]);
     if (exists.code !== 0) {
       const build = await this.#docker.run(["build", "-t", GUARD_IMAGE, "-"], {
         stdin: `FROM ${base}\nUSER root\nRUN apt-get update -qq && apt-get install -y -qq iptables && rm -rf /var/lib/apt/lists/*\nLABEL pa.network-guard="1"\nENTRYPOINT ["/bin/sh"]\n`,
@@ -430,7 +574,23 @@ done
 
   #guard(name: string, script: string, timeoutMs?: number): Promise<ExecResult> {
     return this.#docker.run(
-      ["run", "--rm", "-i", "--network", `container:${name}`, "--read-only", "--user", "0", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--security-opt", "no-new-privileges", GUARD_IMAGE],
+      [
+        "run",
+        "--rm",
+        "-i",
+        "--network",
+        `container:${name}`,
+        "--read-only",
+        "--user",
+        "0",
+        "--cap-drop",
+        "ALL",
+        "--cap-add",
+        "NET_ADMIN",
+        "--security-opt",
+        "no-new-privileges",
+        GUARD_IMAGE,
+      ],
       { stdin: script, ...(timeoutMs ? { timeoutMs } : {}) },
     );
   }
@@ -455,7 +615,8 @@ done
     const dirs = SandboxDriver.FIXED_OWNERSHIP_DIRS;
     const script = `${dirs.map((d) => `mkdir -p ${d}`).join(" && ")} && chown -R 1000:1000 ${dirs.join(" ")}`;
     const res = await this.#docker.run(["exec", "-u", "root", spec.name, "bash", "-lc", script], { timeoutMs: 90_000 });
-    if (res.code !== 0) throw new Error(`failed to prepare sandbox ownership: ${res.stderr.trim() || res.stdout.trim()}`);
+    if (res.code !== 0)
+      throw new Error(`failed to prepare sandbox ownership: ${res.stderr.trim() || res.stdout.trim()}`);
   }
 
   /**
@@ -465,11 +626,15 @@ done
    */
   async #ensurePrograms(spec: SandboxSpec, programs = ["code-server"]): Promise<void> {
     for (const program of programs) {
-      const res = await this.#docker.run(["exec", "-u", "root", spec.name, "supervisorctl", "status", program], { timeoutMs: 20_000 });
+      const res = await this.#docker.run(["exec", "-u", "root", spec.name, "supervisorctl", "status", program], {
+        timeoutMs: 20_000,
+      });
       const line = (res.stdout.trim() || res.stderr.trim()).split("\n")[0] ?? "";
       if (/FATAL|EXITED|BACKOFF/.test(line)) {
         this.#log.warn("starting sandbox program", { program, status: line });
-        await this.#docker.run(["exec", "-u", "root", spec.name, "supervisorctl", "start", program], { timeoutMs: 30_000 });
+        await this.#docker.run(["exec", "-u", "root", spec.name, "supervisorctl", "start", program], {
+          timeoutMs: 30_000,
+        });
       }
     }
   }

@@ -8,7 +8,14 @@ import type { Config } from "../config.js";
 import type { Logger } from "../../common/logger.js";
 import type { ContainerState, ExecRequest, ExecResult, SandboxSpec } from "../../common/protocol.js";
 import type { SandboxNode, SandboxBackend } from "./node.js";
-import { NOVNC_HTML_PATH, NOVNC_RFB_PATH, NOVNC_UI_PATH, patchNoVncHtml, patchNoVncRfb, patchNoVncUi } from "./novncPatch.js";
+import {
+  NOVNC_HTML_PATH,
+  NOVNC_RFB_PATH,
+  NOVNC_UI_PATH,
+  patchNoVncHtml,
+  patchNoVncRfb,
+  patchNoVncUi,
+} from "./novncPatch.js";
 import { GEM_INIT_PATH, patchGemInit } from "./browserBoot.js";
 import { t } from "../i18n/index.js";
 import {
@@ -108,7 +115,10 @@ export class SandboxContainer {
   /** What the node needs to create or adopt this container. */
   spec(): SandboxSpec {
     const s = this.#cfg.sandbox;
-    const member = this.#cfg.memberRuntime && s.networkName ? { networkName: s.networkName, gatewayPort: this.#cfg.memberModelPort ?? 4996 } : undefined;
+    const member =
+      this.#cfg.memberRuntime && s.networkName
+        ? { networkName: s.networkName, gatewayPort: this.#cfg.memberModelPort ?? 4996 }
+        : undefined;
     return {
       name: this.name,
       image: s.image,
@@ -120,8 +130,14 @@ export class SandboxContainer {
       containerCodexHome: s.containerCodexHome,
       containerUser: s.containerUser,
       // The image pins TZ=Asia/Singapore; a new sandbox lives in the deployment's zone instead.
-      extraEnv: s.extraEnv.some((e) => e.startsWith("TZ=")) ? s.extraEnv : [...s.extraEnv, `TZ=${this.#cfg.browser.timezone}`],
-      ...(member ? { member } : this.#cfg.protectedMemberPorts?.length ? { peerPorts: this.#cfg.protectedMemberPorts } : {}),
+      extraEnv: s.extraEnv.some((e) => e.startsWith("TZ="))
+        ? s.extraEnv
+        : [...s.extraEnv, `TZ=${this.#cfg.browser.timezone}`],
+      ...(member
+        ? { member }
+        : this.#cfg.protectedMemberPorts?.length
+          ? { peerPorts: this.#cfg.protectedMemberPorts }
+          : {}),
     };
   }
 
@@ -146,11 +162,14 @@ export class SandboxContainer {
   }
 
   /** Prevent the owner's tools reaching member APIs through Docker Desktop host forwarding. */
-  protectMemberPorts(ports:number[]):Promise<void>{
-    if(ports.some(p=>!Number.isInteger(p)||p<1||p>65535))return Promise.reject(new Error("Invalid peer port"));
-    this.#cfg.protectedMemberPorts=[...new Set([...(this.#cfg.protectedMemberPorts??[]),...ports])];
+  protectMemberPorts(ports: number[]): Promise<void> {
+    if (ports.some((p) => !Number.isInteger(p) || p < 1 || p > 65535))
+      return Promise.reject(new Error("Invalid peer port"));
+    this.#cfg.protectedMemberPorts = [...new Set([...(this.#cfg.protectedMemberPorts ?? []), ...ports])];
     // A stopped (idle) container gets the rules when it next starts (ensureRunning).
-    return this.inspect().then(state=>state.running?this.#node.peerPorts(this.name,this.#cfg.protectedMemberPorts!):undefined);
+    return this.inspect().then((state) =>
+      state.running ? this.#node.peerPorts(this.name, this.#cfg.protectedMemberPorts!) : undefined,
+    );
   }
 
   /** Reachability of the sandbox's own web surfaces, probed through the node. */
@@ -211,7 +230,11 @@ export class SandboxContainer {
    * of many short processes still shows.
    */
   async cpuPercent(seconds = 10): Promise<number | null> {
-    const res = await this.execInSandbox(["python3", "-"], { user: "root", stdin: workCpuScript(seconds), timeoutMs: (seconds + 20) * 1000 }).catch(() => null);
+    const res = await this.execInSandbox(["python3", "-"], {
+      user: "root",
+      stdin: workCpuScript(seconds),
+      timeoutMs: (seconds + 20) * 1000,
+    }).catch(() => null);
     const value = Number(res?.stdout.trim());
     return res?.code === 0 && res.stdout.trim() !== "" && Number.isFinite(value) ? value : null;
   }
@@ -241,7 +264,11 @@ export class SandboxContainer {
     opts: { user?: string; onlyIfAbsent?: boolean } = {},
   ): Promise<void> {
     const script = opts.onlyIfAbsent ? '[ -f "$1" ] || cat > "$1"' : 'cat > "$1"';
-    const res = await this.execInSandbox(["bash", "-lc", script, "write-file", filePath], { user: opts.user, stdin: content, timeoutMs: 120_000 });
+    const res = await this.execInSandbox(["bash", "-lc", script, "write-file", filePath], {
+      user: opts.user,
+      stdin: content,
+      timeoutMs: 120_000,
+    });
     if (res.code !== 0) throw new Error(`failed to write ${filePath}: ${res.stderr.trim()}`);
   }
 
@@ -268,14 +295,19 @@ export class SandboxContainer {
       found: found ?? (probe.stdout.trim() || probe.stderr.trim()),
       prefix: s.codexPrefix,
     });
-    const install = await this.execInSandbox(["npm", "install", "--prefix", s.codexPrefix, "--no-audit", "--no-fund", `@openai/codex@${s.codexVersion}`], { timeoutMs: 600_000 });
+    const install = await this.execInSandbox(
+      ["npm", "install", "--prefix", s.codexPrefix, "--no-audit", "--no-fund", `@openai/codex@${s.codexVersion}`],
+      { timeoutMs: 600_000 },
+    );
     if (install.code !== 0) {
       throw new Error(t().sandbox.codexInstallFailed(s.codexVersion, install.stderr.trim() || install.stdout.trim()));
     }
     const verify = await this.execInSandbox([s.codexBin, "--version"], { timeoutMs: 30_000 });
     const installed = parseCodexVersion(verify.stdout);
     if (verify.code !== 0 || installed !== s.codexVersion) {
-      throw new Error(t().sandbox.codexVerifyFailed(s.codexVersion, installed ?? (verify.stdout.trim() || verify.stderr.trim())));
+      throw new Error(
+        t().sandbox.codexVerifyFailed(s.codexVersion, installed ?? (verify.stdout.trim() || verify.stderr.trim())),
+      );
     }
     await this.#linkCodexOnPath();
     return { version: s.codexVersion, installed: true };
@@ -288,8 +320,14 @@ export class SandboxContainer {
    * lives in the container layer and is redone on every start; a failure is logged.
    */
   async #linkCodexOnPath(): Promise<void> {
-    const link = await this.execInSandbox(["ln", "-sfn", this.#cfg.sandbox.codexBin, CODEX_PATH_LINK], { user: "root", timeoutMs: 15_000 });
-    if (link.code !== 0) this.#log.warn("could not put the pinned codex on PATH", { error: (link.stderr || link.stdout).trim().slice(0, 200) });
+    const link = await this.execInSandbox(["ln", "-sfn", this.#cfg.sandbox.codexBin, CODEX_PATH_LINK], {
+      user: "root",
+      timeoutMs: 15_000,
+    });
+    if (link.code !== 0)
+      this.#log.warn("could not put the pinned codex on PATH", {
+        error: (link.stderr || link.stdout).trim().slice(0, 200),
+      });
   }
 
   /**
@@ -315,7 +353,10 @@ export class SandboxContainer {
     // cannot create a missing parent, so on a fresh sandbox the write would
     // otherwise fail and take the whole startup path down with it.
     const documentSkill = async () => {
-      const skillDirs = [`${s.containerCodexHome}/${DOCUMENT_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}`];
+      const skillDirs = [
+        `${s.containerCodexHome}/${DOCUMENT_SKILL_DIR}`,
+        `${this.#cfg.claudeCode.configDir}/${DOCUMENT_SKILL_DIR}`,
+      ];
       const mkdir = await this.execInSandbox(["mkdir", "-p", ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) {
         // A missing skill must never block the sandbox: the agent can still be
@@ -345,8 +386,14 @@ export class SandboxContainer {
     // slow node, so it runs detached in the sandbox (one at a time, see the CLI) and this returns at once.
     if (this.#cfg.share) {
       const cli = `${s.containerCodexHome}/${SHARE_TOOL_DIR}/pa-share.py`;
-      void this.execInSandbox(["bash", "-c", 'nohup python3 "$1" cover --missing >/tmp/pa-share-cover.log 2>&1 </dev/null &', "covers", cli], { timeoutMs: 15_000 })
-        .then((r) => { if (r.code !== 0) this.#log.warn("sharepage covers not started", { error: (r.stderr || r.stdout).trim().slice(0, 200) }); })
+      void this.execInSandbox(
+        ["bash", "-c", 'nohup python3 "$1" cover --missing >/tmp/pa-share-cover.log 2>&1 </dev/null &', "covers", cli],
+        { timeoutMs: 15_000 },
+      )
+        .then((r) => {
+          if (r.code !== 0)
+            this.#log.warn("sharepage covers not started", { error: (r.stderr || r.stdout).trim().slice(0, 200) });
+        })
         .catch((err: unknown) => this.#log.warn("sharepage covers not started", { error: String(err).slice(0, 200) }));
     }
   }
@@ -362,15 +409,22 @@ export class SandboxContainer {
   async seedMail(): Promise<void> {
     const s = this.#cfg.sandbox;
     const toolDir = `${s.containerCodexHome}/${MAIL_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${MAIL_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${MAIL_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${MAIL_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${MAIL_SKILL_DIR}`,
+    ];
     try {
       const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
       await this.writeFileInSandbox(`${toolDir}/mail-ro`, MAIL_RO_SH);
       await this.writeFileInSandbox(`${toolDir}/setup_accounts.py`, MAIL_SETUP_PY);
-      await this.execInSandbox(["chmod", "755", `${toolDir}/mail-ro`, `${toolDir}/setup_accounts.py`], { timeoutMs: 15_000 });
+      await this.execInSandbox(["chmod", "755", `${toolDir}/mail-ro`, `${toolDir}/setup_accounts.py`], {
+        timeoutMs: 15_000,
+      });
       for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, MAIL_SKILL_MD);
-      const install = await this.execInSandbox(["sh", "-c", MAIL_INSTALL_SH, "mail-install", toolDir], { timeoutMs: 600_000 });
+      const install = await this.execInSandbox(["sh", "-c", MAIL_INSTALL_SH, "mail-install", toolDir], {
+        timeoutMs: 600_000,
+      });
       if (install.code !== 0) throw new Error(`install: ${(install.stderr || install.stdout).trim().slice(0, 200)}`);
       const links = MAIL_BINARIES.map((b) => `ln -sfn ${toolDir}/bin/${b.name} /usr/local/bin/${b.name}`).join(" && ");
       const link = await this.execInSandbox(["sh", "-c", links], { user: "root", timeoutMs: 15_000 });
@@ -391,11 +445,19 @@ export class SandboxContainer {
     const share = this.#cfg.share;
     if (!share) return;
     const toolDir = `${s.containerCodexHome}/${SHARE_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${SHARE_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${SHARE_SKILL_DIR}`];
-    const legacy = [`${s.containerCodexHome}/${LEGACY_SHARE_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${LEGACY_SHARE_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${SHARE_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${SHARE_SKILL_DIR}`,
+    ];
+    const legacy = [
+      `${s.containerCodexHome}/${LEGACY_SHARE_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${LEGACY_SHARE_SKILL_DIR}`,
+    ];
     try {
       await this.execInSandbox(["rm", "-rf", ...legacy], { timeoutMs: 15_000 });
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], { timeoutMs: 15_000 });
+      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], {
+        timeoutMs: 15_000,
+      });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
       await this.writeFileInSandbox(`${toolDir}/pa-share.py`, SHARE_CLI_PY);
       await this.writeFileInSandbox(`${toolDir}/sharepage-sdk.js`, SHAREPAGE_SDK_JS);
@@ -404,7 +466,8 @@ export class SandboxContainer {
       await this.execInSandbox(["chmod", "600", `${toolDir}/config.json`], { timeoutMs: 15_000 });
       for (const dir of skillDirs) {
         await this.writeFileInSandbox(`${dir}/SKILL.md`, SHARE_SKILL_MD);
-        for (const [name, text] of Object.entries(SHARE_REFERENCES)) await this.writeFileInSandbox(`${dir}/references/${name}`, text);
+        for (const [name, text] of Object.entries(SHARE_REFERENCES))
+          await this.writeFileInSandbox(`${dir}/references/${name}`, text);
       }
     } catch (err) {
       this.#log.warn("could not seed the sandbox share skill", { error: String(err).slice(0, 200) });
@@ -421,7 +484,10 @@ export class SandboxContainer {
     const share = this.#cfg.share;
     if (!share) return;
     const toolDir = `${s.containerCodexHome}/${WIDGET_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${WIDGET_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${WIDGET_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${WIDGET_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${WIDGET_SKILL_DIR}`,
+    ];
     try {
       const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
@@ -442,7 +508,10 @@ export class SandboxContainer {
   async seedGraphic(): Promise<void> {
     const s = this.#cfg.sandbox;
     const toolDir = `${s.containerCodexHome}/${GRAPHIC_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${GRAPHIC_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${GRAPHIC_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${GRAPHIC_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${GRAPHIC_SKILL_DIR}`,
+    ];
     try {
       const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
@@ -461,7 +530,10 @@ export class SandboxContainer {
   async seedMarket(): Promise<void> {
     const s = this.#cfg.sandbox;
     const toolDir = `${s.containerCodexHome}/${MARKET_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${MARKET_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${MARKET_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${MARKET_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${MARKET_SKILL_DIR}`,
+    ];
     try {
       const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
@@ -489,13 +561,17 @@ export class SandboxContainer {
     if (!this.#cfg.taskKb) return;
     const s = this.#cfg.sandbox;
     const toolDir = `${s.containerCodexHome}/${TASK_KB_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${TASK_KB_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${TASK_KB_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${TASK_KB_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${TASK_KB_SKILL_DIR}`,
+    ];
     try {
       const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs], { timeoutMs: 15_000 });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
       await this.writeFileInSandbox(`${toolDir}/pa-kb.py`, TASK_KB_CLI_PY);
       await this.writeFileInSandbox(`${toolDir}/config.json`, JSON.stringify({ url: this.#cfg.taskKb.url }));
-      for (const dir of skillDirs) await this.writeFileInSandbox(`${dir}/SKILL.md`, taskKbSkillMd(`${toolDir}/pa-kb.py`));
+      for (const dir of skillDirs)
+        await this.writeFileInSandbox(`${dir}/SKILL.md`, taskKbSkillMd(`${toolDir}/pa-kb.py`));
     } catch (err) {
       this.#log.warn("could not seed the sandbox knowledge-base skill", { error: String(err).slice(0, 200) });
     }
@@ -508,14 +584,20 @@ export class SandboxContainer {
   async seedPhoto(): Promise<void> {
     const s = this.#cfg.sandbox;
     const toolDir = `${s.containerCodexHome}/${PHOTO_TOOL_DIR}`;
-    const skillDirs = [`${s.containerCodexHome}/${PHOTO_SKILL_DIR}`, `${this.#cfg.claudeCode.configDir}/${PHOTO_SKILL_DIR}`];
+    const skillDirs = [
+      `${s.containerCodexHome}/${PHOTO_SKILL_DIR}`,
+      `${this.#cfg.claudeCode.configDir}/${PHOTO_SKILL_DIR}`,
+    ];
     try {
-      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], { timeoutMs: 15_000 });
+      const mkdir = await this.execInSandbox(["mkdir", "-p", toolDir, ...skillDirs.map((dir) => `${dir}/references`)], {
+        timeoutMs: 15_000,
+      });
       if (mkdir.code !== 0) throw new Error((mkdir.stderr || mkdir.stdout).trim().slice(0, 200));
       await this.writeFileInSandbox(`${toolDir}/pa-photo.py`, PHOTO_CLI_PY);
       for (const dir of skillDirs) {
         await this.writeFileInSandbox(`${dir}/SKILL.md`, PHOTO_SKILL_MD);
-        for (const [name, text] of Object.entries(PHOTO_REFERENCES)) await this.writeFileInSandbox(`${dir}/references/${name}`, text);
+        for (const [name, text] of Object.entries(PHOTO_REFERENCES))
+          await this.writeFileInSandbox(`${dir}/references/${name}`, text);
       }
     } catch (err) {
       this.#log.warn("could not seed the sandbox photo skill", { error: String(err).slice(0, 200) });
@@ -554,8 +636,12 @@ try:
 finally:
     if os.path.exists(temporary): os.unlink(temporary)
 `;
-    const result = await this.execInSandbox(["python3", "-c", script, CODEX_ISOLATION_MARKER, codexRequirementsToml(this.#cfg)], { user: "root" });
-    if (result.code !== 0) throw new Error(`Cannot enforce sandbox Codex MCP isolation: ${result.stderr.trim() || result.stdout.trim()}`);
+    const result = await this.execInSandbox(
+      ["python3", "-c", script, CODEX_ISOLATION_MARKER, codexRequirementsToml(this.#cfg)],
+      { user: "root" },
+    );
+    if (result.code !== 0)
+      throw new Error(`Cannot enforce sandbox Codex MCP isolation: ${result.stderr.trim() || result.stdout.trim()}`);
   }
 
   /**
@@ -573,7 +659,17 @@ finally:
   codexAppServerArgv(extraConfig: string[] = []): string[] {
     const s = this.#cfg.sandbox;
     // The agent's clock ("today", `date`) is the deployment's zone, not the image's TZ.
-    return ["env", `CODEX_HOME=${s.containerCodexHome}`, `TZ=${this.#cfg.browser.timezone}`, s.codexBin, "app-server", "--listen", "stdio://", ...extraConfig, ...CODEX_ISOLATION_OVERRIDES];
+    return [
+      "env",
+      `CODEX_HOME=${s.containerCodexHome}`,
+      `TZ=${this.#cfg.browser.timezone}`,
+      s.codexBin,
+      "app-server",
+      "--listen",
+      "stdio://",
+      ...extraConfig,
+      ...CODEX_ISOLATION_OVERRIDES,
+    ];
   }
 
   /**
@@ -584,7 +680,10 @@ finally:
     const bridge = appServerBridgePaths(this.#cfg.sandbox.containerCodexHome);
     await this.execInSandbox(["mkdir", "-p", path.posix.dirname(bridge.script)], { timeoutMs: 30_000 });
     await this.writeFileInSandbox(bridge.script, APP_SERVER_BRIDGE_JS);
-    const res = await this.execDetached(["node", bridge.script, "serve", bridge.socket, key, "--", ...this.codexAppServerArgv(extraConfig)], { env: secretEnv });
+    const res = await this.execDetached(
+      ["node", bridge.script, "serve", bridge.socket, key, "--", ...this.codexAppServerArgv(extraConfig)],
+      { env: secretEnv },
+    );
     if (res.code !== 0) throw new Error(`failed to start the codex bridge: ${res.stderr.trim()}`);
   }
 
@@ -606,7 +705,10 @@ finally:
     const probe = await this.execInSandbox([c.bin, "--version"], { user, timeoutMs: 30_000 });
     if (probe.code !== 0 || !probe.stdout.startsWith(`${c.version} `)) {
       this.#log.warn("installing pinned sandbox claude code cli", { wanted: c.version, prefix: c.prefix });
-      const install = await this.execInSandbox(["npm", "install", "--prefix", c.prefix, "--no-audit", "--no-fund", `@anthropic-ai/claude-code@${c.version}`], { user, timeoutMs: 600_000 });
+      const install = await this.execInSandbox(
+        ["npm", "install", "--prefix", c.prefix, "--no-audit", "--no-fund", `@anthropic-ai/claude-code@${c.version}`],
+        { user, timeoutMs: 600_000 },
+      );
       if (install.code !== 0) {
         throw new Error(t().sandbox.claudeInstallFailed(c.version, install.stderr.trim() || install.stdout.trim()));
       }
@@ -616,14 +718,28 @@ finally:
       }
     }
     const memory = claudeCodeUserMemory(this.#cfg.sandbox.containerWorkspaceDir, this.#cfg.sandbox.containerCodexHome);
-    const seeded = await this.execInSandbox(["sh", "-c", 'mkdir -p "$1" && cat > "$1/CLAUDE.md"', "sh", c.configDir], { user, stdin: memory, timeoutMs: 30_000 });
+    const seeded = await this.execInSandbox(["sh", "-c", 'mkdir -p "$1" && cat > "$1/CLAUDE.md"', "sh", c.configDir], {
+      user,
+      stdin: memory,
+      timeoutMs: 30_000,
+    });
     if (seeded.code !== 0) throw new Error(t().sandbox.claudeConfigFailed(seeded.stderr.trim()));
   }
 
   /** Whether the Claude Code session file for this UUID has been written yet. */
   async claudeSessionExists(sessionId: string): Promise<boolean> {
     if (!/^[0-9a-f-]{36}$/.test(sessionId)) return false;
-    const res = await this.execInSandbox(["find", path.posix.join(this.#cfg.claudeCode.configDir, "projects"), "-maxdepth", "2", "-name", `${sessionId}.jsonl`], { timeoutMs: 30_000 });
+    const res = await this.execInSandbox(
+      [
+        "find",
+        path.posix.join(this.#cfg.claudeCode.configDir, "projects"),
+        "-maxdepth",
+        "2",
+        "-name",
+        `${sessionId}.jsonl`,
+      ],
+      { timeoutMs: 30_000 },
+    );
     return res.code === 0 && res.stdout.trim().length > 0;
   }
 
@@ -637,13 +753,17 @@ finally:
   spawnClaude(args: string[], secretEnv: Record<string, string>): ChildProcess {
     return this.spawnInSandbox({
       argv: [
-        "env", `CLAUDE_CONFIG_DIR=${this.#cfg.claudeCode.configDir}`, "DISABLE_AUTOUPDATER=1", `TZ=${this.#cfg.browser.timezone}`,
+        "env",
+        `CLAUDE_CONFIG_DIR=${this.#cfg.claudeCode.configDir}`,
+        "DISABLE_AUTOUPDATER=1",
+        `TZ=${this.#cfg.browser.timezone}`,
         // A browser hand-over waits up to 30 minutes for the person inside one tool call.
         `MCP_TOOL_TIMEOUT=${TAB_TOOL_TIMEOUT_SEC * 1000}`,
         // Every MCP tool loaded up front, as Codex has them: with tool search the CLI listed them by name only, and
         // the agent rarely looked them up (it guessed the home town instead of reading pa_kb).
         "ENABLE_TOOL_SEARCH=false",
-        this.#cfg.claudeCode.bin, ...args,
+        this.#cfg.claudeCode.bin,
+        ...args,
       ],
       workdir: this.#cfg.sandbox.containerWorkspaceDir,
       env: secretEnv,
@@ -655,12 +775,27 @@ finally:
    * travel to the node separately from argv and never appear in a process listing.
    */
   spawnInSandbox(req: { argv: string[]; user?: string; workdir?: string; env?: Record<string, string> }): ChildProcess {
-    return this.#node.spawn(this.name, { argv: req.argv, user: req.user ?? this.#cfg.sandbox.containerUser, ...(req.workdir ? { workdir: req.workdir } : {}), env: req.env ?? {} });
+    return this.#node.spawn(this.name, {
+      argv: req.argv,
+      user: req.user ?? this.#cfg.sandbox.containerUser,
+      ...(req.workdir ? { workdir: req.workdir } : {}),
+      env: req.env ?? {},
+    });
   }
 
   /** Start a long-running sandbox process detached from this control plane (fixed argv). */
-  async execDetached(argv: string[], opts: { user?: string; env?: Record<string, string> } = {}): Promise<DockerRunResult> {
-    return await this.#node.exec(this.name, { argv, user: opts.user ?? this.#cfg.sandbox.containerUser, env: opts.env ?? {}, detached: true }).catch(failed);
+  async execDetached(
+    argv: string[],
+    opts: { user?: string; env?: Record<string, string> } = {},
+  ): Promise<DockerRunResult> {
+    return await this.#node
+      .exec(this.name, {
+        argv,
+        user: opts.user ?? this.#cfg.sandbox.containerUser,
+        env: opts.env ?? {},
+        detached: true,
+      })
+      .catch(failed);
   }
 
   /**
@@ -715,8 +850,14 @@ if attached python-server; then
     fi
   fi
 fi`;
-    const res = await this.execInSandbox(["sh", "-c", script, "sh", this.#cfg.sandbox.containerUser], { timeoutMs: 120_000, user: "root" });
-    return res.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+    const res = await this.execInSandbox(["sh", "-c", script, "sh", this.#cfg.sandbox.containerUser], {
+      timeoutMs: 120_000,
+      user: "root",
+    });
+    return res.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
   }
 
   /**
@@ -727,11 +868,20 @@ fi`;
    * (deleting a running browser's files hangs it). Returns the browser and the
    * library directory it needs, or null on another CPU architecture.
    */
-  async ensureBrowserBuild(build: { packages: Array<{ url: string; sha256: string }>; arch: string }): Promise<{ binary: string; libraryPath: string } | null> {
-    if (!build.packages.length || build.packages.some((p) => !/^[a-f0-9]{64}$/.test(p.sha256) || !/^https:\/\//.test(p.url))) {
+  async ensureBrowserBuild(build: {
+    packages: Array<{ url: string; sha256: string }>;
+    arch: string;
+  }): Promise<{ binary: string; libraryPath: string } | null> {
+    if (
+      !build.packages.length ||
+      build.packages.some((p) => !/^[a-f0-9]{64}$/.test(p.sha256) || !/^https:\/\//.test(p.url))
+    ) {
       throw new Error("Invalid browser build package list");
     }
-    const id = createHash("sha256").update(build.packages.map((p) => p.sha256).join(",")).digest("hex").slice(0, 12);
+    const id = createHash("sha256")
+      .update(build.packages.map((p) => p.sha256).join(","))
+      .digest("hex")
+      .slice(0, 12);
     const dir = path.posix.join(this.#cfg.browser.toolDir, `chromium-${id}`);
     const script = `set -eu
 arch=$1 dir=$2; shift 2
@@ -759,9 +909,13 @@ find "$(dirname "$dir")" -maxdepth 1 -name "chromium-*.*" -mmin +60 -exec rm -rf
 LD_LIBRARY_PATH="$dir/root/usr/lib/aarch64-linux-gnu" "$dir/root/usr/lib/chromium/chromium" --version >/dev/null
 echo "$dir"`;
     const args = build.packages.flatMap((p) => [p.url, p.sha256]);
-    const res = await this.execInSandbox(["sh", "-c", script, "sh", build.arch, dir, ...args], { user: "root", timeoutMs: 600_000 });
+    const res = await this.execInSandbox(["sh", "-c", script, "sh", build.arch, dir, ...args], {
+      user: "root",
+      timeoutMs: 600_000,
+    });
     const out = res.stdout.trim().split("\n").pop() ?? "";
-    if (res.code !== 0 || !out) throw new Error(`Cannot install the browser build: ${(res.stderr || res.stdout).trim().slice(0, 300)}`);
+    if (res.code !== 0 || !out)
+      throw new Error(`Cannot install the browser build: ${(res.stderr || res.stdout).trim().slice(0, 300)}`);
     if (out === "other-arch") return null;
     return { binary: `${out}/root/usr/lib/chromium/chromium`, libraryPath: `${out}/root/usr/lib/aarch64-linux-gnu` };
   }
@@ -797,7 +951,12 @@ echo "$dir"`;
     const read = await this.execInSandbox(["cat", file], { user: "root", timeoutMs: 20_000 });
     if (read.code === 0 && read.stdout === body) return false;
     const write = await this.execInSandbox(
-      ["python3", "-c", "import os,sys; p=sys.argv[1]; os.makedirs(os.path.dirname(p), exist_ok=True); t=p+'.pa-tmp'; open(t,'w').write(sys.stdin.read()); os.chmod(t,0o644); os.replace(t,p)", file],
+      [
+        "python3",
+        "-c",
+        "import os,sys; p=sys.argv[1]; os.makedirs(os.path.dirname(p), exist_ok=True); t=p+'.pa-tmp'; open(t,'w').write(sys.stdin.read()); os.chmod(t,0o644); os.replace(t,p)",
+        file,
+      ],
       { user: "root", stdin: body, timeoutMs: 20_000 },
     );
     if (write.code !== 0) throw new Error(`browser cookie policy not written: ${write.stderr.trim()}`);
@@ -830,7 +989,13 @@ echo "$dir"`;
     if (patched === null) throw new Error(`${file} is not the version the patch knows`);
     if (patched === read.stdout) return false;
     const write = await this.execInSandbox(
-      ["python3", "-c", "import os,sys; p=sys.argv[1]; t=p+'.pa-tmp'; open(t,'wb').write(sys.stdin.buffer.read()); os.chmod(t,int(sys.argv[2],8)); os.replace(t,p)", file, mode.toString(8)],
+      [
+        "python3",
+        "-c",
+        "import os,sys; p=sys.argv[1]; t=p+'.pa-tmp'; open(t,'wb').write(sys.stdin.buffer.read()); os.chmod(t,int(sys.argv[2],8)); os.replace(t,p)",
+        file,
+        mode.toString(8),
+      ],
       { user: "root", stdin: patched, timeoutMs: 20_000 },
     );
     if (write.code !== 0) throw new Error(`${file} not patched: ${write.stderr.trim()}`);
@@ -840,7 +1005,11 @@ echo "$dir"`;
   async alignBrowserIdentity(
     timezone: string,
     build: { binary: string; libraryPath: string } | null = null,
-    backupPath = path.posix.join(this.#cfg.sandbox.containerCodexHome, "pa-browser", "profile-before-browser-change.tgz"),
+    backupPath = path.posix.join(
+      this.#cfg.sandbox.containerCodexHome,
+      "pa-browser",
+      "profile-before-browser-change.tgz",
+    ),
   ): Promise<boolean> {
     const script = `
 import json, os, shlex, signal, socket, sys, tarfile
@@ -960,8 +1129,12 @@ if moving and not os.path.exists(backup):
 for pid in stale: os.kill(pid, signal.SIGTERM)
 print('restarted' if stale else 'same')
 `;
-    const result = await this.execInSandbox(["python3", "-c", script, timezone, build?.binary ?? IMAGE_BROWSER, build?.libraryPath ?? "", backupPath], { user: "root", timeoutMs: 120_000 });
-    if (result.code !== 0) throw new Error(`Cannot align the sandbox browser: ${result.stderr.trim() || result.stdout.trim()}`);
+    const result = await this.execInSandbox(
+      ["python3", "-c", script, timezone, build?.binary ?? IMAGE_BROWSER, build?.libraryPath ?? "", backupPath],
+      { user: "root", timeoutMs: 120_000 },
+    );
+    if (result.code !== 0)
+      throw new Error(`Cannot align the sandbox browser: ${result.stderr.trim() || result.stdout.trim()}`);
     return result.stdout.trim() === "restarted";
   }
 
@@ -969,7 +1142,11 @@ print('restarted' if stale else 'same')
     argv: string[],
     opts: { timeoutMs?: number; user?: string; stdin?: string } = {},
   ): Promise<DockerRunResult> {
-    const req: ExecRequest = { argv, user: opts.user ?? this.#cfg.sandbox.containerUser, timeoutMs: opts.timeoutMs ?? 60_000 };
+    const req: ExecRequest = {
+      argv,
+      user: opts.user ?? this.#cfg.sandbox.containerUser,
+      timeoutMs: opts.timeoutMs ?? 60_000,
+    };
     if (opts.stdin !== undefined) req.stdin = opts.stdin;
     return await this.#node.exec(this.name, req).catch(failed);
   }

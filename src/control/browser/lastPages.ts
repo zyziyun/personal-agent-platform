@@ -35,7 +35,12 @@ export class LastPages {
       const before = this.get(key);
       const keepShot = !shot && before?.shot && before.url === page.url;
       if (!shot && !keepShot) fs.rmSync(path.join(this.#dir, `${key}.jpg`), { force: true });
-      const record: LastPage = { url: page.url, title: page.title.slice(0, 300), at: Date.now(), shot: Boolean(shot) || Boolean(keepShot) };
+      const record: LastPage = {
+        url: page.url,
+        title: page.title.slice(0, 300),
+        at: Date.now(),
+        shot: Boolean(shot) || Boolean(keepShot),
+      };
       fs.writeFileSync(path.join(this.#dir, `${key}.json`), JSON.stringify(record), { mode: 0o600 });
       this.#trim();
     } catch {
@@ -65,7 +70,9 @@ export class LastPages {
   #trim(): void {
     const records = fs.readdirSync(this.#dir).filter((f) => f.endsWith(".json"));
     if (records.length <= KEEP) return;
-    const aged = records.map((f) => ({ f, at: fs.statSync(path.join(this.#dir, f)).mtimeMs })).sort((a, b) => a.at - b.at);
+    const aged = records
+      .map((f) => ({ f, at: fs.statSync(path.join(this.#dir, f)).mtimeMs }))
+      .sort((a, b) => a.at - b.at);
     for (const { f } of aged.slice(0, records.length - KEEP)) {
       const key = f.slice(0, -5);
       fs.rmSync(path.join(this.#dir, `${key}.json`), { force: true });

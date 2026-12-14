@@ -175,11 +175,16 @@ test.describe("attachment upload", () => {
       expect(body.path, "attachments land in the fixed uploads dir").toContain("/home/gem/workspace/uploads/");
 
       // A visible chip appears with the file name, and the send button is enabled.
-      await expect(page.locator(".composer .chip", { hasText: "pa-e2e-synthetic.txt" })).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator(".composer .chip", { hasText: "pa-e2e-synthetic.txt" })).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(page.getByRole("button", { name: /发送/ })).toBeEnabled();
 
       // The chip can be removed before sending.
-      await page.locator(".composer .chip", { hasText: "pa-e2e-synthetic.txt" }).getByRole("button", { name: "移除附件" }).click();
+      await page
+        .locator(".composer .chip", { hasText: "pa-e2e-synthetic.txt" })
+        .getByRole("button", { name: "移除附件" })
+        .click();
       await expect(page.locator(".composer .chip", { hasText: "pa-e2e-synthetic.txt" })).toHaveCount(0);
     } finally {
       // The chip was removed, but the file still exists in the sandbox.
@@ -224,7 +229,10 @@ test.describe("attachment upload", () => {
     const uploaded: string[] = [];
     try {
       await newConversation(page, created);
-      const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100ffff03000006000557bfabd40000000049454e44ae426082", "hex");
+      const png = Buffer.from(
+        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100ffff03000006000557bfabd40000000049454e44ae426082",
+        "hex",
+      );
 
       const uploadPromise = page.waitForResponse((r) => r.url().includes("/api/sandbox/upload"));
       await page.getByTestId("attachment-input").setInputFiles({

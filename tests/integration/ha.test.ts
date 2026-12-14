@@ -27,9 +27,24 @@ it("offers Home Assistant to the listed accounts only, the owner included only i
   const saved = process.env.HA_MCP_TOKEN;
   delete process.env.HA_MCP_TOKEN;
   const backendUrl = `http://127.0.0.1:${(backend.address() as any).port}/api/mcp`;
-  const cfg = { ...h.ctx.cfg, memberModelPort: 0, haMcp: { backendUrl, secretsFile: keyFile, accounts: ["beth"], cameras: {} } };
+  const cfg = {
+    ...h.ctx.cfg,
+    memberModelPort: 0,
+    haMcp: { backendUrl, secretsFile: keyFile, accounts: ["beth"], cameras: {} },
+  };
   const ha = new HaGateway({ cfg, log: h.ctx.log, port: 0, usernameOf: (id) => USERS[id] ?? null });
-  const gateway = new MemberModelGateway(cfg, h.ctx.log, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ha);
+  const gateway = new MemberModelGateway(
+    cfg,
+    h.ctx.log,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    ha,
+  );
   await gateway.start();
   try {
     const owner = Object.assign(cfg, { runtimeUserId: "owner_1", dataDir: path.join(h.dataDir, "owner-runtime") });
@@ -49,9 +64,15 @@ it("offers Home Assistant to the listed accounts only, the owner included only i
     expect(codexRequirementsToml(gadget)).toContain(`[mcp_servers.pa_ha.identity]\nurl = "${gadget.ha!.url}"\n`);
     expect(codexRequirementsToml(other)).not.toContain("pa_ha");
 
-    const local = (url: string) => url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
+    const local = (url: string) =>
+      url.replace(/^http:\/\/host\.docker\.internal:0/, `http://127.0.0.1:${gateway.port}`);
     const call = { jsonrpc: "2.0", id: 3, method: "tools/list" };
-    const rpc = (url: string) => fetch(local(url), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(call) });
+    const rpc = (url: string) =>
+      fetch(local(url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(call),
+      });
     expect((await rpc(gadget.ha!.url.replace(/[a-f0-9]{64}/, "f".repeat(64)))).status).toBe(403);
     // The knowledge base's path never reaches Home Assistant, nor the other way round.
     expect((await rpc(gadget.ha!.url.replace("/ha/", "/kb/"))).status).toBe(403);

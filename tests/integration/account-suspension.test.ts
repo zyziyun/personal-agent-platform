@@ -6,25 +6,44 @@ import { suspensionKey } from "../../src/control/auth/suspension.js";
 let h: TestHarness;
 let userId: string;
 const json = { "content-type": "application/json" };
-const signIn = () => h.request("/api/auth/login", { method: "POST", headers: json, body: JSON.stringify({ username: "stopped", password: "member-password-123" }) });
+const signIn = () =>
+  h.request("/api/auth/login", {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ username: "stopped", password: "member-password-123" }),
+  });
 beforeAll(async () => {
   h = await startHarness();
   userId = (await createMember(h.ctx.db, "stopped", "member-password-123")).id;
 });
-afterAll(async () => { await h?.shutdown(); });
+afterAll(async () => {
+  await h?.shutdown();
+});
 
 it("signs a suspended account out and answers its sign-in with the account notice", async () => {
   const ok = await signIn();
   expect(ok.status).toBe(200);
-  const cookie = ok.headers.getSetCookie().map(s => s.split(";")[0]).join("; ");
+  const cookie = ok.headers
+    .getSetCookie()
+    .map((s) => s.split(";")[0])
+    .join("; ");
   h.ctx.db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run(suspensionKey(userId), String(Date.now()));
-  expect(await (await h.request("/api/auth/session", { headers: { cookie } })).json()).toMatchObject({ authenticated: false });
+  expect(await (await h.request("/api/auth/session", { headers: { cookie } })).json()).toMatchObject({
+    authenticated: false,
+  });
   expect((await h.request("/api/tasks", { headers: { cookie } })).status).toBe(401);
   const refused = await signIn();
   expect(refused.status).toBe(403);
   expect(refused.headers.getSetCookie().join(";")).not.toContain("pa_session=");
-  expect(await refused.json()).toMatchObject({ error: "account_suspended", message: expect.stringContaining("feedback@personalagent.example") });
+  expect(await refused.json()).toMatchObject({
+    error: "account_suspended",
+    message: expect.stringContaining("feedback@personalagent.example"),
+  });
   // A wrong password still says only that, so the notice does not confirm which accounts exist.
-  const wrong = await h.request("/api/auth/login", { method: "POST", headers: json, body: JSON.stringify({ username: "stopped", password: "not-the-password-1" }) });
+  const wrong = await h.request("/api/auth/login", {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ username: "stopped", password: "not-the-password-1" }),
+  });
   expect(wrong.status).toBe(401);
 });

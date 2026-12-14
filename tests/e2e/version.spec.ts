@@ -8,7 +8,9 @@ test("tells the person when the console and the service versions do not fit", as
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   // A service that has moved past the API this console is written against.
-  await page.route("**/api/version", (r) => r.fulfill({ json: { component: "control", version: "9.0.0", api: API_VERSION + 2, apiMin: API_VERSION + 1 } }));
+  await page.route("**/api/version", (r) =>
+    r.fulfill({ json: { component: "control", version: "9.0.0", api: API_VERSION + 2, apiMin: API_VERSION + 1 } }),
+  );
   await page.goto("/");
   const banner = page.locator(".version-banner");
   await expect(banner).toBeVisible();
@@ -24,7 +26,13 @@ test("says nothing when they fit, or when the service is too old to tell", async
   await mockConsole(page, { conversations: [] });
   await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
   let asked = false;
-  await page.route("**/api/version", (r) => ((asked = true), r.fulfill({ json: { component: "control", version: "0.2.0", api: API_VERSION, apiMin: 1 } })));
+  await page.route(
+    "**/api/version",
+    (r) => (
+      (asked = true),
+      r.fulfill({ json: { component: "control", version: "0.2.0", api: API_VERSION, apiMin: 1 } })
+    ),
+  );
   await page.goto("/");
   await expect(page.locator(".main")).toBeVisible();
   await expect.poll(() => asked).toBe(true);

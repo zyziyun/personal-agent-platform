@@ -17,18 +17,27 @@ async function setup(page: Page) {
   await page.route("**/api/**", (r) => (net.down ? r.abort("internetdisconnected") : r.fallback()));
   await page.goto("/");
   await expect(inbox(page)).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => Boolean(navigator.serviceWorker.controller && (await caches.match("/"))))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(async () => Boolean(navigator.serviceWorker.controller && (await caches.match("/")))))
+    .toBe(true);
   return net;
 }
 
 /** Puts an older deploy of the console (the same page, marked) where the worker opens it from. */
-const saveOlderPage = (page: Page) => page.evaluate(async () => {
-  const html = (await (await fetch("/", { cache: "no-store" })).text()).replace("<html", '<html data-deploy="old"');
-  await (await caches.open("pa-console-v3")).put("/", new Response(html, { headers: { "content-type": "text/html" } }));
-});
-const savedIsOlder = (page: Page) => page.evaluate(async () => (await (await caches.match("/"))!.text()).includes('data-deploy="old"'));
+const saveOlderPage = (page: Page) =>
+  page.evaluate(async () => {
+    const html = (await (await fetch("/", { cache: "no-store" })).text()).replace("<html", '<html data-deploy="old"');
+    await (
+      await caches.open("pa-console-v3")
+    ).put("/", new Response(html, { headers: { "content-type": "text/html" } }));
+  });
+const savedIsOlder = (page: Page) =>
+  page.evaluate(async () => (await (await caches.match("/"))!.text()).includes('data-deploy="old"'));
 
-test("opens from the saved console at once, keeps the deployed one for next time, and opens offline", async ({ page, context }) => {
+test("opens from the saved console at once, keeps the deployed one for next time, and opens offline", async ({
+  page,
+  context,
+}) => {
   const net = await setup(page);
   // An older deploy saved: it opens without waiting on the server, which replaces the copy behind it.
   await saveOlderPage(page);
@@ -68,7 +77,9 @@ test("a saved console the service has moved past is dropped for the deployed one
   await setup(page);
   await saveOlderPage(page);
   // The service no longer speaks this console's API: the saved page cannot be used.
-  await page.route("**/api/version", (r) => r.fulfill({ json: { component: "control", version: "9.0.0", api: API_VERSION + 2, apiMin: API_VERSION + 1 } }));
+  await page.route("**/api/version", (r) =>
+    r.fulfill({ json: { component: "control", version: "9.0.0", api: API_VERSION + 2, apiMin: API_VERSION + 1 } }),
+  );
   await page.reload();
   // Dropped and loaded from the server; this test's deployed page is just as old, so it then says so instead of reloading on.
   await expect(page.locator(".version-banner")).toContainText("需要更新界面");
@@ -80,10 +91,17 @@ test("a saved page whose build is gone is replaced and reloaded by itself", asyn
   // An older deploy saved, whose stylesheet the server no longer has: it answers with the sheet that
   // hides the page and asks to reload (src/ui/edge.mjs), which reloading alone would show again.
   await page.evaluate(async () => {
-    const html = (await (await fetch("/", { cache: "no-store" })).text()).replace("<html", '<html data-deploy="old"').replace(/\/assets\/index-[^"]+\.css/, "/assets/index-GONE.css");
+    const html = (await (await fetch("/", { cache: "no-store" })).text())
+      .replace("<html", '<html data-deploy="old"')
+      .replace(/\/assets\/index-[^"]+\.css/, "/assets/index-GONE.css");
     const cache = await caches.open("pa-console-v3");
     await cache.put("/", new Response(html, { headers: { "content-type": "text/html" } }));
-    await cache.put("/assets/index-GONE.css", new Response("html { --pa-stale: 1; } body > * { display: none !important; }", { headers: { "content-type": "text/css" } }));
+    await cache.put(
+      "/assets/index-GONE.css",
+      new Response("html { --pa-stale: 1; } body > * { display: none !important; }", {
+        headers: { "content-type": "text/css" },
+      }),
+    );
   });
   await page.reload();
   await expect(page.locator("html")).not.toHaveAttribute("data-deploy", "old");
@@ -93,10 +111,15 @@ test("a saved page whose build is gone is replaced and reloaded by itself", asyn
 test("the start guard keeps the saved page current where the worker does not", async ({ page }) => {
   await setup(page);
   // The cache of an older worker that is still the active one (Safari kept it so, its page request pending for good).
-  const saved = () => page.evaluate(async () => (await (await (await caches.open("pa-console-v1")).match("/"))!.text()).includes('data-deploy="old"'));
+  const saved = () =>
+    page.evaluate(async () =>
+      (await (await (await caches.open("pa-console-v1")).match("/"))!.text()).includes('data-deploy="old"'),
+    );
   await page.evaluate(async () => {
     const html = (await (await fetch("/", { cache: "no-store" })).text()).replace("<html", '<html data-deploy="old"');
-    await (await caches.open("pa-console-v1")).put("/", new Response(html, { headers: { "content-type": "text/html" } }));
+    await (
+      await caches.open("pa-console-v1")
+    ).put("/", new Response(html, { headers: { "content-type": "text/html" } }));
   });
   expect(await saved()).toBe(true);
   await page.reload();

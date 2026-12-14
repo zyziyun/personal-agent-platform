@@ -49,7 +49,8 @@ export const vault = {
     title: "密码器",
     cardLabel: (site: string) => `登录 ${site}`,
     reasonBefore: "需要登录 ",
-    reasonAfter: "。在密码器里填一次，AI 只负责把它填进页面，看不到密码；这个网站用 Google 登录的话直接点「用 Google 登录」，不用填密码。",
+    reasonAfter:
+      "。在密码器里填一次，AI 只负责把它填进页面，看不到密码；这个网站用 Google 登录的话直接点「用 Google 登录」，不用填密码。",
     outcome: {
       google: "已告诉 AI 用 Google 登录，它会点页面上的 Google 按钮。",
       no_form: "页面上没找到账号密码输入框，AI 会先把登录表单打开。",

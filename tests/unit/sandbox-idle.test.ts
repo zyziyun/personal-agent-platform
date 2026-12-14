@@ -30,7 +30,10 @@ function setup(parked = false, doze: { coldMs?: number; parkBelowFreeBytes?: num
     cfg: { browser: { enabled: true }, sandbox: { autostart: true } },
     log: new Logger("error", undefined, false),
     agent: {
-      status: async () => ({ activeTurns: Array.from({ length: world.activeTurns }, () => ({})), queuedTurns: world.queuedTurns }),
+      status: async () => ({
+        activeTurns: Array.from({ length: world.activeTurns }, () => ({})),
+        queuedTurns: world.queuedTurns,
+      }),
       listPendingRequests: () => Array.from({ length: world.approvals }, () => ({})),
     },
     db: { prepare: () => ({ get: () => (world.activeTask ? { 1: 1 } : undefined) }) },
@@ -41,11 +44,18 @@ function setup(parked = false, doze: { coldMs?: number; parkBelowFreeBytes?: num
         world.onSleep();
         return { verdict: world.sleepVerdict };
       },
-      status: () => ({ state: world.sleepVerdict === "asleep" ? "asleep" : "awake", restorePending: world.restorePending }),
+      status: () => ({
+        state: world.sleepVerdict === "asleep" ? "asleep" : "awake",
+        restorePending: world.restorePending,
+      }),
       containerStopped: () => void world.container.push("stopped"),
       containerStarted: () => void world.container.push("started"),
     },
-    pa: { get: async () => ({ data: { sessions: Object.fromEntries(world.shell.map((status, i) => [`s${i}`, { status }])) } }) },
+    pa: {
+      get: async () => ({
+        data: { sessions: Object.fromEntries(world.shell.map((status, i) => [`s${i}`, { status }])) },
+      }),
+    },
     container: {
       execInSandbox: async (argv: string[]) => {
         world.calls.push(argv.join(" "));
@@ -122,11 +132,36 @@ describe("whole-container idle stop", () => {
   });
 
   it.each([
-    ["turns", (w: ReturnType<typeof setup>["world"]) => { w.activeTurns = 1; }],
-    ["queued turns", (w: ReturnType<typeof setup>["world"]) => { w.queuedTurns = 1; }],
-    ["approvals", (w: ReturnType<typeof setup>["world"]) => { w.approvals = 1; }],
-    ["planning tasks", (w: ReturnType<typeof setup>["world"]) => { w.activeTask = true; }],
-    ["browser leases", (w: ReturnType<typeof setup>["world"]) => { w.leases = { ...w.leases, viewers: 1 }; }],
+    [
+      "turns",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.activeTurns = 1;
+      },
+    ],
+    [
+      "queued turns",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.queuedTurns = 1;
+      },
+    ],
+    [
+      "approvals",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.approvals = 1;
+      },
+    ],
+    [
+      "planning tasks",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.activeTask = true;
+      },
+    ],
+    [
+      "browser leases",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.leases = { ...w.leases, viewers: 1 };
+      },
+    ],
   ])("keeps the container while there are %s", async (_name, busy) => {
     const { clock, world, idle } = setup();
     busy(world);
@@ -149,10 +184,30 @@ describe("whole-container idle stop", () => {
   });
 
   it.each([
-    ["a running shell command", (w: ReturnType<typeof setup>["world"]) => { w.shell = ["completed", "running"]; }],
-    ["a command still running past its output timeout", (w: ReturnType<typeof setup>["world"]) => { w.shell = ["no_change_timeout"]; }],
-    ["CPU use outside the browser", (w: ReturnType<typeof setup>["world"]) => { w.cpu = 40; }],
-    ["an unknown CPU reading", (w: ReturnType<typeof setup>["world"]) => { w.cpu = null; }],
+    [
+      "a running shell command",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.shell = ["completed", "running"];
+      },
+    ],
+    [
+      "a command still running past its output timeout",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.shell = ["no_change_timeout"];
+      },
+    ],
+    [
+      "CPU use outside the browser",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.cpu = 40;
+      },
+    ],
+    [
+      "an unknown CPU reading",
+      (w: ReturnType<typeof setup>["world"]) => {
+        w.cpu = null;
+      },
+    ],
   ])("checks inside the container before stopping: %s keeps it", async (_name, busy) => {
     const { clock, world, idle } = setup();
     busy(world);
@@ -188,7 +243,10 @@ describe("whole-container idle stop", () => {
 
   it("cancels the stop when someone arrives during the snapshot", async () => {
     const { clock, world, idle } = setup();
-    world.onSleep = () => { clock.now += 1; idle.foreground(); };
+    world.onSleep = () => {
+      clock.now += 1;
+      idle.foreground();
+    };
     clock.now += IDLE;
     await idle.tick();
     expect(world.calls).toEqual(["sleep"]);
@@ -325,10 +383,14 @@ describe("waking for the container only", () => {
   it("lets a file or document request through once the container runs, before the session and browser", async () => {
     const { ctx } = setup(true);
     let finish!: () => void;
-    const rest = new Promise<void>((resolve) => { finish = resolve; });
+    const rest = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const steps: string[] = [];
     const idle = new SandboxIdle({
-      ctx, idleMs: IDLE, parked: true,
+      ctx,
+      idleMs: IDLE,
+      parked: true,
       start: async (_ctx, containerUp) => {
         steps.push("container");
         containerUp();
@@ -351,7 +413,14 @@ describe("waking for the container only", () => {
 
   it("reports a start that fails before the container is up", async () => {
     const { ctx } = setup(true);
-    const idle = new SandboxIdle({ ctx, idleMs: IDLE, parked: true, start: async () => { throw new Error("no node"); } });
+    const idle = new SandboxIdle({
+      ctx,
+      idleMs: IDLE,
+      parked: true,
+      start: async () => {
+        throw new Error("no node");
+      },
+    });
     await expect(idle.wakeContainer()).rejects.toThrow("no node");
   });
 });

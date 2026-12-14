@@ -11,13 +11,7 @@
  */
 
 /** Aggregate lifecycle state, surfaced verbatim in the Chinese UI. */
-export type BrowserLifecycleState =
-  | "awake"
-  | "idle"
-  | "snapshotting"
-  | "asleep"
-  | "restoring"
-  | "error";
+export type BrowserLifecycleState = "awake" | "idle" | "snapshotting" | "asleep" | "restoring" | "error";
 
 /** Why the browser is currently held awake, one entry per lease kind. */
 export interface LeaseSummary {
@@ -80,7 +74,7 @@ export interface BrowserLifecycleStatus {
   lastSnapshotWarnings: SnapshotWarning[];
   /** Browser tabs that could not be snapshotted and must be re-opened manually. */
   unrestoredTabCount: number | null;
-/** True when the container reports a live Chromium process. */
+  /** True when the container reports a live Chromium process. */
   browserRunning: boolean | null;
   /** Timestamp the state was last read from the container (null = never probed). */
   probedAt: number | null;

@@ -1,4 +1,4 @@
-import type { dispatch as zh } from '../zh/dispatch';
+import type { dispatch as zh } from "../zh/dispatch";
 
 export const dispatch: typeof zh = {
   title: "振り分けログ",
@@ -6,10 +6,17 @@ export const dispatch: typeof zh = {
   loading: "読み込み中…",
   loadFailed: "読み込めませんでした",
   userMessage: "ユーザーのメッセージ",
-  noEntries: "このメッセージには振り分けの記録がありません（振り分けログはデバッグ機能の公開後から記録しています。タスクを手動で引用して直接追加した補足の可能性もあります）。",
+  noEntries:
+    "このメッセージには振り分けの記録がありません（振り分けログはデバッグ機能の公開後から記録しています。タスクを手動で引用して直接追加した補足の可能性もあります）。",
   /** Where a candidate task came from. */
   sources: {
-    active: "実行中", recent: "最近", today: "今日", recall: "想起", context: "文脈から想起", search: "検索", explicit: "手動で引用",
+    active: "実行中",
+    recent: "最近",
+    today: "今日",
+    recall: "想起",
+    context: "文脈から想起",
+    search: "検索",
+    explicit: "手動で引用",
   } as Record<string, string>,
   decision: {
     failed: (reason: string) => `失敗：${reason}`,
@@ -38,7 +45,8 @@ export const dispatch: typeof zh = {
     suggestAppend: (title: string) => `「${title}」に追加`,
     suggestResume: (title: string) => `「${title}」を再開`,
     suggest: "提案：",
-    suggestTail: (share: string, confidence: string, ms: number) => `（${share}、${confidence}、${ms} ms）。最終判断は振り分けエージェントが行います。`,
+    suggestTail: (share: string, confidence: string, ms: number) =>
+      `（${share}、${confidence}、${ms} ms）。最終判断は振り分けエージェントが行います。`,
     highConfidence: "確信度高",
     uncertain: "不確か",
     choose: "選択：",
@@ -63,8 +71,10 @@ export const dispatch: typeof zh = {
     planJson: "計画の JSON",
     failed: "振り分けに失敗しました",
     effort: "推論レベル（自動）",
-    effortJev: (level: string, share: string) => `Jev が「${level}」を選びました（${share}）。このタスクはそのレベルで実行します。`,
-    effortFallback: (level: string, reason: string) => `Jev が判断しきれなかったため、既定の「${level}」で実行します（${reason}）。`,
+    effortJev: (level: string, share: string) =>
+      `Jev が「${level}」を選びました（${share}）。このタスクはそのレベルで実行します。`,
+    effortFallback: (level: string, reason: string) =>
+      `Jev が判断しきれなかったため、既定の「${level}」で実行します（${reason}）。`,
     effortUnsure: "確信度が不十分",
     effortModelDefault: "モデルの既定値",
     effortLevels: "レベルごとの確率",

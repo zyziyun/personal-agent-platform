@@ -30,7 +30,7 @@ export const phone: typeof zh = {
     working: "AI is using the phone",
     group: (label: string) => `Task phone: ${label}`,
     site: "Phone",
-    waitingHint: "Tap the screen to use the phone directly, then tap \"Done, continue\".",
+    waitingHint: 'Tap the screen to use the phone directly, then tap "Done, continue".',
     disconnected: "The phone isn't connected. Check the USB connection.",
     openLabel: "Open the phone",
     shotAlt: "Phone screen",
@@ -48,12 +48,16 @@ export const phone: typeof zh = {
     manage: "Phones on a Mac",
     back: "← Back to the phone screen",
     title: "Phones and browser on a Mac",
-    introApp: "Let the AI operate the Android phone plugged into this Mac with a cable, and Chrome on this Mac. Only your account can use them, and you can remove them at any time.",
-    introWeb: "Install the Personal Agent app on a Mac and sign in to let the AI operate the Android phone plugged into that Mac and Chrome on that Mac. The Macs you have linked are listed here.",
+    introApp:
+      "Let the AI operate the Android phone plugged into this Mac with a cable, and Chrome on this Mac. Only your account can use them, and you can remove them at any time.",
+    introWeb:
+      "Install the Personal Agent app on a Mac and sign in to let the AI operate the Android phone plugged into that Mac and Chrome on that Mac. The Macs you have linked are listed here.",
     link: "Link this Mac",
     linking: "Linking…",
-    browserHint: "Browser: the AI uses a Chrome of its own on this Mac (Google Chrome must be installed). It runs in the background with a profile of its own: no pop-ups and no visible window, so it never takes your screen, mouse or keyboard, and it never touches your own Chrome. Watch it live and take over from the task card; sites you sign in to there stay signed in. When the Mac is offline or Chrome isn't installed, the AI uses the sandbox browser in the cloud instead.",
-    usbHint: "Turn on USB debugging in the phone's developer options, plug it into this Mac with a cable, and tap Allow when the phone asks. The AI can use the phone while the Personal Agent app is open.",
+    browserHint:
+      "Browser: the AI uses a Chrome of its own on this Mac (Google Chrome must be installed). It runs in the background with a profile of its own: no pop-ups and no visible window, so it never takes your screen, mouse or keyboard, and it never touches your own Chrome. Watch it live and take over from the task card; sites you sign in to there stay signed in. When the Mac is offline or Chrome isn't installed, the AI uses the sandbox browser in the cloud instead.",
+    usbHint:
+      "Turn on USB debugging in the phone's developer options, plug it into this Mac with a cable, and tap Allow when the phone asks. The AI can use the phone while the Personal Agent app is open.",
     thisMac: "(this Mac)",
     unnamed: "Unnamed Mac",
     online: "Online",

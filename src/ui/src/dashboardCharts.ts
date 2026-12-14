@@ -31,22 +31,55 @@ function option(spec: DashChartSpec): EChartsCoreOption {
       ...tooltip(),
       axisPointer: { type: "shadow", shadowStyle: { color: themeColor("--hover") } },
       // Values first, then the series: the reader already knows which line they are on.
-      formatter: (params: Param[]) => [spec.x[params[0]?.dataIndex ?? 0] ?? "", ...params.map((p) => `${spec.format(Number(p.value) || 0)}  ${p.seriesName}`)].join("\n"),
+      formatter: (params: Param[]) =>
+        [
+          spec.x[params[0]?.dataIndex ?? 0] ?? "",
+          ...params.map((p) => `${spec.format(Number(p.value) || 0)}  ${p.seriesName}`),
+        ].join("\n"),
     },
     grid: { left: 4, right: 8, top: 10, bottom: 4, outerBoundsMode: "same", outerBoundsContain: "axisLabel" },
-    xAxis: { type: "category", data: spec.x.map((d) => d.slice(5)), boundaryGap: true, ...axis, splitLine: { show: false } },
-    yAxis: { type: "value", minInterval: 1, splitNumber: 3, ...axis, axisLine: { show: false }, axisLabel: { ...axis.axisLabel, formatter: (v: number) => spec.format(v) } },
+    xAxis: {
+      type: "category",
+      data: spec.x.map((d) => d.slice(5)),
+      boundaryGap: true,
+      ...axis,
+      splitLine: { show: false },
+    },
+    yAxis: {
+      type: "value",
+      minInterval: 1,
+      splitNumber: 3,
+      ...axis,
+      axisLine: { show: false },
+      axisLabel: { ...axis.axisLabel, formatter: (v: number) => spec.format(v) },
+    },
     series: spec.series.map((s) => {
       const color = themeColor(s.color);
       return s.type === "bar"
         ? {
-            type: "bar", name: s.name, data: s.values, barMaxWidth: 24, ...(s.stack ? { stack: "total" } : {}),
-            itemStyle: { color, borderRadius: !s.stack || s.name === top ? [4, 4, 0, 0] : 0, borderColor: surface, borderWidth: s.stack ? 1 : 0 },
+            type: "bar",
+            name: s.name,
+            data: s.values,
+            barMaxWidth: 24,
+            ...(s.stack ? { stack: "total" } : {}),
+            itemStyle: {
+              color,
+              borderRadius: !s.stack || s.name === top ? [4, 4, 0, 0] : 0,
+              borderColor: surface,
+              borderWidth: s.stack ? 1 : 0,
+            },
             emphasis: { itemStyle: { opacity: 0.85 } },
           }
         : {
-            type: "line", name: s.name, data: s.values, z: 3, showSymbol: false, symbol: "circle", symbolSize: 8,
-            lineStyle: { width: 2, color, cap: "round", join: "round" }, itemStyle: { color, borderColor: surface, borderWidth: 2 },
+            type: "line",
+            name: s.name,
+            data: s.values,
+            z: 3,
+            showSymbol: false,
+            symbol: "circle",
+            symbolSize: 8,
+            lineStyle: { width: 2, color, cap: "round", join: "round" },
+            itemStyle: { color, borderColor: surface, borderWidth: 2 },
           };
     }),
   };

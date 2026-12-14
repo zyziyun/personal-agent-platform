@@ -31,15 +31,28 @@ export type Draft = { item: string; text: string } | null;
  * A replay from the beginning ends where the live stream is: each answer starts from empty.
  */
 export function nextDraft(draft: Draft, event: { type: string; payload: unknown }): Draft {
-  const p = (event.payload ?? {}) as { item?: { type?: string; id?: string; phase?: string; text?: string }; itemId?: string; kind?: string; delta?: string };
+  const p = (event.payload ?? {}) as {
+    item?: { type?: string; id?: string; phase?: string; text?: string };
+    itemId?: string;
+    kind?: string;
+    delta?: string;
+  };
   switch (event.type) {
     case "item/started":
-      return p.item?.type === "agentMessage" && p.item.phase === "final_answer" && typeof p.item.id === "string" ? { item: p.item.id, text: "" } : null;
+      return p.item?.type === "agentMessage" && p.item.phase === "final_answer" && typeof p.item.id === "string"
+        ? { item: p.item.id, text: "" }
+        : null;
     case "stream.delta":
-      return draft && p.itemId === draft.item && p.kind === "item/agentMessage/delta" && typeof p.delta === "string" ? { ...draft, text: draft.text + p.delta } : draft;
+      return draft && p.itemId === draft.item && p.kind === "item/agentMessage/delta" && typeof p.delta === "string"
+        ? { ...draft, text: draft.text + p.delta }
+        : draft;
     case "item/completed":
-      return draft && p.item?.id === draft.item && typeof p.item.text === "string" ? { ...draft, text: p.item.text } : draft;
-    case "turn.queued": case "turn.started": case "turn.input_appended":
+      return draft && p.item?.id === draft.item && typeof p.item.text === "string"
+        ? { ...draft, text: p.item.text }
+        : draft;
+    case "turn.queued":
+    case "turn.started":
+    case "turn.input_appended":
       return null;
     default:
       return draft;

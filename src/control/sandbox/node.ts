@@ -62,9 +62,21 @@ export class SandboxNode {
     try {
       const v = await this.#call<NodeVersion>("GET", "v1/version", undefined, 10_000);
       const ok = v.component === "sandbox" && sandboxCompatible(v.protocol, SANDBOX_PROTOCOL_MIN, SANDBOX_PROTOCOL_MAX);
-      this.#compat = { ok, version: v.version, protocol: v.protocol, error: ok ? null : t().sandbox.node.incompatible(this.name, v.protocol, `${SANDBOX_PROTOCOL_MIN}-${SANDBOX_PROTOCOL_MAX}`) };
+      this.#compat = {
+        ok,
+        version: v.version,
+        protocol: v.protocol,
+        error: ok
+          ? null
+          : t().sandbox.node.incompatible(this.name, v.protocol, `${SANDBOX_PROTOCOL_MIN}-${SANDBOX_PROTOCOL_MAX}`),
+      };
     } catch (err) {
-      this.#compat = { ok: false, version: null, protocol: null, error: t().sandbox.node.unreachable(this.name, err instanceof Error ? err.message : String(err)) };
+      this.#compat = {
+        ok: false,
+        version: null,
+        protocol: null,
+        error: t().sandbox.node.unreachable(this.name, err instanceof Error ? err.message : String(err)),
+      };
     }
     this.#checkedAt = Date.now();
     return this.#compat;
@@ -87,7 +99,12 @@ export class SandboxNode {
   }
 
   restart(name: string, readyTimeoutMs: number): Promise<ContainerState> {
-    return this.#call("POST", `v1/sandboxes/${encodeURIComponent(name)}/restart`, { readyTimeoutMs }, readyTimeoutMs + 200_000);
+    return this.#call(
+      "POST",
+      `v1/sandboxes/${encodeURIComponent(name)}/restart`,
+      { readyTimeoutMs },
+      readyTimeoutMs + 200_000,
+    );
   }
 
   async peerPorts(name: string, ports: number[]): Promise<void> {
@@ -130,7 +147,8 @@ export class SandboxNode {
     } catch {
       /* a proxy in between answered */
     }
-    if (!res.ok) throw new Error(this.#refusal(parsed as NodeError | null) ?? t().sandbox.node.httpStatus(this.name, res.status));
+    if (!res.ok)
+      throw new Error(this.#refusal(parsed as NodeError | null) ?? t().sandbox.node.httpStatus(this.name, res.status));
     return parsed as T;
   }
 
@@ -139,15 +157,26 @@ export class SandboxNode {
     const words = t().sandbox.node;
     const d = body?.details ?? {};
     switch (body?.error) {
-      case "unauthorized": return words.unauthorized;
-      case "incompatible": return words.incompatible(this.name, d.protocol ?? "?", `${SANDBOX_PROTOCOL_MIN}-${SANDBOX_PROTOCOL_MAX}`);
-      case "container_foreign": return d.name ? words.containerForeign(d.name) : body.message;
-      case "image_mismatch": return d.name && d.image && d.expected ? words.imageMismatch(d.name, d.image, d.expected) : body.message;
-      case "volume_missing": return d.name && d.volume && d.destination ? words.volumeMissing(d.name, d.volume, d.destination) : body.message;
-      case "sandbox_missing": return d.name ? words.sandboxMissing(d.name) : body.message;
-      case "sandbox_unmanaged": return d.name ? words.sandboxUnmanaged(d.name) : body.message;
-      case "no_web_port": return d.name ? words.noWebPort(d.name) : body.message;
-      default: return body?.message || undefined;
+      case "unauthorized":
+        return words.unauthorized;
+      case "incompatible":
+        return words.incompatible(this.name, d.protocol ?? "?", `${SANDBOX_PROTOCOL_MIN}-${SANDBOX_PROTOCOL_MAX}`);
+      case "container_foreign":
+        return d.name ? words.containerForeign(d.name) : body.message;
+      case "image_mismatch":
+        return d.name && d.image && d.expected ? words.imageMismatch(d.name, d.image, d.expected) : body.message;
+      case "volume_missing":
+        return d.name && d.volume && d.destination
+          ? words.volumeMissing(d.name, d.volume, d.destination)
+          : body.message;
+      case "sandbox_missing":
+        return d.name ? words.sandboxMissing(d.name) : body.message;
+      case "sandbox_unmanaged":
+        return d.name ? words.sandboxUnmanaged(d.name) : body.message;
+      case "no_web_port":
+        return d.name ? words.noWebPort(d.name) : body.message;
+      default:
+        return body?.message || undefined;
     }
   }
 }
@@ -176,7 +205,11 @@ class RemoteProcess extends EventEmitter {
   #queue: Array<string | Buffer> = [];
   #ended = false;
 
-  constructor(url: string, headers: Record<string, string>, req: Omit<ExecRequest, "stdin" | "timeoutMs" | "detached">) {
+  constructor(
+    url: string,
+    headers: Record<string, string>,
+    req: Omit<ExecRequest, "stdin" | "timeoutMs" | "detached">,
+  ) {
     super();
     this.#ws = new WebSocket(url, { headers, maxPayload: 64 * 1024 * 1024 });
     this.#queue.push(JSON.stringify({ type: "start", ...req }));
@@ -222,7 +255,8 @@ class RemoteProcess extends EventEmitter {
   kill(signal: NodeJS.Signals | number = "SIGTERM"): boolean {
     if (this.#ended) return false;
     this.killed = true;
-    if (this.#ws.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify({ type: "kill", signal: typeof signal === "number" ? "SIGTERM" : signal }));
+    if (this.#ws.readyState === WebSocket.OPEN)
+      this.#ws.send(JSON.stringify({ type: "kill", signal: typeof signal === "number" ? "SIGTERM" : signal }));
     else this.#ws.terminate();
     return true;
   }

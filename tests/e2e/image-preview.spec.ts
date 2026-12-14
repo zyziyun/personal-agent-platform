@@ -18,15 +18,37 @@ function solidPng(width: number, height: number): Buffer {
   header.set([8, 2, 0, 0, 0], 8);
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x9a)]);
   const pixels = zlib.deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", pixels),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 const PATH = "/home/gem/workspace/tasks/task-1/人物画像.png";
 
 async function setup(page: Page, picture: Buffer) {
   await mockConsole(page, { conversations: [] });
-  const task = { id: "task-1", revision: 1, title: "画人物画像", text: "画一张我的人物画像", conversationId: "child-1", status: "completed", result: `画好了：\n\n![我眼中的你](${PATH})\n\n要换风格告诉我。`, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "画人物画像",
+    text: "画一张我的人物画像",
+    conversationId: "child-1",
+    status: "completed",
+    result: `画好了：\n\n![我眼中的你](${PATH})\n\n要换风格告诉我。`,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
   await page.route("**/api/documents/image**", (r) => r.fulfill({ contentType: "image/png", body: picture }));
   await page.goto("/");
 }
@@ -35,25 +57,48 @@ async function setup(page: Page, picture: Buffer) {
 async function fits(page: Page) {
   const image = page.getByTestId("file-preview-image");
   const body = page.locator(".file-preview-body");
-  const [img, box, head] = await Promise.all([image.boundingBox(), body.boundingBox(), page.locator(".file-preview-head").boundingBox()]);
+  const [img, box, head] = await Promise.all([
+    image.boundingBox(),
+    body.boundingBox(),
+    page.locator(".file-preview-head").boundingBox(),
+  ]);
   const scrolls = await body.evaluate((n) => n.scrollHeight > n.clientHeight + 1);
   return { img: img!, box: box!, head: head!, scrolls };
 }
 
-for (const [label, size] of [["portrait", [1024, 1536]], ["landscape", [1536, 1024]]] as const) {
+for (const [label, size] of [
+  ["portrait", [1024, 1536]],
+  ["landscape", [1536, 1024]],
+] as const) {
   test(`a generated ${label} picture opens whole in the preview, top included`, async ({ page }, info) => {
     await setup(page, solidPng(size[0], size[1]));
     const inline = page.locator(".bubble img.inline-media");
-    await expect.poll(() => inline.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBe(size[0]);
-    const viewports = info.project.name.startsWith("mobile") ? [page.viewportSize()!, { width: 390, height: 664 }, { width: 360, height: 640 }] : [page.viewportSize()!];
+    await expect
+      .poll(() => inline.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 60_000 })
+      .toBe(size[0]);
+    const viewports = info.project.name.startsWith("mobile")
+      ? [page.viewportSize()!, { width: 390, height: 664 }, { width: 360, height: 640 }]
+      : [page.viewportSize()!];
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       await inline.click();
       const image = page.getByTestId("file-preview-image");
       await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(size[0]);
       // Measured where it settles: the preview slides up from below the screen as it opens.
-      await page.locator(".file-preview-overlay").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
-      await expect.poll(async () => { const { img, box } = await fits(page); return img.y >= box.y - 1 && img.y + img.height <= box.y + box.height + 1; }).toBe(true);
+      await page.locator(".file-preview-overlay").evaluate((el) =>
+        Promise.all(
+          el
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        ),
+      );
+      await expect
+        .poll(async () => {
+          const { img, box } = await fits(page);
+          return img.y >= box.y - 1 && img.y + img.height <= box.y + box.height + 1;
+        })
+        .toBe(true);
       const { img, box, head, scrolls } = await fits(page);
       expect(scrolls).toBe(false);
       // The preview's own header is on screen, and so is the picture's bottom edge.
@@ -64,7 +109,10 @@ for (const [label, size] of [["portrait", [1024, 1536]], ["landscape", [1536, 10
       expect(img.width > box.width * 0.85 || img.height > box.height * 0.85).toBe(true);
       // Drawn, not just laid out: a decoded picture paints its pixels into the preview.
       await image.evaluate((el) => (el as HTMLImageElement).decode());
-      await page.screenshot({ path: info.outputPath(`${label}-${viewport.width}x${viewport.height}.png`), animations: "disabled" });
+      await page.screenshot({
+        path: info.outputPath(`${label}-${viewport.width}x${viewport.height}.png`),
+        animations: "disabled",
+      });
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
@@ -74,13 +122,23 @@ for (const [label, size] of [["portrait", [1024, 1536]], ["landscape", [1536, 10
 const SHOTS = "test-results/artifacts/preview-page";
 
 /** Wait out the preview's opening slide, so boxes are measured where it settles. */
-const settled = (page: Page) => page.locator(".file-preview-overlay").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+const settled = (page: Page) =>
+  page.locator(".file-preview-overlay").evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
 
 test("on a phone the preview is a full-screen page that the back gesture closes", async ({ page }, info) => {
   const mobile = info.project.name.startsWith("mobile");
   await setup(page, solidPng(1024, 1536));
   const inline = page.locator(".bubble img.inline-media");
-  await expect.poll(() => inline.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBe(1024);
+  await expect
+    .poll(() => inline.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 60_000 })
+    .toBe(1024);
   const viewports = mobile ? [page.viewportSize()!, { width: 360, height: 740 }] : [page.viewportSize()!];
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -109,7 +167,10 @@ test("on a phone the preview is a full-screen page that the back gesture closes"
       expect(box).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
     }
     await page.getByTestId("file-preview-image").evaluate((el) => (el as HTMLImageElement).decode());
-    await page.screenshot({ path: `${SHOTS}/${info.project.name}-${viewport.width}x${viewport.height}.png`, animations: "disabled" });
+    await page.screenshot({
+      path: `${SHOTS}/${info.project.name}-${viewport.width}x${viewport.height}.png`,
+      animations: "disabled",
+    });
     if (mobile) {
       // The system back closes it, and leaves the console where it was.
       const url = page.url();

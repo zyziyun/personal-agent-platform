@@ -7,18 +7,50 @@ test("sending, and a reply that finishes or goes wrong, are felt in the iOS app"
   await page.addInitScript(() => {
     const felt: string[] = [];
     (window as unknown as { felt: string[] }).felt = felt;
-    (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { paHaptic: { postMessage: (kind: string) => felt.push(kind) } } };
+    (window as unknown as { webkit: unknown }).webkit = {
+      messageHandlers: { paHaptic: { postMessage: (kind: string) => felt.push(kind) } },
+    };
   });
   await mockConsole(page, { conversations: [] });
-  const base = { revision: 1, text: "", result: null, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: Date.now() - 60_000, completedAt: null, messages: [] };
+  const base = {
+    revision: 1,
+    text: "",
+    result: null,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: Date.now() - 60_000,
+    completedAt: null,
+    messages: [],
+  };
   const tasks: Record<string, unknown>[] = [
     { ...base, id: "a", title: "查天气", conversationId: "ca", status: "running" },
     { ...base, id: "b", title: "订餐厅", conversationId: "cb", status: "running" },
-    { ...base, id: "old", title: "早就好了", conversationId: "co", status: "completed", result: "好了", completedAt: Date.now() - 30_000 },
+    {
+      ...base,
+      id: "old",
+      title: "早就好了",
+      conversationId: "co",
+      status: "completed",
+      result: "好了",
+      completedAt: Date.now() - 30_000,
+    },
   ];
   let version = 1;
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks, nextBefore: null, version: `v${version}` } }));
-  await page.route("**/api/tasks", (r) => r.fulfill({ status: 202, json: { task: { ...base, id: "new", title: "明天呢", conversationId: "cn", status: "planning" }, duplicate: false } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks, nextBefore: null, version: `v${version}` } }),
+  );
+  await page.route("**/api/tasks", (r) =>
+    r.fulfill({
+      status: 202,
+      json: {
+        task: { ...base, id: "new", title: "明天呢", conversationId: "cn", status: "planning" },
+        duplicate: false,
+      },
+    }),
+  );
   await page.goto("/");
   await expect(page.locator(".boot-cover")).toHaveCount(0, { timeout: 60_000 });
   const felt = () => page.evaluate(() => (window as unknown as { felt: string[] }).felt);

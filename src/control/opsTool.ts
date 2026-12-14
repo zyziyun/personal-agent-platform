@@ -48,11 +48,20 @@ export function opsMcpServers(cfg: Config): Record<string, unknown> {
 }
 
 export const OPS_POLICY =
-  "This deployment's operations figures are available (pa_ops): when the user asks how sign-ups, activation, retention, usage or acquisition are going, or a review needs them, read them with ops_report instead of saying they are unavailable or asking the user to open the statistics page. They are aggregate counts; do not try to obtain account names or emails another way. Keep visits, register-page views, accounts created and first tasks apart, and say \"not collected\" where the report has no data rather than zero.";
+  'This deployment\'s operations figures are available (pa_ops): when the user asks how sign-ups, activation, retention, usage or acquisition are going, or a review needs them, read them with ops_report instead of saying they are unavailable or asking the user to open the statistics page. They are aggregate counts; do not try to obtain account names or emails another way. Keep visits, register-page views, accounts created and first tasks apart, and say "not collected" where the report has no data rather than zero.';
 
 /** The report without anything that names an account. */
-export function aggregateReport(report: AnalyticsReport): Omit<AnalyticsReport, "accounts" | "activeTodayAccounts" | "boot" | "welcomeCards"> {
-  const { accounts: _accounts, activeTodayAccounts: _today, boot: _boot, welcomeCards: _cards, quality, ...rest } = report;
+export function aggregateReport(
+  report: AnalyticsReport,
+): Omit<AnalyticsReport, "accounts" | "activeTodayAccounts" | "boot" | "welcomeCards"> {
+  const {
+    accounts: _accounts,
+    activeTodayAccounts: _today,
+    boot: _boot,
+    welcomeCards: _cards,
+    quality,
+    ...rest
+  } = report;
   if (!quality) return rest;
   const { restoreAccounts: _restore, ...counts } = quality;
   return { ...rest, quality: counts };
@@ -71,7 +80,14 @@ export class OpsGateway {
 
   #website: WebsiteStats | undefined;
 
-  constructor(opts: { cfg: Config; db: Db; analytics: Analytics; log: Logger; port: number; website?: WebsiteStats | undefined }) {
+  constructor(opts: {
+    cfg: Config;
+    db: Db;
+    analytics: Analytics;
+    log: Logger;
+    port: number;
+    website?: WebsiteStats | undefined;
+  }) {
     this.#website = opts.website;
     this.#cfg = opts.cfg;
     this.#db = opts.db;
@@ -119,7 +135,8 @@ export class OpsGateway {
       return send(400, { error: "bad request" });
     }
     const headers: Record<string, string> = {};
-    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize") headers["mcp-session-id"] = randomUUID();
+    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize")
+      headers["mcp-session-id"] = randomUUID();
     if (Array.isArray(body)) {
       const out = (await Promise.all(body.map((m) => this.#rpc(m)))).filter(Boolean);
       return out.length ? send(200, out, headers) : send(202, undefined, headers);
@@ -129,7 +146,11 @@ export class OpsGateway {
   }
 
   async #rpc(message: unknown): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: Record<string, unknown> };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: Record<string, unknown>;
+    };
     if (id === undefined || id === null) return null; // a notification
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
@@ -145,7 +166,8 @@ export class OpsGateway {
       case "tools/list":
         return reply({ tools: [TOOL] });
       case "tools/call":
-        if (params?.name !== TOOL.name) return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${String(params?.name)}` } };
+        if (params?.name !== TOOL.name)
+          return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${String(params?.name)}` } };
         return reply(await this.#report((params?.arguments ?? {}) as Record<string, unknown>));
       default:
         return { jsonrpc: "2.0", id, error: { code: -32601, message: `unknown method ${String(method)}` } };
@@ -153,13 +175,26 @@ export class OpsGateway {
   }
 
   async #report(args: Record<string, unknown>): Promise<unknown> {
-    const text = (value: unknown, isError = false) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], ...(isError ? { isError: true } : {}) });
+    const text = (value: unknown, isError = false) => ({
+      content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }],
+      ...(isError ? { isError: true } : {}),
+    });
     const days = args.days === undefined || args.days === null ? 7 : Number(args.days);
     if (!RANGES.includes(days)) return text("days must be 7, 30 or 90", true);
     try {
       const report = aggregateReport(this.#analytics.report(this.#cfg, days));
       const active = activeAccounts(this.#db);
-      return text({ ...report, registration: { accounts: report.totals.accounts, activeAccounts: active, openLimit: OPEN_REGISTRATION_LIMIT, inviteRequired: active >= OPEN_REGISTRATION_LIMIT, unusedInvites: this.#unusedInvites() }, website: await this.#websiteStats(days) });
+      return text({
+        ...report,
+        registration: {
+          accounts: report.totals.accounts,
+          activeAccounts: active,
+          openLimit: OPEN_REGISTRATION_LIMIT,
+          inviteRequired: active >= OPEN_REGISTRATION_LIMIT,
+          unusedInvites: this.#unusedInvites(),
+        },
+        website: await this.#websiteStats(days),
+      });
     } catch (err) {
       this.#log.warn("operations report failed", { error: err instanceof Error ? err.message : String(err) });
       return text("The operations figures could not be read right now", true);
@@ -170,7 +205,10 @@ export class OpsGateway {
   async #websiteStats(days: number): Promise<unknown> {
     if (!this.#website) return null;
     try {
-      const res = await fetch(`${this.#website.url}?days=${days}`, { headers: { authorization: `Bearer ${this.#website.token}` }, signal: AbortSignal.timeout(10_000) });
+      const res = await fetch(`${this.#website.url}?days=${days}`, {
+        headers: { authorization: `Bearer ${this.#website.token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { views, clicks, daily } = (await res.json()) as Record<string, unknown>;
       return { views, clicks, daily };
@@ -182,7 +220,11 @@ export class OpsGateway {
 
   #unusedInvites(): number | null {
     try {
-      return (this.#db.prepare("SELECT COUNT(*) AS n FROM invites WHERE used_at IS NULL AND revoked_at IS NULL").get() as { n: number }).n;
+      return (
+        this.#db.prepare("SELECT COUNT(*) AS n FROM invites WHERE used_at IS NULL AND revoked_at IS NULL").get() as {
+          n: number;
+        }
+      ).n;
     } catch {
       return null;
     }

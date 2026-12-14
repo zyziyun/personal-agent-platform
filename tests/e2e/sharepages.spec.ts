@@ -21,19 +21,57 @@ function solidPng(width: number, height: number): Buffer {
   header.set([8, 2, 0, 0, 0], 8);
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0xc8)]);
   const pixels = zlib.deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", pixels),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 const COVER = solidPng(96, 128);
 const now = Date.now();
 const PAGES: Sharepage[] = [
   {
-    name: "lunch-poll", title: "午饭投票", url: `${WS}/u/owner/share/lunch-poll/`, files: 2, bytes: 18_432, updatedAt: now - 3_600_000, updatedBy: "Rui 的 Agent", collaborators: 1, cover: 123,
+    name: "lunch-poll",
+    title: "午饭投票",
+    url: `${WS}/u/owner/share/lunch-poll/`,
+    files: 2,
+    bytes: 18_432,
+    updatedAt: now - 3_600_000,
+    updatedBy: "Rui 的 Agent",
+    collaborators: 1,
+    cover: 123,
     tables: [
-      { name: "votes", permission: "public", records: 3, bytes: 300, createdAt: now - 7_200_000, updatedAt: now - 600_000 },
-      { name: "notes", permission: "private", records: 1, bytes: 80, createdAt: now - 7_200_000, updatedAt: now - 900_000 },
+      {
+        name: "votes",
+        permission: "public",
+        records: 3,
+        bytes: 300,
+        createdAt: now - 7_200_000,
+        updatedAt: now - 600_000,
+      },
+      {
+        name: "notes",
+        permission: "private",
+        records: 1,
+        bytes: 80,
+        createdAt: now - 7_200_000,
+        updatedAt: now - 900_000,
+      },
     ],
   },
-  { name: "tokyo-trip", title: "东京行程", url: `${WS}/u/owner/share/tokyo-trip/`, files: 1, bytes: 9_000, updatedAt: now - 86_400_000, updatedBy: null, collaborators: 0, tables: [], cover: null },
+  {
+    name: "tokyo-trip",
+    title: "东京行程",
+    url: `${WS}/u/owner/share/tokyo-trip/`,
+    files: 1,
+    bytes: 9_000,
+    updatedAt: now - 86_400_000,
+    updatedBy: null,
+    collaborators: 0,
+    tables: [],
+    cover: null,
+  },
 ];
 const RECORDS: Record<string, SharepageRecord[]> = {
   votes: [
@@ -41,7 +79,15 @@ const RECORDS: Record<string, SharepageRecord[]> = {
     { key: "bob", value: { choice: "rice" }, createdAt: now - 800_000, updatedAt: now - 800_000 },
     { key: "carol", value: { choice: "rice", note: "no spice" }, createdAt: now - 700_000, updatedAt: now - 700_000 },
   ],
-  notes: [{ key: "n1", value: { text: "订 12 点的位子" }, createdAt: now - 900_000, updatedAt: now - 900_000, by: { id: "5f0c2a9e-1b7d-4c3e-9a21-7d4e0b6f8c13", name: "小睿" } }],
+  notes: [
+    {
+      key: "n1",
+      value: { text: "订 12 点的位子" },
+      createdAt: now - 900_000,
+      updatedAt: now - 900_000,
+      by: { id: "5f0c2a9e-1b7d-4c3e-9a21-7d4e0b6f8c13", name: "小睿" },
+    },
+  ],
 };
 
 /** Earlier versions of lunch-poll: one a collaborator published, one the owner did. */
@@ -54,54 +100,112 @@ async function setup(page: Page, pages = PAGES) {
   const calls: string[] = [];
   let list = structuredClone(pages);
   const records = structuredClone(RECORDS);
-  let collaborators: SharepageCollaborator[] = [{ id: "c1", label: "Rui 的 Agent", createdAt: now - 7_200_000, lastUsedAt: now - 600_000 }];
+  let collaborators: SharepageCollaborator[] = [
+    { id: "c1", label: "Rui 的 Agent", createdAt: now - 7_200_000, lastUsedAt: now - 600_000 },
+  ];
   let versions: SharepageVersion[] = structuredClone(VERSIONS);
   await mockConsole(page, { conversations: [] });
-  await page.route((url) => url.pathname === "/api/main", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null, version: "v1" } }));
-  await page.route((url) => url.pathname.startsWith("/api/sharepages"), async (r) => {
-    const req = r.request();
-    const url = new URL(req.url());
-    const parts = url.pathname.split("/").slice(3).map(decodeURIComponent);
-    calls.push(`${req.method()} ${parts.join("/")}`);
-    const [name, sub, table, rest, key] = parts;
-    if (!name) return r.fulfill({ json: { pages: list } });
-    if (sub === "cover") return name === "lunch-poll" ? r.fulfill({ contentType: "image/png", body: COVER }) : r.fulfill({ status: 404, json: { error: "not_found" } });
-    if (sub === "collaborators" && req.method() === "GET") return r.fulfill({ json: { collaborators: name === "lunch-poll" ? collaborators : [] } });
-    if (sub === "collaborators" && req.method() === "POST") {
-      const { label } = req.postDataJSON() as { label: string };
-      const added = { id: "c2", label, createdAt: Date.now(), lastUsedAt: null };
-      collaborators = [...collaborators, added];
-      return r.fulfill({ status: 201, json: { ...added, api: `${WS}/u/owner/share/${name}/.api`, invitation: `owner invites your agent…\nCollaborator API: ${WS}/u/owner/share/${name}/.api\nToken: cpc_secret` } });
-    }
-    if (sub === "collaborators" && req.method() === "DELETE") { collaborators = collaborators.filter((c) => c.id !== table); return r.fulfill({ status: 204 }); }
-    if (sub === "versions" && req.method() === "GET") return r.fulfill({ json: { versions: name === "lunch-poll" ? versions : [] } });
-    if (sub === "versions" && rest === "restore" && req.method() === "POST") {
-      const at = Number(table), from = versions.find((v) => v.at === at)!;
-      const current = list.find((p) => p.name === name)!;
-      const restored: Sharepage = { ...current, title: from.title, files: from.files, bytes: from.bytes, updatedAt: Date.now(), updatedBy: null, restoredFrom: at, cover: Date.now() };
-      versions = [{ at: current.updatedAt, title: current.title, files: current.files, bytes: current.bytes, updatedBy: current.updatedBy, restoredFrom: current.restoredFrom ?? null }, ...versions];
-      list = list.map((p) => p.name === name ? restored : p);
-      return r.fulfill({ json: restored });
-    }
-    if (sub === "open") return r.fulfill({ json: { url: `${WS}/u/owner/share/${name}/#cp=owner-token` } });
-    if (!sub && req.method() === "DELETE") { list = list.filter((p) => p.name !== name); return r.fulfill({ status: 204 }); }
-    if (sub === "tables" && rest === "records" && req.method() === "DELETE") {
-      records[table!] = records[table!]!.filter((x) => x.key !== key);
-      list = list.map((p) => ({ ...p, tables: p.tables.map((t) => t.name === table ? { ...t, records: records[table!]!.length, updatedAt: Date.now() } : t) }));
-      return r.fulfill({ status: 204 });
-    }
-    if (sub === "tables" && req.method() === "PATCH") {
-      const permission = (req.postDataJSON() as { permission: string }).permission;
-      list = list.map((p) => ({ ...p, tables: p.tables.map((t) => t.name === table ? { ...t, permission: permission as never } : t) }));
-      return r.fulfill({ json: list[0]!.tables.find((t) => t.name === table) });
-    }
-    if (sub === "tables" && req.method() === "GET") return r.fulfill({ json: { records: records[table!] ?? [], nextCursor: null } });
-    return r.fulfill({ status: 404, json: { error: "not_found" } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/main",
+    (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null, version: "v1" } }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/sharepages"),
+    async (r) => {
+      const req = r.request();
+      const url = new URL(req.url());
+      const parts = url.pathname.split("/").slice(3).map(decodeURIComponent);
+      calls.push(`${req.method()} ${parts.join("/")}`);
+      const [name, sub, table, rest, key] = parts;
+      if (!name) return r.fulfill({ json: { pages: list } });
+      if (sub === "cover")
+        return name === "lunch-poll"
+          ? r.fulfill({ contentType: "image/png", body: COVER })
+          : r.fulfill({ status: 404, json: { error: "not_found" } });
+      if (sub === "collaborators" && req.method() === "GET")
+        return r.fulfill({ json: { collaborators: name === "lunch-poll" ? collaborators : [] } });
+      if (sub === "collaborators" && req.method() === "POST") {
+        const { label } = req.postDataJSON() as { label: string };
+        const added = { id: "c2", label, createdAt: Date.now(), lastUsedAt: null };
+        collaborators = [...collaborators, added];
+        return r.fulfill({
+          status: 201,
+          json: {
+            ...added,
+            api: `${WS}/u/owner/share/${name}/.api`,
+            invitation: `owner invites your agent…\nCollaborator API: ${WS}/u/owner/share/${name}/.api\nToken: cpc_secret`,
+          },
+        });
+      }
+      if (sub === "collaborators" && req.method() === "DELETE") {
+        collaborators = collaborators.filter((c) => c.id !== table);
+        return r.fulfill({ status: 204 });
+      }
+      if (sub === "versions" && req.method() === "GET")
+        return r.fulfill({ json: { versions: name === "lunch-poll" ? versions : [] } });
+      if (sub === "versions" && rest === "restore" && req.method() === "POST") {
+        const at = Number(table),
+          from = versions.find((v) => v.at === at)!;
+        const current = list.find((p) => p.name === name)!;
+        const restored: Sharepage = {
+          ...current,
+          title: from.title,
+          files: from.files,
+          bytes: from.bytes,
+          updatedAt: Date.now(),
+          updatedBy: null,
+          restoredFrom: at,
+          cover: Date.now(),
+        };
+        versions = [
+          {
+            at: current.updatedAt,
+            title: current.title,
+            files: current.files,
+            bytes: current.bytes,
+            updatedBy: current.updatedBy,
+            restoredFrom: current.restoredFrom ?? null,
+          },
+          ...versions,
+        ];
+        list = list.map((p) => (p.name === name ? restored : p));
+        return r.fulfill({ json: restored });
+      }
+      if (sub === "open") return r.fulfill({ json: { url: `${WS}/u/owner/share/${name}/#cp=owner-token` } });
+      if (!sub && req.method() === "DELETE") {
+        list = list.filter((p) => p.name !== name);
+        return r.fulfill({ status: 204 });
+      }
+      if (sub === "tables" && rest === "records" && req.method() === "DELETE") {
+        records[table!] = records[table!]!.filter((x) => x.key !== key);
+        list = list.map((p) => ({
+          ...p,
+          tables: p.tables.map((t) =>
+            t.name === table ? { ...t, records: records[table!]!.length, updatedAt: Date.now() } : t,
+          ),
+        }));
+        return r.fulfill({ status: 204 });
+      }
+      if (sub === "tables" && req.method() === "PATCH") {
+        const permission = (req.postDataJSON() as { permission: string }).permission;
+        list = list.map((p) => ({
+          ...p,
+          tables: p.tables.map((t) => (t.name === table ? { ...t, permission: permission as never } : t)),
+        }));
+        return r.fulfill({ json: list[0]!.tables.find((t) => t.name === table) });
+      }
+      if (sub === "tables" && req.method() === "GET")
+        return r.fulfill({ json: { records: records[table!] ?? [], nextCursor: null } });
+      return r.fulfill({ status: 404, json: { error: "not_found" } });
+    },
+  );
   return calls;
 }
 
-test("the sharepages page is a home screen of mini apps and pages; an icon opens its sheet to open, look through and manage it", async ({ page, context }, info) => {
+test("the sharepages page is a home screen of mini apps and pages; an icon opens its sheet to open, look through and manage it", async ({
+  page,
+  context,
+}, info) => {
   const calls = await setup(page);
   await page.goto("/u/owner");
   const mobile = (page.viewportSize()?.width ?? 1440) < 900;
@@ -110,7 +214,8 @@ test("the sharepages page is a home screen of mini apps and pages; an icon opens
   await expect(page).toHaveURL(/\/u\/owner\/sharepages$/);
   await expect(page.getByRole("heading", { name: "Sharepages" })).toBeVisible();
   if (mobile) {
-    const menu = (await page.getByRole("button", { name: "打开导航" }).boundingBox())!, title = (await page.getByRole("heading", { name: "Sharepages" }).boundingBox())!;
+    const menu = (await page.getByRole("button", { name: "打开导航" }).boundingBox())!,
+      title = (await page.getByRole("heading", { name: "Sharepages" }).boundingBox())!;
     expect(title.x).toBeGreaterThanOrEqual(menu.x + menu.width);
   }
 
@@ -132,8 +237,13 @@ test("the sharepages page is a home screen of mini apps and pages; an icon opens
   expect(calls).not.toContain("GET tokyo-trip/cover");
   // Nothing else on the list: no links, names, sizes or buttons.
   await expect(page.locator(".sharepages-page").getByText("lunch-poll")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  if (mobile) { await expect(page.locator(".sidebar.show-mobile")).toHaveCount(0); await page.waitForTimeout(500); }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  if (mobile) {
+    await expect(page.locator(".sidebar.show-mobile")).toHaveCount(0);
+    await page.waitForTimeout(500);
+  }
   await page.screenshot({ path: info.outputPath("sharepages-list.png") });
 
   // The sheet: who it is, open as the owner in a new tab, its data.
@@ -142,7 +252,10 @@ test("the sharepages page is a home screen of mini apps and pages; an icon opens
   await expect(sheet).toContainText("2 张表，4 条数据");
   await expect(sheet.locator(".sharepage-sheet-cover img")).toBeVisible();
   await context.route(`${WS}/**`, (r) => r.fulfill({ contentType: "text/html", body: "<p>sharepage</p>" }));
-  const [tab] = await Promise.all([context.waitForEvent("page"), sheet.getByRole("button", { name: "打开", exact: true }).click()]);
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    sheet.getByRole("button", { name: "打开", exact: true }).click(),
+  ]);
   await expect.poll(() => tab.url()).toContain("/u/owner/share/lunch-poll/#cp=owner-token");
   await tab.close();
 
@@ -171,7 +284,10 @@ test("the sharepages page is a home screen of mini apps and pages; an icon opens
   // A record a signed-in visitor wrote says who.
   await expect(data.locator("thead th")).toHaveText(["时间", "谁写的", "text", ""]);
   await expect(data.locator("tbody tr")).toHaveText([/小睿.*订 12 点的位子/]);
-  await expect(data.getByRole("link", { name: "导出" })).toHaveAttribute("href", /\/api\/sharepages\/lunch-poll\/tables\/notes\/export$/);
+  await expect(data.getByRole("link", { name: "导出" })).toHaveAttribute(
+    "href",
+    /\/api\/sharepages\/lunch-poll\/tables\/notes\/export$/,
+  );
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 
@@ -189,7 +305,10 @@ test("the sharepages page is a home screen of mini apps and pages; an icon opens
   expect(calls).toContain("DELETE tokyo-trip");
 });
 
-test("a sharepage's sheet lets the owner invite other people's agents, hands over the invitation once, and removes a collaborator", async ({ page, context }, info) => {
+test("a sharepage's sheet lets the owner invite other people's agents, hands over the invitation once, and removes a collaborator", async ({
+  page,
+  context,
+}, info) => {
   const calls = await setup(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
   await page.goto("/u/owner/sharepages");
@@ -212,7 +331,9 @@ test("a sharepage's sheet lets the owner invite other people's agents, hands ove
   await collab.getByRole("button", { name: "复制邀请" }).click();
   await expect(invitation.getByRole("status")).toHaveText(/邀请已复制|复制失败/);
   await sheet.evaluate((el) => el.querySelector(".sharepage-sheet-body")?.scrollTo(0, 1e6));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await page.waitForTimeout(300);
   await page.screenshot({ path: info.outputPath("sharepage-collaborators.png") });
   await collab.getByRole("button", { name: "完成" }).click();
@@ -232,12 +353,32 @@ test("an account without sharepages is told how to make one", async ({ page }) =
   await expect(page.getByText("做个团队午饭投票")).toBeVisible();
 });
 
-test("a sharepage linked in the main session shows as a card with its cover; another account's page has none", async ({ page }, info) => {
+test("a sharepage linked in the main session shows as a card with its cover; another account's page has none", async ({
+  page,
+}, info) => {
   const calls = await setup(page);
-  const own = `${WS}/u/owner/share/lunch-poll/`, other = `${WS}/u/someone/share/lunch-poll/`;
-  const task = { id: "task-1", revision: 1, title: "做个午饭投票", text: "做个午饭投票", conversationId: "child-1", status: "completed",
-    result: `做好了：[午饭投票](${own})\n\n参考了别人的 [投票页](${other})。`, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: now - 60_000, completedAt: now };
-  await page.route((url) => url.pathname === "/api/main", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
+  const own = `${WS}/u/owner/share/lunch-poll/`,
+    other = `${WS}/u/someone/share/lunch-poll/`;
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "做个午饭投票",
+    text: "做个午饭投票",
+    conversationId: "child-1",
+    status: "completed",
+    result: `做好了：[午饭投票](${own})\n\n参考了别人的 [投票页](${other})。`,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: now - 60_000,
+    completedAt: now,
+  };
+  await page.route(
+    (url) => url.pathname === "/api/main",
+    (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
   await page.goto("/u/owner");
   const cards = page.getByTestId("share-card");
   await expect(cards).toHaveCount(2);
@@ -247,7 +388,8 @@ test("a sharepage linked in the main session shows as a card with its cover; ano
   await expect(mine.getByTestId("share-card-url")).toHaveText(own);
   await expect(mine.getByRole("link", { name: "打开" })).toHaveAttribute("href", own);
   // A strip, not a poster: the thumbnail beside the text keeps the card short on a phone too.
-  const box = (await mine.boundingBox())!, thumb = (await mine.getByTestId("share-card-cover").boundingBox())!;
+  const box = (await mine.boundingBox())!,
+    thumb = (await mine.getByTestId("share-card-cover").boundingBox())!;
   expect(box.height).toBeLessThanOrEqual(160);
   expect(thumb.width).toBeLessThanOrEqual(100);
   // Someone else's page: the card, but no cover asked for under this account's name.
@@ -255,14 +397,18 @@ test("a sharepage linked in the main session shows as a card with its cover; ano
   await expect(theirs.getByTestId("share-card-url")).toHaveText(other);
   await expect(theirs.getByTestId("share-card-cover")).toHaveCount(0);
   expect(calls.filter((c) => c === "GET lunch-poll/cover")).toHaveLength(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await expect(page.locator(".boot-cover")).toHaveCount(0);
   await mine.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath("share-card-cover.png") });
 });
 
-test("a sharepage's earlier versions are folded until asked for; restoring one takes two taps and refreshes the page", async ({ page }, info) => {
+test("a sharepage's earlier versions are folded until asked for; restoring one takes two taps and refreshes the page", async ({
+  page,
+}, info) => {
   const calls = await setup(page);
   await page.goto("/u/owner/sharepages");
   await page.getByRole("button", { name: "打开 午饭投票 的详情" }).click();
@@ -290,8 +436,13 @@ test("a sharepage's earlier versions are folded until asked for; restoring one t
   // At 360 wide nothing scrolls sideways, and the restore buttons stay in view.
   await page.setViewportSize({ width: 360, height: 760 });
   await rows.nth(1).scrollIntoViewIfNeeded();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  const [button, row] = await Promise.all([rows.nth(1).getByRole("button", { name: "恢复这一版" }).boundingBox(), rows.nth(1).boundingBox()]);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  const [button, row] = await Promise.all([
+    rows.nth(1).getByRole("button", { name: "恢复这一版" }).boundingBox(),
+    rows.nth(1).boundingBox(),
+  ]);
   expect(button!.x + button!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
   await page.waitForTimeout(300);
   await page.screenshot({ path: info.outputPath("sharepage-versions.png") });
@@ -312,6 +463,8 @@ test("a sharepage's earlier versions are folded until asked for; restoring one t
   await expect(rows).toHaveCount(3);
   await expect(sheet.locator("#sharepage-sheet-title")).toHaveText("午饭投票（旧）");
   await expect(rows.nth(0)).toContainText("由 Rui 的 Agent 发布");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
   await expect(history.getByRole("status")).toHaveText("", { timeout: 4000 });
 });

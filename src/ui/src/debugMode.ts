@@ -18,13 +18,18 @@ export function useDebugMode(): [boolean, (on: boolean) => void] {
     const sync = () => setOn(read());
     window.addEventListener(EVENT, sync);
     window.addEventListener("storage", sync);
-    return () => { window.removeEventListener(EVENT, sync); window.removeEventListener("storage", sync); };
+    return () => {
+      window.removeEventListener(EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
   const set = useCallback((value: boolean) => {
     try {
       if (value) localStorage.setItem(KEY, "1");
       else localStorage.removeItem(KEY);
-    } catch { /* storage unavailable: the switch lasts for this page only */ }
+    } catch {
+      /* storage unavailable: the switch lasts for this page only */
+    }
     setOn(value);
     window.dispatchEvent(new Event(EVENT));
   }, []);

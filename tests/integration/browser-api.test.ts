@@ -75,7 +75,10 @@ describe("browser lifecycle API", () => {
       ...jsonPost(cookie, csrf),
       body: JSON.stringify({ id: "win-late", generation: 5 }),
     });
-    await h.request("/api/browser/viewer/release", { ...jsonPost(cookie, csrf), body: JSON.stringify({ id: "win-late" }) });
+    await h.request("/api/browser/viewer/release", {
+      ...jsonPost(cookie, csrf),
+      body: JSON.stringify({ id: "win-late" }),
+    });
     // A heartbeat from the released incarnation must not resurrect the lease.
     const late = await h.request("/api/browser/viewer/heartbeat", {
       ...jsonPost(cookie, csrf),
@@ -226,10 +229,7 @@ describe("proxy browser lease while the browser is being restored", () => {
 
   /** Resolve once `promise` settles, with a hard bound so a stuck await fails loudly. */
   const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
-    Promise.race([
-      promise,
-      new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
-    ]);
+    Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms))]);
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -338,11 +338,14 @@ describe("proxy browser lease while the browser is being restored", () => {
       ph.browserRuntime.wakeError = "unavailable";
       try {
         const res = await rawUpgrade(ph.primaryPort, "/v1/shell/ws", {
-          Origin: `http://127.0.0.1:${ph.primaryPort}`, Cookie: cookie,
+          Origin: `http://127.0.0.1:${ph.primaryPort}`,
+          Cookie: cookie,
         });
         expect(res.statusLine).toContain("101");
         expect(ph.browserRuntime.calls.wake).toBe(wakes);
-      } finally { ph.browserRuntime.wakeError = null; }
+      } finally {
+        ph.browserRuntime.wakeError = null;
+      }
     });
   });
 

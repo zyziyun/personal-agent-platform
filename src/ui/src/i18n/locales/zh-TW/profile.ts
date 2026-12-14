@@ -22,7 +22,11 @@ export const profile: typeof zh = {
     step: "最後一步",
     title: "介紹一下你自己",
     body: "四項都可以不填。寫上幾句，助理就知道怎麼稱呼你、該留意什麼；之後隨時可以在「設定 → 個人資料」修改。",
-    name: { label: "怎麼稱呼你", placeholder: "例如：小林", hint: "助理會這樣稱呼你；登入 sharepage 頁面時，頁面看到的也是這個名字" },
+    name: {
+      label: "怎麼稱呼你",
+      placeholder: "例如：小林",
+      hint: "助理會這樣稱呼你；登入 sharepage 頁面時，頁面看到的也是這個名字",
+    },
     done: "完成",
     skip: "略過",
   },

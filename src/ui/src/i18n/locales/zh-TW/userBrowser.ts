@@ -2,7 +2,12 @@ import type { userBrowser as zh } from "../zh/userBrowser";
 
 export const userBrowser: typeof zh = {
   task: {
-    states: { request: "需要你在 AI Chrome 裡操作", human: "你正在操作 AI Chrome", ai: "AI 正在用 Mac 上的 Chrome", done: "Mac 上的 AI Chrome" },
+    states: {
+      request: "需要你在 AI Chrome 裡操作",
+      human: "你正在操作 AI Chrome",
+      ai: "AI 正在用 Mac 上的 Chrome",
+      done: "Mac 上的 AI Chrome",
+    },
     group: (label: string) => `AI Chrome：${label}`,
     takeOver: "接管",
     done: "完成，繼續",
@@ -33,12 +38,17 @@ export const userBrowser: typeof zh = {
     task: (title: string) => (title ? `任務：${title}` : "任務"),
     close: (place: string) => `關閉 ${place}`,
     loading: "正在讀取 Mac 上的 AI Chrome…",
-    unlinked: "還沒有連線 Mac。在裝了 Personal Agent Mac App 的 Mac 上，開啟「手機」裡的「Mac 上的手機和瀏覽器」連線這台 Mac，AI 就能用那台 Mac 上專給它的 Chrome。",
+    unlinked:
+      "還沒有連線 Mac。在裝了 Personal Agent Mac App 的 Mac 上，開啟「手機」裡的「Mac 上的手機和瀏覽器」連線這台 Mac，AI 就能用那台 Mac 上專給它的 Chrome。",
     linkMac: "前往連線 Mac",
     offline: "連線的 Mac 現在離線：Mac 上的 App 沒開啟，或者 Mac 睡眠了。",
     unavailable: "Mac 上的 AI Chrome 沒有啟動：那台 Mac 需要裝有 Google Chrome。",
-    empty: "現在沒有開啟的頁面。AI 做任務時開啟的頁面會出現在這裡；你也可以在上面輸入網址，先把 AI 要用的網站登入好，登入狀態會一直保留。",
-    taskWatch: (title: string) => (title ? `這是任務「${title}」的頁面，只能看；要操作請點「接管」。` : "這是任務的頁面，只能看；要操作請點「接管」。"),
+    empty:
+      "現在沒有開啟的頁面。AI 做任務時開啟的頁面會出現在這裡；你也可以在上面輸入網址，先把 AI 要用的網站登入好，登入狀態會一直保留。",
+    taskWatch: (title: string) =>
+      title
+        ? `這是任務「${title}」的頁面，只能看；要操作請點「接管」。`
+        : "這是任務的頁面，只能看；要操作請點「接管」。",
     note: "AI 專用的 Chrome：在你的 Mac 背景執行，不跳出視窗、不佔用你的螢幕，也碰不到你自己的 Chrome。",
     failed: "操作失敗",
   },

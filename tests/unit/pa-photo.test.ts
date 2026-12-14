@@ -12,7 +12,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-pa-photo-"));
 fs.writeFileSync(path.join(dir, "pa-photo.py"), PHOTO_CLI_PY);
 
 /** Run a Python snippet with the CLI loaded as module `ap` (rembg and the face model replaced by fakes). */
-const py = (body: string) => JSON.parse(execFileSync("python3", ["-I", "-c", `
+const py = (body: string) =>
+  JSON.parse(
+    execFileSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `
 import importlib.util, json, sys
 import numpy as np, cv2
 from PIL import Image
@@ -25,7 +32,14 @@ def photo(w=600, h=800):
     base = np.stack([120 + 60 * np.sin(x / 90.0), 110 + 50 * np.cos(y / 70.0), 100 + 40 * np.sin((x + y) / 110.0)], axis=2)
     return np.clip(base + rng.normal(0, 18, (h, w, 3)), 0, 255).astype(np.uint8)
 ${body}
-`], { encoding: "utf8", timeout: 60_000 }).trim().split("\n").at(-1)!);
+`,
+      ],
+      { encoding: "utf8", timeout: 60_000 },
+    )
+      .trim()
+      .split("\n")
+      .at(-1)!,
+  );
 
 describe.skipIf(!hasLibraries)("pa-photo", () => {
   it("keeps the people's pixels exactly: inside the cut-out the result is the original with the same color change as everywhere", () => {
@@ -202,14 +216,22 @@ print(json.dumps({"body": ap.cutout_warnings(img, body), "head": ap.cutout_warni
 
   it("never writes over the original", () => {
     const src = path.join(dir, "same.png");
-    const r = spawnSync("python3", ["-I", "-c", `
+    const r = spawnSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `
 import importlib.util, argparse, numpy as np
 from PIL import Image
 spec = importlib.util.spec_from_file_location("ap", ${JSON.stringify(path.join(dir, "pa-photo.py"))})
 ap = importlib.util.module_from_spec(spec); spec.loader.exec_module(ap)
 Image.fromarray(np.zeros((10, 10, 3), np.uint8)).save(${JSON.stringify(src)})
 ap.cmd_retouch(argparse.Namespace(input=${JSON.stringify(src)}, output=${JSON.stringify(src)}))
-`], { encoding: "utf8" });
+`,
+      ],
+      { encoding: "utf8" },
+    );
     expect(r.status).toBe(1);
     expect(JSON.parse(r.stdout).error).toContain("the original stays");
   });
@@ -293,10 +315,22 @@ print(json.dumps({"ok": ok, "bad": bad, "looks": sorted(ap.LOOKS), "basic": json
 print(json.dumps({k: v for k, v in ap.LOOKS.items()}))
 `);
     // The control ranges of the bundled LightCraft 0.14.0 (controls --json).
-    const ranges: Record<string, [number, number]> = { "grading.shadows.hue": [0, 360], "grading.highlights.hue": [0, 360], "grading.shadows.sat": [0, 100],
-      "grading.highlights.sat": [0, 100], "grain.amount": [0, 100], "grain.size": [0, 100], "detail.nrLuminance": [0, 100], "detail.nrColor": [0, 100],
-      "detail.sharpenAmount": [0, 150], "detail.sharpenMasking": [0, 100], "light.exposure": [-5, 5] };
-    for (const [name, look] of Object.entries(r) as Array<[string, { set?: Record<string, number>; adjust?: Record<string, number>; then?: unknown[]; manual?: boolean }]>) {
+    const ranges: Record<string, [number, number]> = {
+      "grading.shadows.hue": [0, 360],
+      "grading.highlights.hue": [0, 360],
+      "grading.shadows.sat": [0, 100],
+      "grading.highlights.sat": [0, 100],
+      "grain.amount": [0, 100],
+      "grain.size": [0, 100],
+      "detail.nrLuminance": [0, 100],
+      "detail.nrColor": [0, 100],
+      "detail.sharpenAmount": [0, 150],
+      "detail.sharpenMasking": [0, 100],
+      "light.exposure": [-5, 5],
+    };
+    for (const [name, look] of Object.entries(r) as Array<
+      [string, { set?: Record<string, number>; adjust?: Record<string, number>; then?: unknown[]; manual?: boolean }]
+    >) {
       for (const [control, value] of Object.entries(look.set ?? {})) {
         expect(control, name).toMatch(/^[a-z]+(\.[a-zA-Z]+)+$/);
         const [lo, hi] = ranges[control] ?? [-100, 100];
@@ -304,7 +338,10 @@ print(json.dumps({k: v for k, v in ap.LOOKS.items()}))
         expect(value, `${name} ${control}`).toBeLessThanOrEqual(hi);
       }
     }
-    expect(r.mono.then).toEqual([["develop.treatment", { bw: true }], ["develop.autoBwMix", {}]]);
+    expect(r.mono.then).toEqual([
+      ["develop.treatment", { bw: true }],
+      ["develop.autoBwMix", {}],
+    ]);
     expect(r.night.manual).toBe(true);
     expect(r.warm.adjust).toEqual({ "wb.temp": 350 });
   });
@@ -325,7 +362,11 @@ print(json.dumps({"ok": ok, "spots": spots,
   "big": refused("m.heal_spots(['500,400,60'], (1000, 800))"),
   "outside": refused("m.heal_spots(['1500,400,6'], (1000, 800))")}))
 `);
-    expect(r.ok).toEqual([["faces", "", { "light.exposure": 0.4, "light.shadows": 20 }], ["top", 0.4, { "light.highlights": -40 }], ["radial", [100, 200, 50], { "light.exposure": 0.2 }]]);
+    expect(r.ok).toEqual([
+      ["faces", "", { "light.exposure": 0.4, "light.shadows": 20 }],
+      ["top", 0.4, { "light.highlights": -40 }],
+      ["radial", [100, 200, 50], { "light.exposure": 0.2 }],
+    ]);
     // A heal spot is LightCraft's spot at the normalized centre, its size a little more than the spot's diameter.
     expect(r.spots).toEqual([["spot.add", { mode: "heal", points: [[0.5, 0.5]], size: 0.0156 }]]);
     expect(r.region).toContain("--local region is one of");

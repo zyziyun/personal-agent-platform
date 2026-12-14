@@ -77,18 +77,30 @@ export class Jev {
    * Ask every question at once; an answer that breaks the invariants fails the call,
    * except for the `optional` questions, whose unusable answers are left out instead.
    */
-  async decide(state: Record<string, unknown>, questions: Record<string, JevQuestion>, opts: { timeoutMs?: number; signal?: AbortSignal; optional?: string[] } = {}): Promise<JevResult> {
+  async decide(
+    state: Record<string, unknown>,
+    questions: Record<string, JevQuestion>,
+    opts: { timeoutMs?: number; signal?: AbortSignal; optional?: string[] } = {},
+  ): Promise<JevResult> {
     const key = this.#secret();
     if (!key) throw new Error(t().agent.jev.notConfigured);
     const body = JSON.stringify({
       model: this.#cfg.jev.model,
       state,
-      questions: Object.fromEntries(Object.entries(questions).map(([name, q]) => [name, { type: "choice", criteria: q.criteria, instructions: q.instructions }])),
+      questions: Object.fromEntries(
+        Object.entries(questions).map(([name, q]) => [
+          name,
+          { type: "choice", criteria: q.criteria, instructions: q.instructions },
+        ]),
+      ),
     });
     const started = Date.now();
     const timeoutMs = opts.timeoutMs ?? this.#cfg.jev.timeoutMs;
     for (let attempt = 0; ; attempt++) {
-      const signal = AbortSignal.any([AbortSignal.timeout(Math.max(1_000, timeoutMs - (Date.now() - started))), ...(opts.signal ? [opts.signal] : [])]);
+      const signal = AbortSignal.any([
+        AbortSignal.timeout(Math.max(1_000, timeoutMs - (Date.now() - started))),
+        ...(opts.signal ? [opts.signal] : []),
+      ]);
       const res = await fetch(this.#cfg.jev.endpoint, {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },

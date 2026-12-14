@@ -16,14 +16,21 @@ const OUT = "var/.playwright-artifacts/menu-qa";
 
 /** Wait for entry animations to settle so a screenshot shows the final frame. */
 async function settle(page: import("@playwright/test").Page, selector: string): Promise<void> {
-  await page.locator(selector).first().evaluate(async (el) => {
-    await Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
-  });
+  await page
+    .locator(selector)
+    .first()
+    .evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    });
 }
 
 function sseWithConversation(): string {
   const messages = [
-    { id: 1, type: "item/completed", payload: { item: { id: "u1", type: "userMessage", text: "帮我查一下今天的日程。" } } },
+    {
+      id: 1,
+      type: "item/completed",
+      payload: { item: { id: "u1", type: "userMessage", text: "帮我查一下今天的日程。" } },
+    },
     {
       id: 2,
       type: "item/completed",
@@ -45,9 +52,12 @@ function sseWithConversation(): string {
         payload: m.payload,
       })}\n\n`,
   );
-  return ["retry: 3000", "", ...frames, `event: replay.complete\ndata: ${JSON.stringify({ lastEventId: 3, replayed: 3 })}\n\n`].join(
-    "\n",
-  );
+  return [
+    "retry: 3000",
+    "",
+    ...frames,
+    `event: replay.complete\ndata: ${JSON.stringify({ lastEventId: 3, replayed: 3 })}\n\n`,
+  ].join("\n");
 }
 
 test.describe("menu QA screenshots", () => {

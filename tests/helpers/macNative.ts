@@ -8,7 +8,14 @@ import { MacNativeGateway } from "../../src/control/macNative.js";
 import type { Vault } from "../../src/control/vault.js";
 
 /** The Mac's three parts and the one MCP server (pa_mac_native) the executor reaches them through, as src/control/index.ts builds them. */
-export function macParts(opts: { cfg: Config; log: Logger; usernameOf: (userId: string) => string | null; userIdOf: (username: string) => string | null; links: DeviceLinks; vaultFor?: (userId: string) => Promise<Vault> }) {
+export function macParts(opts: {
+  cfg: Config;
+  log: Logger;
+  usernameOf: (userId: string) => string | null;
+  userIdOf: (username: string) => string | null;
+  links: DeviceLinks;
+  vaultFor?: (userId: string) => Promise<Vault>;
+}) {
   const part = { cfg: opts.cfg, log: opts.log, userIdOf: opts.userIdOf, links: opts.links };
   const phone = new PhoneGateway(part);
   const browser = new UserBrowserGateway({ ...part, vaultFor: opts.vaultFor });

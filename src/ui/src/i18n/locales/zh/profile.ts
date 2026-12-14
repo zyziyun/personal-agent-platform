@@ -23,7 +23,11 @@ export const profile = {
     title: "介绍一下你自己",
     body: "四项都可以不填。写上几句，助理就知道怎么称呼你、该留意什么；之后随时可以在「配置 → 个人资料」修改。",
     /** One name for both: what the assistant calls the person, and the nickname a sharepage sees. */
-    name: { label: "怎么称呼你", placeholder: "例如：小林", hint: "助理会这样称呼你；登录 sharepage 页面时，页面看到的也是这个名字" },
+    name: {
+      label: "怎么称呼你",
+      placeholder: "例如：小林",
+      hint: "助理会这样称呼你；登录 sharepage 页面时，页面看到的也是这个名字",
+    },
     done: "完成",
     skip: "跳过",
   },

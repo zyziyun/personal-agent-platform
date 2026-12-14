@@ -7,11 +7,19 @@ import type { AppContext } from "../../src/control/context.js";
 
 let db: Db;
 const add = (id: string, username: string) =>
-  db.prepare("INSERT INTO owners (id, username, password_hash, password_salt, password_params, created_at, role) VALUES (?,?,?,?,?,?,'member')")
+  db
+    .prepare(
+      "INSERT INTO owners (id, username, password_hash, password_salt, password_params, created_at, role) VALUES (?,?,?,?,?,?,'member')",
+    )
     .run(id, username, "h", "s", "scrypt$1$1$1$1", Date.now());
-const suspend = (id: string) => db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run(suspensionKey(id), String(Date.now()));
+const suspend = (id: string) =>
+  db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run(suspensionKey(id), String(Date.now()));
 
-beforeEach(() => { db = openDb(":memory:"); add("user_a", "alice"); add("user_b", "bob"); });
+beforeEach(() => {
+  db = openDb(":memory:");
+  add("user_a", "alice");
+  add("user_b", "bob");
+});
 afterEach(() => db.close());
 
 it("stops a suspended account's sessions and refuses new ones, and lifting restores the same session", () => {

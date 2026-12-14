@@ -20,6 +20,9 @@ export function envBrief(envs: EnvInfo[], platform: string | null | undefined): 
   if (!devices.length) return "";
   const kind = platform ? PLATFORM_KIND[platform] : undefined;
   const using = kind ? devices.find((e) => e.kind === kind && e.online && e.foreground) : undefined;
-  const lines = devices.map((e) => `- ${e.name} (${e.id}, ${e.kind}): ${e.online ? `online${e.foreground ? ", app on screen" : ""}` : "offline"}; ${e.capabilities.length ? e.capabilities.join(", ") : "nothing turned on"}${e === using ? " — the user is using it now: prefer it for what concerns this device" : ""}`);
+  const lines = devices.map(
+    (e) =>
+      `- ${e.name} (${e.id}, ${e.kind}): ${e.online ? `online${e.foreground ? ", app on screen" : ""}` : "offline"}; ${e.capabilities.length ? e.capabilities.join(", ") : "nothing turned on"}${e === using ? " — the user is using it now: prefer it for what concerns this device" : ""}`,
+  );
   return ["Execution environments now (pa_env; the sandbox is always there):", ...lines].join("\n");
 }

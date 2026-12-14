@@ -56,8 +56,17 @@ export function extractFileRefs(markdown: string): FileRef[] {
     if (!path || seen.has(path)) return;
     seen.add(path);
     const title = label.replace(/[*_`]/g, "").trim();
-    refs.push({ path, name: nameOf(path), kind: workspaceFileKind(path), image,
-      ...(!image && title && title !== nameOf(path) && !/^(?:下载|下载文件|下载图片|点击下载|查看|打开|download)$/i.test(title) ? { title } : {}), // i18n-exempt: matches generic link text written by the agent
+    refs.push({
+      path,
+      name: nameOf(path),
+      kind: workspaceFileKind(path),
+      image,
+      ...(!image &&
+      title &&
+      title !== nameOf(path) &&
+      !/^(?:下载|下载文件|下载图片|点击下载|查看|打开|download)$/i.test(title)
+        ? { title }
+        : {}), // i18n-exempt: matches generic link text written by the agent
     });
   };
 
@@ -88,9 +97,7 @@ export function extractFileRefs(markdown: string): FileRef[] {
  * as-is: percent-decoding it would corrupt a real file name containing `%` and
  * silently drop that card.
  */
-export function attachmentRefs(
-  attachments: ReadonlyArray<{ path?: string; name?: string; kind?: string }>,
-): FileRef[] {
+export function attachmentRefs(attachments: ReadonlyArray<{ path?: string; name?: string; kind?: string }>): FileRef[] {
   const seen = new Set<string>();
   const refs: FileRef[] = [];
   for (const attachment of attachments) {
@@ -122,20 +129,23 @@ const MEDIA_LINE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+)?)\[([^\]\n]+)\]\((<[^>\n]+>|[^)
 export function embedMediaLinks(markdown: string): string {
   if (!markdown || !/\.(?:mp4|m4v|mov|webm|mp3|m4a|aac|wav|ogg|oga|opus|flac)\b/i.test(markdown)) return markdown;
   let fence: string | null = null;
-  return markdown.split("\n").map((line) => {
-    const opener = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (opener) {
-      if (fence === null) fence = opener[1]![0]!;
-      else if (opener[1]![0] === fence) fence = null;
-      return line;
-    }
-    if (fence !== null) return line;
-    const m = MEDIA_LINE.exec(line);
-    if (!m) return line;
-    const href = m[3]!.replace(/^<|>$/g, "");
-    const path = workspaceFilePathFromHref(href.includes(" ") ? encodeURI(href) : href);
-    if (!path) return line;
-    const kind = workspaceFileKind(path);
-    return kind === "audio" || kind === "video" ? `${m[1]}![${m[2]}](${m[3]})` : line;
-  }).join("\n");
+  return markdown
+    .split("\n")
+    .map((line) => {
+      const opener = /^\s*(`{3,}|~{3,})/.exec(line);
+      if (opener) {
+        if (fence === null) fence = opener[1]![0]!;
+        else if (opener[1]![0] === fence) fence = null;
+        return line;
+      }
+      if (fence !== null) return line;
+      const m = MEDIA_LINE.exec(line);
+      if (!m) return line;
+      const href = m[3]!.replace(/^<|>$/g, "");
+      const path = workspaceFilePathFromHref(href.includes(" ") ? encodeURI(href) : href);
+      if (!path) return line;
+      const kind = workspaceFileKind(path);
+      return kind === "audio" || kind === "video" ? `${m[1]}![${m[2]}](${m[3]})` : line;
+    })
+    .join("\n");
 }

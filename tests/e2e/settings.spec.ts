@@ -37,7 +37,11 @@ async function waitForLoadedSettings(page: Page) {
 
 async function setup(
   page: Page,
-  opts: { running?: boolean; settingsModels?: unknown[]; settings?: { model: string | null; effort: string | null } } = {},
+  opts: {
+    running?: boolean;
+    settingsModels?: unknown[];
+    settings?: { model: string | null; effort: string | null };
+  } = {},
 ) {
   const conversation = makeConversation(id, "配置页验证会话");
   if (opts.running) conversation.status = "running";
@@ -57,7 +61,9 @@ async function setup(
   return settings;
 }
 
-test("config page saves, survives a reload and applies to later messages without model fields", async ({ page }, info) => {
+test("config page saves, survives a reload and applies to later messages without model fields", async ({
+  page,
+}, info) => {
   const mobile = info.project.name.startsWith("mobile");
   const settings = await setup(page);
   let savedBody: unknown;
@@ -111,7 +117,9 @@ test("config page saves, survives a reload and applies to later messages without
   expect(turnBody).not.toHaveProperty("effort");
 });
 
-test("config page is reachable from the mobile conversation list and keeps drafts and attachments", async ({ page }, info) => {
+test("config page is reachable from the mobile conversation list and keeps drafts and attachments", async ({
+  page,
+}, info) => {
   test.skip(!info.project.name.startsWith("mobile"), "mobile drawer entry");
   await setup(page);
   // Draft + attachment typed before opening the drawer.
@@ -139,7 +147,9 @@ test("config page is reachable from the mobile conversation list and keeps draft
   await expect(page.locator(".composer .chip")).toContainText("保留附件.txt");
 });
 
-test("config page surfaces a save failure, retries a failed load and disables saving without a model list", async ({ page }, info) => {
+test("config page surfaces a save failure, retries a failed load and disables saving without a model list", async ({
+  page,
+}, info) => {
   const mobile = info.project.name.startsWith("mobile");
   await setup(page);
   await openSettings(page, mobile);
@@ -178,7 +188,12 @@ test("config page surfaces a save failure, retries a failed load and disables sa
   await page.route("**/api/settings", async (route) => {
     if (route.request().method() !== "PUT") {
       return route.fulfill({
-        json: { settings: { model: null, effort: null }, defaultModel: "gpt-6-sol", models: [], savedModelAvailable: null },
+        json: {
+          settings: { model: null, effort: null },
+          defaultModel: "gpt-6-sol",
+          models: [],
+          savedModelAvailable: null,
+        },
       });
     }
     await route.fallback();
@@ -201,7 +216,12 @@ test("config page chooses the executor, then only that executor's models", async
   });
   const settings = await setup(page, {
     settingsModels: [
-      { id: "gpt-6-sol", displayName: "GPT-6-Sol", supportedReasoningEfforts: ["low", "medium", "high"], defaultReasoningEffort: "medium" },
+      {
+        id: "gpt-6-sol",
+        displayName: "GPT-6-Sol",
+        supportedReasoningEfforts: ["low", "medium", "high"],
+        defaultReasoningEffort: "medium",
+      },
       claude("claude-opus-5-5", "Claude Opus 5.5"),
       claude("claude-sonnet-5-5", "Claude Sonnet 5.5"),
     ],
@@ -212,7 +232,10 @@ test("config page chooses the executor, then only that executor's models", async
     await route.fallback();
   });
   const optionValues = (label: string) =>
-    page.getByLabel(label, { exact: true }).locator("option").evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
+    page
+      .getByLabel(label, { exact: true })
+      .locator("option")
+      .evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
 
   await openSettings(page, mobile);
   await waitForLoadedSettings(page);
@@ -247,7 +270,9 @@ test("config page chooses the executor, then only that executor's models", async
   await page.getByLabel("执行器", { exact: true }).selectOption("codex");
   await expect(page.getByLabel("模型", { exact: true })).toHaveValue("gpt-6-sol");
   await expect(page.getByLabel("思考强度", { exact: true })).toHaveValue("");
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
@@ -323,80 +348,125 @@ test("config page has no horizontal overflow in dark and light at each viewport"
       });
       // Back to the entries, which fit as well, then to the chat.
       await page.getByRole("button", { name: "← 配置" }).click();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-      await page.screenshot({ animations: "disabled", scale: "css", path: `${evidence}/${info.project.name}-${width}-${theme}-entries.png` });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        animations: "disabled",
+        scale: "css",
+        path: `${evidence}/${info.project.name}-${width}-${theme}-entries.png`,
+      });
       await page.getByRole("button", { name: "← 返回会话" }).click();
     }
   }
 });
 
-test('SOUL editor saves independently, preserves conflict drafts and persists empty clearing',async({page},info)=>{
- await page.route('**/api/main*',r=>r.fulfill({json:{mode:'tasks',tasks:[],nextBefore:null}}));
- await setup(page,{settingsModels:[]});
- const openSoul=async()=>{if(info.project.name.startsWith('mobile'))await page.getByRole('button',{name:'打开导航'}).click();await page.locator('.sidebar').getByRole('button',{name:'配置',exact:true}).click();await openSettingsEntry(page,'助理设定');};
- let content='# SOUL.md\n你是小助理。';let revision='one';let conflict=false;
- await page.route('**/api/settings/soul',async r=>{
-  if(r.request().method()==='PUT'){
-   const body=r.request().postDataJSON();
-   if(conflict)return r.fulfill({status:409,json:{message:'SOUL.md 已在其他页面修改，请重新加载后合并你的修改。'}});
-   expect(body.revision).toBe(revision);content=body.content;revision+='x';
-  }
-  return r.fulfill({json:{content,revision,defaultContent:'# SOUL.md\n默认助理',maxBytes:65536}});
- });
- await openSoul();
- const editor=page.getByRole('textbox',{name:'SOUL.md 内容'});
- await expect(editor).toHaveValue(content);
- await editor.fill('# SOUL.md\n我叫 PA，是你的个人助理。');
- await page.getByRole('button',{name:'保存 SOUL.md',exact:true}).click();
- await expect(page.getByText('SOUL.md 已保存，下次任务开始时生效。',{exact:true})).toBeVisible();
- await page.reload();await openSoul();await expect(editor).toHaveValue(content);
- conflict=true;await editor.fill('保留未保存草稿');await page.getByRole('button',{name:'保存 SOUL.md',exact:true}).click();
- await expect(page.getByRole('region',{name:'助理设定'}).getByRole('alert')).toContainText('其他页面');await expect(editor).toHaveValue('保留未保存草稿');
- conflict=false;await editor.fill('');await page.getByRole('button',{name:'保存 SOUL.md',exact:true}).click();await expect(page.locator('.soul-saved')).toBeVisible();expect(content).toBe('');
- await page.getByRole('button',{name:'填入默认设定'}).click();await expect(editor).toHaveValue('# SOUL.md\n默认助理');
- if(info.project.name.startsWith('mobile'))await page.setViewportSize({width:360,height:844});
- await editor.scrollIntoViewIfNeeded();expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
- await page.screenshot({path:info.outputPath('soul.png')});
+test("SOUL editor saves independently, preserves conflict drafts and persists empty clearing", async ({
+  page,
+}, info) => {
+  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
+  await setup(page, { settingsModels: [] });
+  const openSoul = async () => {
+    if (info.project.name.startsWith("mobile")) await page.getByRole("button", { name: "打开导航" }).click();
+    await page.locator(".sidebar").getByRole("button", { name: "配置", exact: true }).click();
+    await openSettingsEntry(page, "助理设定");
+  };
+  let content = "# SOUL.md\n你是小助理。";
+  let revision = "one";
+  let conflict = false;
+  await page.route("**/api/settings/soul", async (r) => {
+    if (r.request().method() === "PUT") {
+      const body = r.request().postDataJSON();
+      if (conflict)
+        return r.fulfill({ status: 409, json: { message: "SOUL.md 已在其他页面修改，请重新加载后合并你的修改。" } });
+      expect(body.revision).toBe(revision);
+      content = body.content;
+      revision += "x";
+    }
+    return r.fulfill({ json: { content, revision, defaultContent: "# SOUL.md\n默认助理", maxBytes: 65536 } });
+  });
+  await openSoul();
+  const editor = page.getByRole("textbox", { name: "SOUL.md 内容" });
+  await expect(editor).toHaveValue(content);
+  await editor.fill("# SOUL.md\n我叫 PA，是你的个人助理。");
+  await page.getByRole("button", { name: "保存 SOUL.md", exact: true }).click();
+  await expect(page.getByText("SOUL.md 已保存，下次任务开始时生效。", { exact: true })).toBeVisible();
+  await page.reload();
+  await openSoul();
+  await expect(editor).toHaveValue(content);
+  conflict = true;
+  await editor.fill("保留未保存草稿");
+  await page.getByRole("button", { name: "保存 SOUL.md", exact: true }).click();
+  await expect(page.getByRole("region", { name: "助理设定" }).getByRole("alert")).toContainText("其他页面");
+  await expect(editor).toHaveValue("保留未保存草稿");
+  conflict = false;
+  await editor.fill("");
+  await page.getByRole("button", { name: "保存 SOUL.md", exact: true }).click();
+  await expect(page.locator(".soul-saved")).toBeVisible();
+  expect(content).toBe("");
+  await page.getByRole("button", { name: "填入默认设定" }).click();
+  await expect(editor).toHaveValue("# SOUL.md\n默认助理");
+  if (info.project.name.startsWith("mobile")) await page.setViewportSize({ width: 360, height: 844 });
+  await editor.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("soul.png") });
 });
 
-
-test('main settings are entries and switches on one column, and keep the mobile header clear',async({page},info)=>{
- await page.route('**/api/main*',r=>r.fulfill({json:{mode:'tasks',tasks:[],nextBefore:null}}));
- await setup(page);
- const mobile=info.project.name.startsWith('mobile');
- if(mobile)await page.getByRole('button',{name:'打开导航'}).click();
- await page.locator('.sidebar').getByRole('button',{name:'配置',exact:true}).click();
- // Entries open pages of their own; the switches stay on the page. No iPhone entry in a browser that never linked one.
- const entries=page.getByRole('navigation',{name:'配置项'}).getByRole('button');
- await expect(entries).toHaveText(['个人资料','助理设定SOUL.md','运行偏好','邀请码','用户支持','历史召回','账户与隐私'].map(x=>new RegExp(`^${x}`)));
- await expect(page.getByRole('textbox',{name:'SOUL.md 内容'})).toHaveCount(0);
- await expect(page.getByRole('combobox',{name:'界面语言'})).toBeVisible();
- for(const theme of ['light','dark'] as const){
-  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
-  for(const width of mobile?[390,360]:[1440]){
-   await page.setViewportSize({width,height:mobile?844:900});
-   const cards=page.locator('.settings-card');await expect(cards.first()).toHaveAttribute('aria-label','配置项');
-   const n=await cards.count();expect(n).toBeGreaterThanOrEqual(3);
-   const a=await cards.nth(0).boundingBox();
-   for(let i=1;i<n;i++){const b=await cards.nth(i).boundingBox();expect(a!.x).toBe(b!.x);expect(a!.width).toBe(b!.width);}
-   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
-   if(mobile){const menu=await page.getByRole('button',{name:'打开导航'}).boundingBox();const heading=await page.locator('.settings-head h2').boundingBox();expect(heading!.x).toBeGreaterThanOrEqual(menu!.x+menu!.width);}
-   await page.screenshot({path:info.outputPath(`settings-${width}-${theme}.png`)});
+test("main settings are entries and switches on one column, and keep the mobile header clear", async ({
+  page,
+}, info) => {
+  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [], nextBefore: null } }));
+  await setup(page);
+  const mobile = info.project.name.startsWith("mobile");
+  if (mobile) await page.getByRole("button", { name: "打开导航" }).click();
+  await page.locator(".sidebar").getByRole("button", { name: "配置", exact: true }).click();
+  // Entries open pages of their own; the switches stay on the page. No iPhone entry in a browser that never linked one.
+  const entries = page.getByRole("navigation", { name: "配置项" }).getByRole("button");
+  await expect(entries).toHaveText(
+    ["个人资料", "助理设定SOUL.md", "运行偏好", "邀请码", "用户支持", "历史召回", "账户与隐私"].map(
+      (x) => new RegExp(`^${x}`),
+    ),
+  );
+  await expect(page.getByRole("textbox", { name: "SOUL.md 内容" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "界面语言" })).toBeVisible();
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+    }, theme);
+    for (const width of mobile ? [390, 360] : [1440]) {
+      await page.setViewportSize({ width, height: mobile ? 844 : 900 });
+      const cards = page.locator(".settings-card");
+      await expect(cards.first()).toHaveAttribute("aria-label", "配置项");
+      const n = await cards.count();
+      expect(n).toBeGreaterThanOrEqual(3);
+      const a = await cards.nth(0).boundingBox();
+      for (let i = 1; i < n; i++) {
+        const b = await cards.nth(i).boundingBox();
+        expect(a!.x).toBe(b!.x);
+        expect(a!.width).toBe(b!.width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      if (mobile) {
+        const menu = await page.getByRole("button", { name: "打开导航" }).boundingBox();
+        const heading = await page.locator(".settings-head h2").boundingBox();
+        expect(heading!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
+      }
+      await page.screenshot({ path: info.outputPath(`settings-${width}-${theme}.png`) });
+    }
   }
- }
- // An entry opens its page at its own address; its way back returns to the entries, and the browser's back from there leaves the page.
- await openSettingsEntry(page,'运行偏好');
- await expect(page).toHaveURL(/\/settings\/run$/);
- await expect(page.getByRole('heading',{name:'运行偏好'})).toBeVisible();
- await page.getByRole('button',{name:'保存',exact:true}).scrollIntoViewIfNeeded();
- await expect(page.getByRole('button',{name:'恢复默认',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'← 配置'}).click();
- await expect(page).toHaveURL(/\/settings$/);
- await page.goBack();
- await expect(page.getByRole('heading',{name:'配置'})).toHaveCount(0);
- // An address naming a page opens it directly.
- await page.goto('/u/owner/settings/soul');
- await expect(page.getByRole('textbox',{name:'SOUL.md 内容'})).toBeVisible();
+  // An entry opens its page at its own address; its way back returns to the entries, and the browser's back from there leaves the page.
+  await openSettingsEntry(page, "运行偏好");
+  await expect(page).toHaveURL(/\/settings\/run$/);
+  await expect(page.getByRole("heading", { name: "运行偏好" })).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "恢复默认", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "← 配置" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "配置" })).toHaveCount(0);
+  // An address naming a page opens it directly.
+  await page.goto("/u/owner/settings/soul");
+  await expect(page.getByRole("textbox", { name: "SOUL.md 内容" })).toBeVisible();
 });
 
 test("config page shows how well the dispatcher recalls past tasks, per range", async ({ page }, info) => {
@@ -411,7 +481,9 @@ test("config page shows how well the dispatcher recalls past tasks, per range", 
   await card.getByRole("button", { name: "近 30 天" }).click();
   await expect(card).toContainText("120 次");
   await expect(card.getByRole("button", { name: "近 30 天" })).toHaveAttribute("aria-pressed", "true");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(1);
   await card.screenshot({ path: info.outputPath("recall-card.png") });
 });
 

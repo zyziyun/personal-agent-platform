@@ -56,9 +56,18 @@ export function parseCameras(raw: string): Record<string, HaCameraSpec> {
     const v = value as Record<string, unknown>;
     const ptz = typeof v.ptz === "string" && /^[a-z0-9_]+$/.test(v.ptz) ? v.ptz : undefined;
     // A list that isn't one hides the camera from everyone rather than showing it to all.
-    const accounts = v.accounts === undefined ? undefined
-      : Array.isArray(v.accounts) ? v.accounts.filter((a): a is string => typeof a === "string" && /^[\w.-]+$/.test(a)) : [];
-    out[entity] = { recordings: folder(v.recordings), events: folder(v.events), ptz, ...(accounts ? { accounts } : {}) };
+    const accounts =
+      v.accounts === undefined
+        ? undefined
+        : Array.isArray(v.accounts)
+          ? v.accounts.filter((a): a is string => typeof a === "string" && /^[\w.-]+$/.test(a))
+          : [];
+    out[entity] = {
+      recordings: folder(v.recordings),
+      events: folder(v.events),
+      ptz,
+      ...(accounts ? { accounts } : {}),
+    };
   }
   return out;
 }
@@ -437,7 +446,14 @@ export function loadConfig(): {
   const dataDir = envStr("PA_DATA_DIR", path.join(PROJECT_ROOT, "var"));
   const primaryHost = envStr("PA_PRIMARY_HOST", "agent.personalagent.example").toLowerCase();
   const workspaceHost = envStr("PA_WORKSPACE_HOST", "agent-workspace.personalagent.example").toLowerCase();
-  const loopbackHosts = [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, `localhost:${uiPort}`, "localhost", "127.0.0.1"];
+  const loopbackHosts = [
+    `localhost:${port}`,
+    `127.0.0.1:${port}`,
+    `[::1]:${port}`,
+    `localhost:${uiPort}`,
+    "localhost",
+    "127.0.0.1",
+  ];
   const allowedHosts = [
     ...parseList(envStr("PA_ALLOWED_HOSTS", "")).map((h) => h.toLowerCase()),
     primaryHost,
@@ -457,7 +473,11 @@ export function loadConfig(): {
   // local development uses 127.0.0.1 for the companion and localhost for the
   // control plane, so cross-origin rules behave like production (where the two
   // sites are different hostnames).
-  const workspaceOrigins = [...parseList(envStr("PA_WORKSPACE_ORIGINS", "")), `https://${workspaceHost}`, `http://127.0.0.1:${port}`];
+  const workspaceOrigins = [
+    ...parseList(envStr("PA_WORKSPACE_ORIGINS", "")),
+    `https://${workspaceHost}`,
+    `http://127.0.0.1:${port}`,
+  ];
 
   // Pinned Codex CLI in the persistent CODEX_HOME volume. One version drives
   // both the install prefix and the binary path so they can never drift apart.
@@ -473,7 +493,7 @@ export function loadConfig(): {
   return {
     port,
     bind,
-    memberModelPort:envInt("PA_MEMBER_MODEL_PORT",4996),
+    memberModelPort: envInt("PA_MEMBER_MODEL_PORT", 4996),
     dataDir,
     dbPath: envStr("PA_DB_PATH", path.join(dataDir, "personal-agent.sqlite")),
     ownerSecretPath: envStr("PA_OWNER_SECRET_PATH", path.join(dataDir, "owner-secret.txt")),
@@ -523,7 +543,9 @@ export function loadConfig(): {
     loginMaxFailures: envInt("PA_LOGIN_MAX_FAILURES", 5),
     loginWindowMs: envInt("PA_LOGIN_WINDOW_MINUTES", 15) * 60_000,
     loginLockoutMs: envInt("PA_LOGIN_LOCKOUT_MINUTES", 15) * 60_000,
-    inviteEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(envStr("PA_INVITE_EMAIL").trim()) ? envStr("PA_INVITE_EMAIL").trim() : "",
+    inviteEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(envStr("PA_INVITE_EMAIL").trim())
+      ? envStr("PA_INVITE_EMAIL").trim()
+      : "",
     resendApiKey: (() => {
       if (envStr("PA_RESEND_API_KEY").trim()) return envStr("PA_RESEND_API_KEY").trim();
       // No file (or compose's /dev/null placeholder) leaves registration without an emailed code.
@@ -636,18 +658,26 @@ export function loadConfig(): {
       // Chromium 154 for Ubuntu 22.04 arm64 from the xtradeb PPA (a regular build: Cloudflare stalls
       // Chrome for Testing, and Google ships no arm64 Chrome), plus the two Ubuntu libraries it needs
       // that the image lacks. Override with comma-separated `url#sha256` entries.
-      build: envStr("PA_BROWSER_BUILD", "on") === "off" ? null : {
-        packages: envStr("PA_BROWSER_BUILD_PACKAGES", [
-          "https://launchpad.net/~xtradeb/+archive/ubuntu/apps/+files/chromium_154.0.8037.57-1xtradeb1.2204.1_arm64.deb#f1baa0efd51730e88e47ec10f020a03d0af071e5c0410a8ea66847e6390b2e33",
-          "https://launchpad.net/~xtradeb/+archive/ubuntu/apps/+files/chromium-common_154.0.8037.57-1xtradeb1.2204.1_arm64.deb#7f9084c52d7b511540a7d21c1b208a5cfe4ae08d74bfd0a40ecaad60cfc157fe",
-          "https://launchpad.net/ubuntu/+archive/primary/+files/libopenh264-6_2.2.0+dfsg-2_arm64.deb#7c954033634a7c8980e1d6179afcd4a0edd1924a020caa46628386e8c77d75aa",
-          "https://launchpad.net/ubuntu/+archive/primary/+files/libxnvctrl0_510.47.03-0ubuntu1.22.04.1_arm64.deb#2dd5ef51664f355fd28d6264ca63102fe507c65bcd74c27c8b07f432c98bf618",
-        ].join(",")).split(",").map((entry) => {
-          const [url = "", sha256 = ""] = entry.trim().split("#");
-          return { url, sha256 };
-        }),
-        arch: envStr("PA_BROWSER_BUILD_ARCH", "aarch64"),
-      },
+      build:
+        envStr("PA_BROWSER_BUILD", "on") === "off"
+          ? null
+          : {
+              packages: envStr(
+                "PA_BROWSER_BUILD_PACKAGES",
+                [
+                  "https://launchpad.net/~xtradeb/+archive/ubuntu/apps/+files/chromium_154.0.8037.57-1xtradeb1.2204.1_arm64.deb#f1baa0efd51730e88e47ec10f020a03d0af071e5c0410a8ea66847e6390b2e33",
+                  "https://launchpad.net/~xtradeb/+archive/ubuntu/apps/+files/chromium-common_154.0.8037.57-1xtradeb1.2204.1_arm64.deb#7f9084c52d7b511540a7d21c1b208a5cfe4ae08d74bfd0a40ecaad60cfc157fe",
+                  "https://launchpad.net/ubuntu/+archive/primary/+files/libopenh264-6_2.2.0+dfsg-2_arm64.deb#7c954033634a7c8980e1d6179afcd4a0edd1924a020caa46628386e8c77d75aa",
+                  "https://launchpad.net/ubuntu/+archive/primary/+files/libxnvctrl0_510.47.03-0ubuntu1.22.04.1_arm64.deb#2dd5ef51664f355fd28d6264ca63102fe507c65bcd74c27c8b07f432c98bf618",
+                ].join(","),
+              )
+                .split(",")
+                .map((entry) => {
+                  const [url = "", sha256 = ""] = entry.trim().split("#");
+                  return { url, sha256 };
+                }),
+              arch: envStr("PA_BROWSER_BUILD_ARCH", "aarch64"),
+            },
       // A 180 s default keeps a browser that nobody is looking at from
       // holding hundreds of MB of renderer memory; the floor stops a
       // misconfiguration from thrashing the browser on every navigation.
@@ -683,7 +713,10 @@ export function loadConfig(): {
       prefix: claudeCodePrefix,
       bin: path.posix.join(claudeCodePrefix, "node_modules", ".bin", "claude"),
       configDir: envStr("PA_CLAUDE_CODE_CONFIG_DIR", "/home/gem/.codex/claude-code-home"),
-      secretsFile: envStr("PA_CLAUDE_CODE_SECRETS_FILE", path.join(os.homedir(), ".config", "personal-agent", "claude-code.env")),
+      secretsFile: envStr(
+        "PA_CLAUDE_CODE_SECRETS_FILE",
+        path.join(os.homedir(), ".config", "personal-agent", "claude-code.env"),
+      ),
       auxModel: envStr("PA_CLAUDE_CODE_AUX_MODEL", "claude-sonnet-5-5"),
       apiBaseUrl: envStr("PA_ANTHROPIC_API_BASE_URL", "https://api.anthropic.com"),
     },
@@ -700,7 +733,10 @@ export function loadConfig(): {
       secretsFile: envStr("PA_KB_MCP_SECRETS_FILE", path.join(os.homedir(), ".config", "personal-agent", "kb-mcp.env")),
       members: parseList(envStr("PA_KB_MCP_MEMBERS", "")),
     },
-    siteStats: envStr("PA_SITE_STATS_URL", "") && envStr("PA_SITE_STATS_TOKEN", "") ? { url: envStr("PA_SITE_STATS_URL", ""), token: envStr("PA_SITE_STATS_TOKEN", "") } : undefined,
+    siteStats:
+      envStr("PA_SITE_STATS_URL", "") && envStr("PA_SITE_STATS_TOKEN", "")
+        ? { url: envStr("PA_SITE_STATS_URL", ""), token: envStr("PA_SITE_STATS_TOKEN", "") }
+        : undefined,
     haMcp: {
       backendUrl: envStr("PA_HA_MCP_URL", ""),
       secretsFile: envStr("PA_HA_MCP_SECRETS_FILE", path.join(os.homedir(), ".config", "personal-agent", "ha-mcp.env")),
@@ -714,12 +750,17 @@ export function loadConfig(): {
     speech: { url: envStr("PA_TTS_URL", "") },
     keyboardBridge: {
       url: envStr("PA_KEYBOARD_BRIDGE_URL", "").replace(/\/+$/, ""),
-      secretsFile: envStr("PA_KEYBOARD_BRIDGE_SECRETS_FILE", path.join(os.homedir(), ".config", "personal-agent", "keyboard-bridge.env")),
+      secretsFile: envStr(
+        "PA_KEYBOARD_BRIDGE_SECRETS_FILE",
+        path.join(os.homedir(), ".config", "personal-agent", "keyboard-bridge.env"),
+      ),
     },
     sandboxNodes: {
       nodes: parseList(envStr("PA_SANDBOX_NODES", "local=http://127.0.0.1:4994")).map((entry) => {
         const at = entry.indexOf("=");
-        return at > 0 ? { name: entry.slice(0, at).trim(), url: entry.slice(at + 1).trim() } : { name: "local", url: entry };
+        return at > 0
+          ? { name: entry.slice(0, at).trim(), url: entry.slice(at + 1).trim() }
+          : { name: "local", url: entry };
       }),
       tokensFile: envStr("PA_SANDBOX_NODE_TOKENS_FILE", path.join(dataDir, "sandbox-node.env")),
     },

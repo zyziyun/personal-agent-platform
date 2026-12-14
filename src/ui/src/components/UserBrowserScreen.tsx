@@ -32,7 +32,21 @@ const KEYS: Array<{ msg: Record<string, string>; label: string; title: string }>
   { msg: { t: "key", k: "Escape" }, label: t.userBrowser.screen.escape, title: t.userBrowser.screen.escape },
 ];
 /** Keys typed on a keyboard that go to the page as keys (everything else arrives as text). */
-const PAGE_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
+const PAGE_KEYS = new Set([
+  "Enter",
+  "Backspace",
+  "Tab",
+  "Escape",
+  "Delete",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 /** Shortcuts passed on as editing commands; paste arrives as text from the clipboard. */
 const SHORTCUTS = new Set(["a", "z", "x", "c"]);
 
@@ -43,7 +57,8 @@ function screenUrl(target: Props["target"]): string {
   return url.toString();
 }
 
-const modsOf = (e: React.KeyboardEvent) => [e.altKey && "alt", e.ctrlKey && "ctrl", e.metaKey && "meta", e.shiftKey && "shift"].filter(Boolean) as string[];
+const modsOf = (e: React.KeyboardEvent) =>
+  [e.altKey && "alt", e.ctrlKey && "ctrl", e.metaKey && "meta", e.shiftKey && "shift"].filter(Boolean) as string[];
 
 export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
   const targetId = "taskKey" in target ? `key:${target.taskKey}` : `page:${target.pageId}`;
@@ -58,10 +73,13 @@ export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
   const [retry, setRetry] = useState(0);
   const phone = usePhoneDesktop();
 
-  const send = useCallback((msg: unknown) => {
-    const ws = wsRef.current;
-    if (canAct && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-  }, [canAct]);
+  const send = useCallback(
+    (msg: unknown) => {
+      const ws = wsRef.current;
+      if (canAct && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    },
+    [canAct],
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -70,13 +88,19 @@ export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
     let drawing = false;
     let waiting: Blob | null = null;
     const draw = async (blob: Blob) => {
-      if (drawing) { waiting = blob; return; }
+      if (drawing) {
+        waiting = blob;
+        return;
+      }
       drawing = true;
       try {
         const bitmap = await createImageBitmap(blob);
         const canvas = canvasRef.current;
         if (canvas && !disposed) {
-          if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) { canvas.width = bitmap.width; canvas.height = bitmap.height; }
+          if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+          }
           canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
         }
         bitmap.close();
@@ -97,7 +121,8 @@ export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
     ws.onmessage = (event) => {
       if (typeof event.data === "string") {
         const msg = JSON.parse(event.data) as { type: string; width?: number; height?: number; message?: string };
-        if (msg.type === "size" && msg.width! > 0 && msg.height! > 0) setSize({ width: msg.width!, height: msg.height! });
+        if (msg.type === "size" && msg.width! > 0 && msg.height! > 0)
+          setSize({ width: msg.width!, height: msg.height! });
         else if (msg.type === "error") setError(msg.message ?? t.userBrowser.screen.unavailable);
         return;
       }
@@ -149,7 +174,17 @@ export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
     <div className="user-browser-screen">
       <div className="phone-bar">
         <span className={`phone-dot ${state === "live" ? "live" : ""}`} aria-hidden="true" />
-        <span className="phone-name">{state === "closed" ? t.userBrowser.screen.reconnecting : state === "connecting" ? t.userBrowser.screen.connecting : canAct ? (typing ? t.userBrowser.screen.typingHint : t.userBrowser.screen.actHint) : (watchHint ?? t.userBrowser.screen.watchHint)}</span>
+        <span className="phone-name">
+          {state === "closed"
+            ? t.userBrowser.screen.reconnecting
+            : state === "connecting"
+              ? t.userBrowser.screen.connecting
+              : canAct
+                ? typing
+                  ? t.userBrowser.screen.typingHint
+                  : t.userBrowser.screen.actHint
+                : (watchHint ?? t.userBrowser.screen.watchHint)}
+        </span>
       </div>
       <RemoteStage
         className={`user-browser-stage${canAct ? " acting" : ""}`}
@@ -163,33 +198,63 @@ export function UserBrowserScreen({ target, canAct, watchHint }: Props) {
         {(style) => <canvas ref={canvasRef} className="user-browser-picture" style={style} aria-hidden="true" />}
       </RemoteStage>
       {error && <div className="frame-hint error">{error}</div>}
-      {canAct && <>
-        <textarea
-          ref={keysRef}
-          className="user-browser-keys"
-          aria-label={t.userBrowser.screen.keyboardLabel}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          tabIndex={-1}
-          onFocus={() => setTyping(true)}
-          onBlur={() => setTyping(false)}
-          onKeyDown={onKeyDown}
-          onInput={(e) => { if (!(e.nativeEvent as InputEvent).isComposing) flushTyped(); }}
-          onCompositionEnd={flushTyped}
-          onPaste={(e) => { e.preventDefault(); const s = e.clipboardData.getData("text"); if (s) send({ t: "text", s }); }}
-        />
-        <div className="phone-keys" role="toolbar" aria-label={t.userBrowser.screen.toolbar}>
-          {KEYS.map((key) => (
-            <button key={key.title} type="button" className="ghost" title={key.title} aria-label={key.title} onClick={() => send(key.msg)}>{key.label}</button>
-          ))}
-        </div>
-        <form className="phone-text row" onSubmit={(e) => { e.preventDefault(); sendText(); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.userBrowser.screen.textPlaceholder} aria-label={t.userBrowser.screen.textLabel} />
-          <button type="submit" className="primary" disabled={!text.trim() || state !== "live"}>{t.userBrowser.screen.send}</button>
-        </form>
-      </>}
+      {canAct && (
+        <>
+          <textarea
+            ref={keysRef}
+            className="user-browser-keys"
+            aria-label={t.userBrowser.screen.keyboardLabel}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            tabIndex={-1}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            onKeyDown={onKeyDown}
+            onInput={(e) => {
+              if (!(e.nativeEvent as InputEvent).isComposing) flushTyped();
+            }}
+            onCompositionEnd={flushTyped}
+            onPaste={(e) => {
+              e.preventDefault();
+              const s = e.clipboardData.getData("text");
+              if (s) send({ t: "text", s });
+            }}
+          />
+          <div className="phone-keys" role="toolbar" aria-label={t.userBrowser.screen.toolbar}>
+            {KEYS.map((key) => (
+              <button
+                key={key.title}
+                type="button"
+                className="ghost"
+                title={key.title}
+                aria-label={key.title}
+                onClick={() => send(key.msg)}
+              >
+                {key.label}
+              </button>
+            ))}
+          </div>
+          <form
+            className="phone-text row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendText();
+            }}
+          >
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t.userBrowser.screen.textPlaceholder}
+              aria-label={t.userBrowser.screen.textLabel}
+            />
+            <button type="submit" className="primary" disabled={!text.trim() || state !== "live"}>
+              {t.userBrowser.screen.send}
+            </button>
+          </form>
+        </>
+      )}
     </div>
   );
 }

@@ -88,7 +88,10 @@ test.describe("assistant markdown links", () => {
     expect(page.url()).toBe(before);
   });
 
-  test("when the workspace is already open on another tab, a link switches it back to the browser", async ({ page, isMobile }) => {
+  test("when the workspace is already open on another tab, a link switches it back to the browser", async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, "desktop-only: the workspace overlay covers the chat on mobile");
     await mockConsole(page, {
       conversations: [makeConversation(CONV_ID, "链接测试")],
@@ -104,7 +107,9 @@ test.describe("assistant markdown links", () => {
     await page.getByRole("link", { name: "示例链接" }).click();
     // The already-open workspace switches back to the browser view (a fresh
     // one-time ticket) instead of opening a second panel.
-    await expect(page.getByRole("tab", { name: "沙盒浏览器" })).toHaveAttribute("aria-selected", "true", { timeout: 20_000 });
+    await expect(page.getByRole("tab", { name: "沙盒浏览器" })).toHaveAttribute("aria-selected", "true", {
+      timeout: 20_000,
+    });
   });
 
   test("a relative link is inert and cannot open the control-plane origin in the sandbox", async ({ page }) => {

@@ -32,7 +32,8 @@ interface Props {
   browserNonce?: number;
 }
 
-type TabId = "browser" | "macBrowser" | "macTerminal" | "terminal" | "files" | "editor" | "notebook" | "preview" | "phone" | "api";
+type TabId =
+  "browser" | "macBrowser" | "macTerminal" | "terminal" | "files" | "editor" | "notebook" | "preview" | "phone" | "api";
 
 const TABS: Array<{ id: TabId; label: string; path?: string; kind: "frame" | "native" }> = [
   // The browser is shown on the sandbox desktop (noVNC): its own keyboard, gestures and windows.
@@ -102,7 +103,9 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
    * nor keep its iframe/WebSocket stream mounted, so both the lease and the frame
    * follow this flag.
    */
-  const [docVisible, setDocVisible] = useState(() => (typeof document === "undefined" ? true : document.visibilityState === "visible"));
+  const [docVisible, setDocVisible] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState === "visible",
+  );
 
   /**
    * Every frame navigation redeems its own short-lived one-time ticket. Tickets
@@ -246,9 +249,14 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
 
   // Whether the account has a phone; asked each time the workspace opens, and after a Mac is linked or removed.
   const refreshPhone = useCallback(() => {
-    api.phone().then((res) => setPhoneAvailable(res.available), () => undefined);
+    api.phone().then(
+      (res) => setPhoneAvailable(res.available),
+      () => undefined,
+    );
   }, []);
-  useEffect(() => { if (open) refreshPhone(); }, [open, refreshPhone]);
+  useEffect(() => {
+    if (open) refreshPhone();
+  }, [open, refreshPhone]);
 
   // The load event is authoritative; the timer only covers a frame that never fires it.
   useEffect(() => {
@@ -331,14 +339,21 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
   const holdsBrowser = open && tab === "browser" && !minimized && attended;
   // The overview of every open page belongs to the browser window on screen.
   const [tabsOpen, setTabsOpen] = useState(false);
-  useEffect(() => { if (!holdsBrowser) setTabsOpen(false); }, [holdsBrowser]);
+  useEffect(() => {
+    if (!holdsBrowser) setTabsOpen(false);
+  }, [holdsBrowser]);
 
   /**
    * The frame's ticket was spent by its first load, so a frame unmounted while
    * hidden (a backgrounded window, a released browser) must come back on a fresh
    * one, never replay the spent link into "链接已失效".
    */
-  const frameShown = open && !minimized && docVisible && (tab !== "browser" || attended) && !(holdsBrowser && (suspended || restoringBrowser));
+  const frameShown =
+    open &&
+    !minimized &&
+    docVisible &&
+    (tab !== "browser" || attended) &&
+    !(holdsBrowser && (suspended || restoringBrowser));
   const frameShownRef = useRef(frameShown);
   useEffect(() => {
     const wasShown = frameShownRef.current;
@@ -389,7 +404,10 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
       const generation = await viewer.claim();
       if (cancelled || !generation || !viewer.isCurrent(generation)) return;
       setWatching(true);
-      if (!needsRestore(browserStatusRef.current)) { setSuspended(false); return; }
+      if (!needsRestore(browserStatusRef.current)) {
+        setSuspended(false);
+        return;
+      }
       setSuspended(true);
       setRestoringBrowser(true);
       try {
@@ -407,7 +425,9 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
             browserStatusRef.current = status;
             setBrowserStatus(status);
           }
-        } catch { /* retain the last known state if status is unavailable */ }
+        } catch {
+          /* retain the last known state if status is unavailable */
+        }
         if (!cancelled && viewer.isCurrent(generation))
           onNotify(err instanceof Error ? err.message : String(err), "error");
       } finally {
@@ -483,206 +503,322 @@ export function Workspace({ open, status, initialPath, onClose, onNotify, browse
 
   const currentDef = TABS.find((t) => t.id === tab);
   const apps = TABS.filter((t) => canConfigure || t.id !== "api");
-  const externalPath = tab === "terminal" ? (terminalId ? `/terminal?session_id=${encodeURIComponent(terminalId)}` : undefined) : currentDef?.path;
+  const externalPath =
+    tab === "terminal"
+      ? terminalId
+        ? `/terminal?session_id=${encodeURIComponent(terminalId)}`
+        : undefined
+      : currentDef?.path;
 
   return (
-    <PopupPresence>{open && <PopupSurface as="section" className={`workspace desktop ${fullscreen ? "fullscreen" : ""}`}>
-      <header className="ws-head menubar">
-        <span className="menubar-app">{minimized ? t.workspace.menubar.desktop : currentDef?.label}</span>
-        {!minimized && externalPath && (
-          <button type="button" className="menubar-item" onClick={() => void openExternal(externalPath)}>
-            {t.workspace.menubar.newTab}
-          </button>
-        )}
-        {holdsBrowser && (
-          <button type="button" className="menubar-item" aria-expanded={tabsOpen} onClick={() => setTabsOpen((v) => !v)}>
-            {t.workspace.menubar.tabs}
-          </button>
-        )}
-        <span className="menubar-spacer" />
-        <time className="menubar-clock" dateTime={clock.iso}>{clock.label}</time>
-        <button type="button" className="menubar-item" onClick={onClose} aria-label={t.workspace.menubar.close} title={t.workspace.menubar.close}>
-          ✕
-        </button>
-      </header>
-
-      <div className="desktop-area">
-        {minimized ? (
-          <div className="desktop-icons">
-            {apps.map((t) => (
-              <button key={t.id} type="button" className="desktop-icon" onClick={() => void navigateTo(t.id)}>
-                <AppIcon app={t.id} size={52} />
-                <span>{t.label}</span>
+    <PopupPresence>
+      {open && (
+        <PopupSurface as="section" className={`workspace desktop ${fullscreen ? "fullscreen" : ""}`}>
+          <header className="ws-head menubar">
+            <span className="menubar-app">{minimized ? t.workspace.menubar.desktop : currentDef?.label}</span>
+            {!minimized && externalPath && (
+              <button type="button" className="menubar-item" onClick={() => void openExternal(externalPath)}>
+                {t.workspace.menubar.newTab}
               </button>
-            ))}
-          </div>
-        ) : (
-          <div className="window" role="tabpanel" aria-label={currentDef?.label}>
-            <div className="window-titlebar">
-              <div className="traffic-lights">
-                <button type="button" className="light close" aria-label={t.workspace.window.close} title={t.workspace.window.close} onClick={() => { setMinimized(true); setFullscreen(false); }} />
-                <button type="button" className="light minimize" aria-label={t.workspace.window.minimize} title={t.workspace.window.minimize} onClick={() => { setMinimized(true); setFullscreen(false); }} />
-                <button type="button" className="light zoom" aria-label={fullscreen ? t.workspace.window.exitFullscreen : t.workspace.window.fullscreen} title={fullscreen ? t.workspace.window.exitFullscreen : t.workspace.window.fullscreen} onClick={() => setFullscreen((v) => !v)} />
+            )}
+            {holdsBrowser && (
+              <button
+                type="button"
+                className="menubar-item"
+                aria-expanded={tabsOpen}
+                onClick={() => setTabsOpen((v) => !v)}
+              >
+                {t.workspace.menubar.tabs}
+              </button>
+            )}
+            <span className="menubar-spacer" />
+            <time className="menubar-clock" dateTime={clock.iso}>
+              {clock.label}
+            </time>
+            <button
+              type="button"
+              className="menubar-item"
+              onClick={onClose}
+              aria-label={t.workspace.menubar.close}
+              title={t.workspace.menubar.close}
+            >
+              ✕
+            </button>
+          </header>
+
+          <div className="desktop-area">
+            {minimized ? (
+              <div className="desktop-icons">
+                {apps.map((t) => (
+                  <button key={t.id} type="button" className="desktop-icon" onClick={() => void navigateTo(t.id)}>
+                    <AppIcon app={t.id} size={52} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
               </div>
-              <span className="window-title">{currentDef?.label}</span>
-            </div>
-            <div className="ws-body">
-              {tab === "macTerminal" && <MacTerminal active={docVisible} onLinkMac={() => { setManagingPhones(true); void navigateTo("phone"); }} />}
-              {tab === "macBrowser" && <MacBrowser active={docVisible} onNotify={onNotify} onLinkMac={() => { setManagingPhones(true); void navigateTo("phone"); }} />}
-              {tab === "terminal" && <TerminalSessions active={docVisible} selectedId={terminalId} onSelect={setTerminalId} onNotify={onNotify}/>}
-              {holdsBrowser && (
-                <BrowserStatusBar
-                  status={browserStatus}
-                  watching={watching}
-                  onWake={wakeBrowser}
-                  onNotify={onNotify}
-                  pinned={keepAlivePin}
-                  onPinToggle={togglePin}
-                />
-              )}
-              <PopupPresence>{holdsBrowser && tabsOpen && <BrowserTabs onClose={() => setTabsOpen(false)} onNotify={onNotify}/>}</PopupPresence>
-              {tab === "files" && <FilesTab canConfigure={canConfigure} notify={onNotify} onPreview={setFilePreview} />}
-              {tab === "preview" && (
-                <div className="preview">
-                  <div className="row">
-                    <input
-                      value={previewPath}
-                      onChange={(e) => setPreviewPath(e.target.value)}
-                      placeholder={t.workspace.preview.placeholder}
+            ) : (
+              <div className="window" role="tabpanel" aria-label={currentDef?.label}>
+                <div className="window-titlebar">
+                  <div className="traffic-lights">
+                    <button
+                      type="button"
+                      className="light close"
+                      aria-label={t.workspace.window.close}
+                      title={t.workspace.window.close}
+                      onClick={() => {
+                        setMinimized(true);
+                        setFullscreen(false);
+                      }}
                     />
                     <button
                       type="button"
-                      className="primary"
-                      onClick={() => void openPreview(previewPath)}
-                    >
-                      {t.workspace.preview.open}
-                    </button>
-                    <button type="button" className="ghost" onClick={() => void openExternal(normalizePreviewTarget(previewPath))}>
-                      {t.workspace.preview.newTab}
-                    </button>
-                  </div>
-                  <p className="muted tiny">
-                    {t.workspace.preview.proxyBefore}<code>/proxy/3000/</code>{t.workspace.preview.proxyAfter}
-                  </p>
-                  {previewSrc ? (
-                    <iframe
-                      key={previewSrc}
-                      src={previewSrc}
-                      title={t.workspace.preview.frameTitle}
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
-                      onLoad={() => setSessionReady(true)}
+                      className="light minimize"
+                      aria-label={t.workspace.window.minimize}
+                      title={t.workspace.window.minimize}
+                      onClick={() => {
+                        setMinimized(true);
+                        setFullscreen(false);
+                      }}
                     />
-                  ) : (
-                    <p className="muted">{t.workspace.preview.empty}</p>
-                  )}
-                </div>
-              )}
-              {canConfigure && tab === "api" && <ApiTab notify={onNotify} />}
-              {tab === "phone" && (phoneAvailable && !managingPhones ? (
-                <div className="phone-app">
-                  <div className="phone-link-bar">
-                    <button type="button" className="ghost tiny" onClick={() => setManagingPhones(true)}>{t.phone.link.manage}</button>
+                    <button
+                      type="button"
+                      className="light zoom"
+                      aria-label={fullscreen ? t.workspace.window.exitFullscreen : t.workspace.window.fullscreen}
+                      title={fullscreen ? t.workspace.window.exitFullscreen : t.workspace.window.fullscreen}
+                      onClick={() => setFullscreen((v) => !v)}
+                    />
                   </div>
-                  <div className="phone-app-screen"><PhoneScreen active={docVisible} onNotify={onNotify} /></div>
+                  <span className="window-title">{currentDef?.label}</span>
                 </div>
-              ) : (
-                <div className="phone-link-panel">
-                  {phoneAvailable && <div><button type="button" className="ghost tiny" onClick={() => setManagingPhones(false)}>{t.phone.link.back}</button></div>}
-                  <MacPhoneLinks onChange={refreshPhone} />
-                </div>
-              ))}
-              {TABS.find((t) => t.id === tab)?.kind === "frame" && (
-                <>
-                  {holdsBrowser && (suspended || restoringBrowser) ? (
-                    <div className="frame-hint">
-                      <p>
-                        {restoringBrowser ? t.workspace.released.restoring : browserStatus?.lastErrorCode === "wake_failed" ? t.workspace.released.wakeFailed : t.workspace.released.released}
-                        {browserStatus?.restorePending ? t.workspace.released.restorePending : t.workspace.released.end}
+                <div className="ws-body">
+                  {tab === "macTerminal" && (
+                    <MacTerminal
+                      active={docVisible}
+                      onLinkMac={() => {
+                        setManagingPhones(true);
+                        void navigateTo("phone");
+                      }}
+                    />
+                  )}
+                  {tab === "macBrowser" && (
+                    <MacBrowser
+                      active={docVisible}
+                      onNotify={onNotify}
+                      onLinkMac={() => {
+                        setManagingPhones(true);
+                        void navigateTo("phone");
+                      }}
+                    />
+                  )}
+                  {tab === "terminal" && (
+                    <TerminalSessions
+                      active={docVisible}
+                      selectedId={terminalId}
+                      onSelect={setTerminalId}
+                      onNotify={onNotify}
+                    />
+                  )}
+                  {holdsBrowser && (
+                    <BrowserStatusBar
+                      status={browserStatus}
+                      watching={watching}
+                      onWake={wakeBrowser}
+                      onNotify={onNotify}
+                      pinned={keepAlivePin}
+                      onPinToggle={togglePin}
+                    />
+                  )}
+                  <PopupPresence>
+                    {holdsBrowser && tabsOpen && <BrowserTabs onClose={() => setTabsOpen(false)} onNotify={onNotify} />}
+                  </PopupPresence>
+                  {tab === "files" && (
+                    <FilesTab canConfigure={canConfigure} notify={onNotify} onPreview={setFilePreview} />
+                  )}
+                  {tab === "preview" && (
+                    <div className="preview">
+                      <div className="row">
+                        <input
+                          value={previewPath}
+                          onChange={(e) => setPreviewPath(e.target.value)}
+                          placeholder={t.workspace.preview.placeholder}
+                        />
+                        <button type="button" className="primary" onClick={() => void openPreview(previewPath)}>
+                          {t.workspace.preview.open}
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() => void openExternal(normalizePreviewTarget(previewPath))}
+                        >
+                          {t.workspace.preview.newTab}
+                        </button>
+                      </div>
+                      <p className="muted tiny">
+                        {t.workspace.preview.proxyBefore}
+                        <code>/proxy/3000/</code>
+                        {t.workspace.preview.proxyAfter}
                       </p>
-                      <p className="muted tiny">{t.workspace.released.restoreNote}</p>
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={restoringBrowser}
-                        onClick={() =>
-                          void wakeBrowser().catch((err) => onNotify(err instanceof Error ? err.message : String(err), "error"))
-                        }
-                      >
-                        {restoringBrowser ? t.workspace.released.retrying : t.workspace.released.retry}
-                      </button>
-                    </div>
-                  ) : !docVisible ? (
-                    <p className="muted">{t.workspace.window.background}</p>
-                  ) : tab === "browser" && !attended ? (
-                    <p className="muted">{t.workspace.window.idle}</p>
-                  ) : frameSrc && tab === "browser" ? (
-                    <DesktopFrame
-                      key={frameKey}
-                      src={frameSrc}
-                      title={currentDef?.label ?? t.workspace.window.fallbackTitle}
-                      onLoad={() => {
-                        setFrameStatus("loaded");
-                        setSessionReady(true);
-                      }}
-                    />
-                  ) : frameSrc ? (
-                    <iframe
-                      key={frameKey}
-                      src={frameSrc}
-                      title={currentDef?.label ?? t.workspace.window.fallbackTitle}
-                      allow="clipboard-read; clipboard-write; fullscreen"
-                      onLoad={() => {
-                        setFrameStatus("loaded");
-                        setSessionReady(true);
-                      }}
-                    />
-                  ) : (
-                    <p className="muted">{t.workspace.window.connecting}</p>
-                  )}
-                  {frameError && <div className="frame-hint error">{frameError}</div>}
-                  {frameStatus === "timeout" && (
-                    <div className="frame-hint">
-                      {t.workspace.window.loadTimeout}
-                      <button type="button" className="link" onClick={() => currentDef?.path && void openExternal(currentDef.path)}>
-                        {t.workspace.window.openInNewTab}
-                      </button>
-                      <button type="button" className="link" onClick={() => void navigateTo(tab)}>
-                        {t.workspace.window.retry}
-                      </button>
+                      {previewSrc ? (
+                        <iframe
+                          key={previewSrc}
+                          src={previewSrc}
+                          title={t.workspace.preview.frameTitle}
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+                          onLoad={() => setSessionReady(true)}
+                        />
+                      ) : (
+                        <p className="muted">{t.workspace.preview.empty}</p>
+                      )}
                     </div>
                   )}
-                </>
-              )}
-            </div>
+                  {canConfigure && tab === "api" && <ApiTab notify={onNotify} />}
+                  {tab === "phone" &&
+                    (phoneAvailable && !managingPhones ? (
+                      <div className="phone-app">
+                        <div className="phone-link-bar">
+                          <button type="button" className="ghost tiny" onClick={() => setManagingPhones(true)}>
+                            {t.phone.link.manage}
+                          </button>
+                        </div>
+                        <div className="phone-app-screen">
+                          <PhoneScreen active={docVisible} onNotify={onNotify} />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="phone-link-panel">
+                        {phoneAvailable && (
+                          <div>
+                            <button type="button" className="ghost tiny" onClick={() => setManagingPhones(false)}>
+                              {t.phone.link.back}
+                            </button>
+                          </div>
+                        )}
+                        <MacPhoneLinks onChange={refreshPhone} />
+                      </div>
+                    ))}
+                  {TABS.find((t) => t.id === tab)?.kind === "frame" && (
+                    <>
+                      {holdsBrowser && (suspended || restoringBrowser) ? (
+                        <div className="frame-hint">
+                          <p>
+                            {restoringBrowser
+                              ? t.workspace.released.restoring
+                              : browserStatus?.lastErrorCode === "wake_failed"
+                                ? t.workspace.released.wakeFailed
+                                : t.workspace.released.released}
+                            {browserStatus?.restorePending
+                              ? t.workspace.released.restorePending
+                              : t.workspace.released.end}
+                          </p>
+                          <p className="muted tiny">{t.workspace.released.restoreNote}</p>
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={restoringBrowser}
+                            onClick={() =>
+                              void wakeBrowser().catch((err) =>
+                                onNotify(err instanceof Error ? err.message : String(err), "error"),
+                              )
+                            }
+                          >
+                            {restoringBrowser ? t.workspace.released.retrying : t.workspace.released.retry}
+                          </button>
+                        </div>
+                      ) : !docVisible ? (
+                        <p className="muted">{t.workspace.window.background}</p>
+                      ) : tab === "browser" && !attended ? (
+                        <p className="muted">{t.workspace.window.idle}</p>
+                      ) : frameSrc && tab === "browser" ? (
+                        <DesktopFrame
+                          key={frameKey}
+                          src={frameSrc}
+                          title={currentDef?.label ?? t.workspace.window.fallbackTitle}
+                          onLoad={() => {
+                            setFrameStatus("loaded");
+                            setSessionReady(true);
+                          }}
+                        />
+                      ) : frameSrc ? (
+                        <iframe
+                          key={frameKey}
+                          src={frameSrc}
+                          title={currentDef?.label ?? t.workspace.window.fallbackTitle}
+                          allow="clipboard-read; clipboard-write; fullscreen"
+                          onLoad={() => {
+                            setFrameStatus("loaded");
+                            setSessionReady(true);
+                          }}
+                        />
+                      ) : (
+                        <p className="muted">{t.workspace.window.connecting}</p>
+                      )}
+                      {frameError && <div className="frame-hint error">{frameError}</div>}
+                      {frameStatus === "timeout" && (
+                        <div className="frame-hint">
+                          {t.workspace.window.loadTimeout}
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => currentDef?.path && void openExternal(currentDef.path)}
+                          >
+                            {t.workspace.window.openInNewTab}
+                          </button>
+                          <button type="button" className="link" onClick={() => void navigateTo(tab)}>
+                            {t.workspace.window.retry}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      <nav className="dock" role="tablist" aria-label={t.workspace.apps.dock}>
-        {apps.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-label={t.label}
-            aria-selected={tab === t.id && !minimized}
-            className={`dock-item ${tab === t.id ? "running" : ""}`}
-            title={t.label}
-            onClick={() => void navigateTo(t.id)}
-          >
-            <AppIcon app={t.id} />
-            <span className="dock-label">{t.label}</span>
-          </button>
-        ))}
-      </nav>
-      <PopupPresence>{filePreview && <FilePreview path={filePreview} onClose={() => setFilePreview(null)} onOpenLink={async url => {
-        try { await api.openBrowserTab(url); await navigateTo("browser"); }
-        catch (err) { onNotify(err instanceof Error ? err.message : String(err), "error"); }
-      }} onOpenInBrowser={async path => {
-        try { await api.openBrowserFile(path); await navigateTo("browser"); }
-        catch (err) { onNotify(err instanceof Error ? err.message : String(err), "error"); }
-      }} />}</PopupPresence>
-    </PopupSurface>}</PopupPresence>
+          <nav className="dock" role="tablist" aria-label={t.workspace.apps.dock}>
+            {apps.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-label={t.label}
+                aria-selected={tab === t.id && !minimized}
+                className={`dock-item ${tab === t.id ? "running" : ""}`}
+                title={t.label}
+                onClick={() => void navigateTo(t.id)}
+              >
+                <AppIcon app={t.id} />
+                <span className="dock-label">{t.label}</span>
+              </button>
+            ))}
+          </nav>
+          <PopupPresence>
+            {filePreview && (
+              <FilePreview
+                path={filePreview}
+                onClose={() => setFilePreview(null)}
+                onOpenLink={async (url) => {
+                  try {
+                    await api.openBrowserTab(url);
+                    await navigateTo("browser");
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : String(err), "error");
+                  }
+                }}
+                onOpenInBrowser={async (path) => {
+                  try {
+                    await api.openBrowserFile(path);
+                    await navigateTo("browser");
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : String(err), "error");
+                  }
+                }}
+              />
+            )}
+          </PopupPresence>
+        </PopupSurface>
+      )}
+    </PopupPresence>
   );
 }
 
@@ -928,10 +1064,26 @@ function FilesTab({
   // One line per user-facing capability, with the underlying library/command in
   // a collapsed detail: the operator sees readiness, not an implementation list.
   const capabilityRows = [
-    { label: t.workspace.docs.rows.word, ok: readiness?.tools.soffice === true && readiness?.python.docx === true, detail: "LibreOffice + python-docx" },
-    { label: t.workspace.docs.rows.excel, ok: readiness?.tools.soffice === true && readiness?.python.openpyxl === true, detail: "LibreOffice + openpyxl" },
-    { label: t.workspace.docs.rows.ppt, ok: readiness?.tools.soffice === true && readiness?.python.pptx === true, detail: "LibreOffice + python-pptx" },
-    { label: t.workspace.docs.rows.pdf, ok: readiness?.tools.pdftoppm === true, detail: "poppler (pdftoppm / pdfinfo)" },
+    {
+      label: t.workspace.docs.rows.word,
+      ok: readiness?.tools.soffice === true && readiness?.python.docx === true,
+      detail: "LibreOffice + python-docx",
+    },
+    {
+      label: t.workspace.docs.rows.excel,
+      ok: readiness?.tools.soffice === true && readiness?.python.openpyxl === true,
+      detail: "LibreOffice + openpyxl",
+    },
+    {
+      label: t.workspace.docs.rows.ppt,
+      ok: readiness?.tools.soffice === true && readiness?.python.pptx === true,
+      detail: "LibreOffice + python-pptx",
+    },
+    {
+      label: t.workspace.docs.rows.pdf,
+      ok: readiness?.tools.pdftoppm === true,
+      detail: "poppler (pdftoppm / pdfinfo)",
+    },
     { label: t.workspace.docs.rows.cjkFont, ok: readiness?.tools.cjkFont === true, detail: "fonts-noto-cjk" },
   ];
 
@@ -952,7 +1104,11 @@ function FilesTab({
         </button>
       </div>
       <div className="row">
-        <input placeholder={t.workspace.files.newNamePlaceholder} value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <input
+          placeholder={t.workspace.files.newNamePlaceholder}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+        />
         <button
           type="button"
           className="ghost"
@@ -1027,7 +1183,11 @@ function FilesTab({
       </div>
 
       <ul className="file-list">
-        {loading && <li><InlineLoading label={t.workspace.files.loading}/></li>}
+        {loading && (
+          <li>
+            <InlineLoading label={t.workspace.files.loading} />
+          </li>
+        )}
         {!loading && entries.length === 0 && <li className="muted">{t.workspace.files.empty}</li>}
         {entries.map((entry) => {
           const kind = entry.is_directory ? null : workspaceFileKind(entry.path);
@@ -1143,12 +1303,7 @@ function FilesTab({
       </ul>
 
       {convertPath && (
-        <section
-          className="docs-convert"
-          data-testid="file-convert-panel"
-          aria-live="polite"
-          ref={convertPanelRef}
-        >
+        <section className="docs-convert" data-testid="file-convert-panel" aria-live="polite" ref={convertPanelRef}>
           <div className="row">
             <strong className="docs-convert-name" title={convertPath}>
               {t.workspace.convert.title(baseName(convertPath))}
@@ -1190,7 +1345,8 @@ function FilesTab({
           )}
           {output && (
             <p className="banner" role="status">
-              {t.workspace.convert.generated}<code>{output.path}</code>
+              {t.workspace.convert.generated}
+              <code>{output.path}</code>
               <button type="button" className="link" onClick={() => onPreview(output.path)}>
                 {t.workspace.files.preview}
               </button>
@@ -1231,7 +1387,11 @@ function FilesTab({
               {t.workspace.files.close}
             </button>
           </div>
-          <textarea value={editing.content} onChange={(e) => setEditing({ ...editing, content: e.target.value })} spellCheck={false} />
+          <textarea
+            value={editing.content}
+            onChange={(e) => setEditing({ ...editing, content: e.target.value })}
+            spellCheck={false}
+          />
         </div>
       )}
 
@@ -1240,8 +1400,17 @@ function FilesTab({
       <details className="docs-processing" data-testid="docs-processing">
         <summary>
           {t.workspace.docs.title}{" "}
-          <span className={`docs-badge ${ready ? "ok" : previewReady ? "warn" : "error"}`} data-testid="docs-readiness-badge">
-            {checking ? t.workspace.docs.checking : ready ? t.workspace.docs.allReady : previewReady ? t.workspace.docs.previewOnly : t.workspace.docs.notReady}
+          <span
+            className={`docs-badge ${ready ? "ok" : previewReady ? "warn" : "error"}`}
+            data-testid="docs-readiness-badge"
+          >
+            {checking
+              ? t.workspace.docs.checking
+              : ready
+                ? t.workspace.docs.allReady
+                : previewReady
+                  ? t.workspace.docs.previewOnly
+                  : t.workspace.docs.notReady}
           </span>
         </summary>
         <div className="row">
@@ -1251,7 +1420,12 @@ function FilesTab({
             {t.workspace.docs.recheck}
           </button>
           {canConfigure && !ready && (
-            <button type="button" className="primary" onClick={() => void install()} disabled={installing || !readiness?.enabled}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void install()}
+              disabled={installing || !readiness?.enabled}
+            >
               {installing ? t.workspace.docs.installing : t.workspace.docs.install}
             </button>
           )}
@@ -1274,9 +1448,7 @@ function FilesTab({
             ))}
           </ul>
         )}
-        <p className="muted tiny">
-          {t.workspace.docs.note}
-        </p>
+        <p className="muted tiny">{t.workspace.docs.note}</p>
       </details>
     </div>
   );
@@ -1311,7 +1483,11 @@ function ApiTab({ notify }: { notify: (message: string, level?: "info" | "error"
   return (
     <div className="caps">
       <div className="cap-groups">
-        {capsLoading && !caps && <p><InlineLoading label={t.workspace.api.loading}/></p>}
+        {capsLoading && !caps && (
+          <p>
+            <InlineLoading label={t.workspace.api.loading} />
+          </p>
+        )}
         {caps?.inventory.groups.map((group) => (
           <details key={group.id} open={group.id === "browser"}>
             <summary>
@@ -1390,7 +1566,12 @@ function ApiTab({ notify }: { notify: (message: string, level?: "info" | "error"
             {t.workspace.api.send}
           </button>
         </div>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={t.workspace.api.bodyPlaceholder} spellCheck={false} />
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={t.workspace.api.bodyPlaceholder}
+          spellCheck={false}
+        />
         {result !== null && <pre className="result">{result}</pre>}
 
         <h4>{t.workspace.api.mcpServers}</h4>
@@ -1413,7 +1594,9 @@ function ApiTab({ notify }: { notify: (message: string, level?: "info" | "error"
                 ? t.workspace.api.noSkills
                 : t.workspace.api.readFailed}
         </p>
-        {caps?.inventory.sandboxVersion && <p className="muted">{t.workspace.api.sandboxVersion(caps.inventory.sandboxVersion)}</p>}
+        {caps?.inventory.sandboxVersion && (
+          <p className="muted">{t.workspace.api.sandboxVersion(caps.inventory.sandboxVersion)}</p>
+        )}
       </div>
     </div>
   );

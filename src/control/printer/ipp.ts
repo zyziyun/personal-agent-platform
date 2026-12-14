@@ -7,9 +7,31 @@ import https from "node:https";
  * attribute name; collections (media-col-ready and the like) are kept apart.
  */
 
-export const OP = { printJob: 0x0002, validateJob: 0x0004, getJobAttributes: 0x0009, getPrinterAttributes: 0x000b } as const;
+export const OP = {
+  printJob: 0x0002,
+  validateJob: 0x0004,
+  getJobAttributes: 0x0009,
+  getPrinterAttributes: 0x000b,
+} as const;
 
-const TAG = { operation: 0x01, job: 0x02, end: 0x03, integer: 0x21, boolean: 0x22, enum: 0x23, keyword: 0x44, uri: 0x45, charset: 0x47, language: 0x48, mime: 0x49, name: 0x42, text: 0x41, begCollection: 0x34, endCollection: 0x37, memberName: 0x4a } as const;
+const TAG = {
+  operation: 0x01,
+  job: 0x02,
+  end: 0x03,
+  integer: 0x21,
+  boolean: 0x22,
+  enum: 0x23,
+  keyword: 0x44,
+  uri: 0x45,
+  charset: 0x47,
+  language: 0x48,
+  mime: 0x49,
+  name: 0x42,
+  text: 0x41,
+  begCollection: 0x34,
+  endCollection: 0x37,
+  memberName: 0x4a,
+} as const;
 
 export type IppValue = string | number | boolean;
 export type IppAttrs = Record<string, IppValue | IppValue[]>;
@@ -72,12 +94,22 @@ function encodeAttr([tag, name, value]: Attr): Buffer {
   );
 }
 
-export function encodeRequest(op: number, requestId: number, printerUri: string, operation: Attr[], job: Attr[] = []): Buffer {
+export function encodeRequest(
+  op: number,
+  requestId: number,
+  printerUri: string,
+  operation: Attr[],
+  job: Attr[] = [],
+): Buffer {
   const head = Buffer.alloc(8);
   head.writeUInt16BE(0x0200, 0);
   head.writeUInt16BE(op, 2);
   head.writeUInt32BE(requestId, 4);
-  const base: Attr[] = [[TAG.charset, "attributes-charset", "utf-8"], [TAG.language, "attributes-natural-language", "en"], [TAG.uri, "printer-uri", printerUri]];
+  const base: Attr[] = [
+    [TAG.charset, "attributes-charset", "utf-8"],
+    [TAG.language, "attributes-natural-language", "en"],
+    [TAG.uri, "printer-uri", printerUri],
+  ];
   return Buffer.concat([
     head,
     Buffer.from([TAG.operation]),
@@ -127,7 +159,13 @@ export function decodeResponse(buf: Buffer): IppResponse {
     }
     if (inside) {
       if (tag === TAG.memberName) inside.member = raw.toString("utf8");
-      else inside.value[inside.member] ??= tag === TAG.integer || tag === TAG.enum ? raw.readInt32BE(0) : tag === TAG.boolean ? raw[0] === 1 : raw.toString("utf8");
+      else
+        inside.value[inside.member] ??=
+          tag === TAG.integer || tag === TAG.enum
+            ? raw.readInt32BE(0)
+            : tag === TAG.boolean
+              ? raw[0] === 1
+              : raw.toString("utf8");
       continue;
     }
     if (name) {
@@ -136,7 +174,11 @@ export function decodeResponse(buf: Buffer): IppResponse {
     }
     if (!current) continue;
     const value: IppValue =
-      tag === TAG.integer || tag === TAG.enum ? raw.readInt32BE(0) : tag === TAG.boolean ? raw[0] === 1 : raw.toString("utf8");
+      tag === TAG.integer || tag === TAG.enum
+        ? raw.readInt32BE(0)
+        : tag === TAG.boolean
+          ? raw[0] === 1
+          : raw.toString("utf8");
     attrs[current]!.push(value);
   }
   return { status, attrs, collections };
@@ -145,7 +187,8 @@ export function decodeResponse(buf: Buffer): IppResponse {
 /** The http(s) endpoint for an ipp:// or ipps:// printer URI (port 631 unless given). */
 export function endpointOf(printerUri: string): URL {
   const uri = new URL(printerUri);
-  if (uri.protocol !== "ipp:" && uri.protocol !== "ipps:") throw new Error(`The printer address must start with ipp:// or ipps://: ${printerUri}`);
+  if (uri.protocol !== "ipp:" && uri.protocol !== "ipps:")
+    throw new Error(`The printer address must start with ipp:// or ipps://: ${printerUri}`);
   const url = new URL(`${uri.protocol === "ipps:" ? "https" : "http"}://${uri.host}${uri.pathname}`);
   if (!uri.port) url.port = "631";
   return url;
@@ -171,7 +214,9 @@ export async function ippRequest(printerUri: string, body: Buffer, timeoutMs: nu
       (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () => (res.statusCode === 200 ? resolve(Buffer.concat(chunks)) : reject(new Error(`Printer HTTP ${res.statusCode}`))));
+        res.on("end", () =>
+          res.statusCode === 200 ? resolve(Buffer.concat(chunks)) : reject(new Error(`Printer HTTP ${res.statusCode}`)),
+        );
         res.on("error", reject);
       },
     );

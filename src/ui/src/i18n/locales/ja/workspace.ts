@@ -1,4 +1,4 @@
-import type { workspace as zh } from '../zh/workspace';
+import type { workspace as zh } from "../zh/workspace";
 
 export const workspace: typeof zh = {
   apps: {
@@ -44,7 +44,8 @@ export const workspace: typeof zh = {
     released: "メモリ節約のためブラウザを解放しました",
     restorePending: "。前回のスナップショットはまだ復元待ちです。",
     end: "。",
-    restoreNote: "復元すると、保存されたタブ、スクロール位置、サイトのセッションからページを再構築します。進行中のダウンロードや未送信のフォームは復元されません。",
+    restoreNote:
+      "復元すると、保存されたタブ、スクロール位置、サイトのセッションからページを再構築します。進行中のダウンロードや未送信のフォームは復元されません。",
     retrying: "復元中…",
     retry: "ブラウザの復元を再試行",
   },
@@ -89,7 +90,8 @@ export const workspace: typeof zh = {
     run: "変換する",
     cancel: "キャンセル",
     currentKind: (kind: string) => `現在のファイル形式：${kind}`,
-    disabled: "ドキュメント処理は設定でオフになっています。ファイルの閲覧、アップロード、ダウンロードは引き続き使えます。",
+    disabled:
+      "ドキュメント処理は設定でオフになっています。ファイルの閲覧、アップロード、ダウンロードは引き続き使えます。",
     authoringReady: "作成と編集の準備ができています。PDF と画像のプレビューも使えます。",
     notReady: "変換にはドキュメント処理の準備が必要です。PDF と画像のプレビューは使えます。",
     generated: "作成しました：",

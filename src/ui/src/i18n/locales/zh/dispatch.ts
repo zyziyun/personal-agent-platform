@@ -7,7 +7,13 @@ export const dispatch = {
   noEntries: "这条消息没有派单记录（派单日志从调试功能上线后开始记录，也可能是手动引用直接追加的补充）。",
   /** Where a candidate task came from. */
   sources: {
-    active: "进行中", recent: "最近", today: "今天", recall: "召回", context: "上下文召回", search: "搜索", explicit: "手动引用",
+    active: "进行中",
+    recent: "最近",
+    today: "今天",
+    recall: "召回",
+    context: "上下文召回",
+    search: "搜索",
+    explicit: "手动引用",
   } as Record<string, string>,
   decision: {
     failed: (reason: string) => `失败：${reason}`,
@@ -36,7 +42,8 @@ export const dispatch = {
     suggestAppend: (title: string) => `追加「${title}」`,
     suggestResume: (title: string) => `续接「${title}」`,
     suggest: "建议 ",
-    suggestTail: (share: string, confidence: string, ms: number) => `（${share}，${confidence}，${ms} ms）；由派单器最终决定。`,
+    suggestTail: (share: string, confidence: string, ms: number) =>
+      `（${share}，${confidence}，${ms} ms）；由派单器最终决定。`,
     highConfidence: "高置信",
     uncertain: "不确定",
     choose: "选择 ",

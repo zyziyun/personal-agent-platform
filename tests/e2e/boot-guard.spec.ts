@@ -13,10 +13,15 @@ test("an app script lost on the way is loaded again, and the console opens", asy
   expect(failed).toBeGreaterThanOrEqual(2);
 });
 
-test("an app script that never arrives ends in words and a way to try again, not an endless splash", async ({ page }, info) => {
+test("an app script that never arrives ends in words and a way to try again, not an endless splash", async ({
+  page,
+}, info) => {
   await mockConsole(page, { conversations: [] });
   let asked = 0;
-  await page.route(appScript, (r) => { asked++; return r.abort("connectionreset"); });
+  await page.route(appScript, (r) => {
+    asked++;
+    return r.abort("connectionreset");
+  });
   await page.goto("/");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("页面没能加载完成", { timeout: 20_000 });

@@ -25,7 +25,8 @@ test.describe("login", () => {
     const calls: string[] = [];
     page.on("response", (response) => {
       const url = response.url();
-      if (url.includes("/api/auth/")) calls.push(`${response.request().method()} ${url.split("/api")[1]} -> ${response.status()}`);
+      if (url.includes("/api/auth/"))
+        calls.push(`${response.request().method()} ${url.split("/api")[1]} -> ${response.status()}`);
     });
 
     await page.goto("/");
@@ -35,7 +36,10 @@ test.describe("login", () => {
     await page.getByLabel("邮箱", { exact: true }).fill("owner");
     await page.getByLabel("密码").fill(`wrong-${Date.now()}`);
     await page.getByRole("button", { name: "登录" }).click();
-    await expect(page.locator(".banner.error"), `wrong-password attempt made no request: ${calls.join(", ")}`).toBeVisible({
+    await expect(
+      page.locator(".banner.error"),
+      `wrong-password attempt made no request: ${calls.join(", ")}`,
+    ).toBeVisible({
       timeout: 20_000,
     });
 

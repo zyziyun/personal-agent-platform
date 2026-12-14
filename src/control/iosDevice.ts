@@ -41,7 +41,11 @@ export const IOS_POLICY =
   "Reading is fine whenever it serves the request. Creating or completing reminders and creating calendar events changes the user's own data: do it only when the user asked for it, and otherwise tell them exactly what you would add and wait for confirmation. If a write's result is unknown, list again to check before repeating it. " +
   "photos_get saves downscaled copies into the workspace and shows them to you; fetch only the photos the task needs (at most 5 per call), find them first with photos_list, and never try to copy the whole library. Photos and calendars are private: do not send them anywhere the user did not ask for.";
 
-const DATE = { type: "string", description: "ISO 8601 date or date-time, e.g. 2026-11-04 or 2026-11-04T15:30:00+08:00 (without an offset, the iPhone's own time zone)" };
+const DATE = {
+  type: "string",
+  description:
+    "ISO 8601 date or date-time, e.g. 2026-11-04 or 2026-11-04T15:30:00+08:00 (without an offset, the iPhone's own time zone)",
+};
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -49,27 +53,33 @@ export const IOS_TOOLS = [
   {
     name: "iphone_status",
     title: "iPhone abilities",
-    description: "Which abilities the user turned on for the agent in the iPhone app (photos, reminders, calendar), whether iOS allows each (photos may be limited to a selection), and the iPhone's time zone.",
+    description:
+      "Which abilities the user turned on for the agent in the iPhone app (photos, reminders, calendar), whether iOS allows each (photos may be limited to a selection), and the iPhone's time zone.",
     inputSchema: { type: "object", properties: {} },
     annotations: READ,
   },
   {
     name: "photos_albums",
     title: "List photo albums",
-    description: "The iPhone's photo albums: the user's own albums and the main smart albums (Favorites, Recents, Screenshots, Selfies, …), with their ids and photo counts.",
+    description:
+      "The iPhone's photo albums: the user's own albums and the main smart albums (Favorites, Recents, Screenshots, Selfies, …), with their ids and photo counts.",
     inputSchema: { type: "object", properties: {} },
     annotations: READ,
   },
   {
     name: "photos_list",
     title: "Find photos",
-    description: "List photos and videos on the iPhone, newest first, by album, date range, favorites and media type. Returns metadata only (id, date taken, size, favorite, approximate location); fetch the pictures themselves with photos_get. Photos have no text search: narrow by date and album.",
+    description:
+      "List photos and videos on the iPhone, newest first, by album, date range, favorites and media type. Returns metadata only (id, date taken, size, favorite, approximate location); fetch the pictures themselves with photos_get. Photos have no text search: narrow by date and album.",
     inputSchema: {
       type: "object",
       properties: {
         album_id: { type: "string", description: "An album id from photos_albums (default: the whole library)" },
         from: { ...DATE, description: `Taken at or after this time. ${DATE.description}` },
-        to: { ...DATE, description: `Taken before this time (a date alone means the end of that day). ${DATE.description}` },
+        to: {
+          ...DATE,
+          description: `Taken before this time (a date alone means the end of that day). ${DATE.description}`,
+        },
         favorites: { type: "boolean", description: "Only favorites" },
         media: { type: "string", enum: ["image", "video", "any"], description: "Default image" },
         limit: { type: "number", description: "At most this many (default 20, at most 100)" },
@@ -87,7 +97,11 @@ export const IOS_TOOLS = [
       properties: {
         ids: { type: "array", items: { type: "string" }, description: `Photo ids from photos_list (1–${MAX_PHOTOS})` },
         max_size: { type: "number", description: `Longest side in pixels (default and at most ${MAX_PHOTO_SIZE})` },
-        folder: { type: "string", description: "Workspace folder to save into, e.g. this task's folder /home/gem/workspace/tasks/<task id>/ (default /home/gem/workspace/iphone-photos/)" },
+        folder: {
+          type: "string",
+          description:
+            "Workspace folder to save into, e.g. this task's folder /home/gem/workspace/tasks/<task id>/ (default /home/gem/workspace/iphone-photos/)",
+        },
       },
       required: ["ids"],
     },
@@ -103,7 +117,8 @@ export const IOS_TOOLS = [
   {
     name: "reminders_list",
     title: "List reminders",
-    description: "Reminders on the iPhone: open ones by default (sorted by due date), or completed ones, from one list or all.",
+    description:
+      "Reminders on the iPhone: open ones by default (sorted by due date), or completed ones, from one list or all.",
     inputSchema: {
       type: "object",
       properties: {
@@ -135,7 +150,8 @@ export const IOS_TOOLS = [
   {
     name: "reminders_complete",
     title: "Complete a reminder",
-    description: "Mark a reminder on the iPhone done (or open again with completed false). Only when the user asked for it or confirmed it.",
+    description:
+      "Mark a reminder on the iPhone done (or open again with completed false). Only when the user asked for it or confirmed it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -182,7 +198,10 @@ export const IOS_TOOLS = [
         all_day: { type: "boolean" },
         location: { type: "string" },
         notes: { type: "string" },
-        calendar_id: { type: "string", description: "A writable calendar id from calendar_calendars (default: the default calendar)" },
+        calendar_id: {
+          type: "string",
+          description: "A writable calendar id from calendar_calendars (default: the default calendar)",
+        },
       },
       required: ["title", "start"],
     },
@@ -209,7 +228,10 @@ export function iosMcpServers(cfg: Config): Record<string, unknown> {
 }
 
 /** What the account's iPhone reports about its abilities, for the console; null when no iPhone of the account is connected. */
-export type IosStatus = { abilities: Record<string, { enabled: boolean; permission: string }>; timeZone?: string } | null;
+export type IosStatus = {
+  abilities: Record<string, { enabled: boolean; permission: string }>;
+  timeZone?: string;
+} | null;
 
 export class IosDeviceGateway extends McpGateway {
   #log: Logger;
@@ -218,7 +240,16 @@ export class IosDeviceGateway extends McpGateway {
   #workspace: string;
   #filesFor: (userId: string) => Promise<ImageFiles>;
 
-  constructor(opts: { cfg: Config; log: Logger; port: number; usernameOf: (userId: string) => string | null; userIdOf: (username: string) => string | null; links: DeviceLinks; workspace: string; filesFor: (userId: string) => Promise<ImageFiles> }) {
+  constructor(opts: {
+    cfg: Config;
+    log: Logger;
+    port: number;
+    usernameOf: (userId: string) => string | null;
+    userIdOf: (username: string) => string | null;
+    links: DeviceLinks;
+    workspace: string;
+    filesFor: (userId: string) => Promise<ImageFiles>;
+  }) {
     super({
       ...opts,
       name: "ios-device",
@@ -228,7 +259,9 @@ export class IosDeviceGateway extends McpGateway {
       secretsFile: "",
       // Each account only the iPhones it linked; which abilities are on is each iPhone's to say.
       granted: (username) => opts.links.hasLink(opts.userIdOf(username) ?? "", "ios"),
-      assign: (runtime, url) => { runtime.ios = { url }; },
+      assign: (runtime, url) => {
+        runtime.ios = { url };
+      },
       timeoutMs: TIMEOUT_SEC * 1000,
     });
     this.#log = opts.log.child("ios-device");
@@ -260,21 +293,39 @@ export class IosDeviceGateway extends McpGateway {
     }
   }
 
-  protected override async local(message: unknown, username: string, _headers: http.IncomingHttpHeaders): Promise<unknown> {
-    if (Array.isArray(message)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "batches are not supported" } };
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: { protocolVersion?: unknown; name?: unknown; arguments?: unknown } };
+  protected override async local(
+    message: unknown,
+    username: string,
+    _headers: http.IncomingHttpHeaders,
+  ): Promise<unknown> {
+    if (Array.isArray(message))
+      return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "batches are not supported" } };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: { protocolVersion?: unknown; name?: unknown; arguments?: unknown };
+    };
     if (id === undefined || id === null) return null;
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     if (method === "initialize") {
       const version = typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-03-26";
-      return reply({ protocolVersion: version, capabilities: { tools: {} }, serverInfo: { name: "pa_ios", version: "1" }, instructions: IOS_POLICY });
+      return reply({
+        protocolVersion: version,
+        capabilities: { tools: {} },
+        serverInfo: { name: "pa_ios", version: "1" },
+        instructions: IOS_POLICY,
+      });
     }
     if (method === "ping") return reply({});
     if (method === "tools/list") return reply({ tools: IOS_TOOLS });
-    if (method !== "tools/call") return { jsonrpc: "2.0", id, error: { code: -32601, message: `${method} is not supported` } };
+    if (method !== "tools/call")
+      return { jsonrpc: "2.0", id, error: { code: -32601, message: `${method} is not supported` } };
     const tool = typeof params?.name === "string" ? params.name : "";
     if (!TOOL_NAMES.has(tool)) return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${tool}` } };
-    const args = params?.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? (params.arguments as Record<string, unknown>) : {};
+    const args =
+      params?.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
+        ? (params.arguments as Record<string, unknown>)
+        : {};
     return reply(await this.#call(this.#userIdOf(username) ?? "", tool, args));
   }
 
@@ -286,21 +337,45 @@ export class IosDeviceGateway extends McpGateway {
   }
 
   async #call(userId: string, tool: string, args: Record<string, unknown>): Promise<unknown> {
-    const text = (value: string, isError = false) => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
+    const text = (value: string, isError = false) => ({
+      content: [{ type: "text", text: value }],
+      ...(isError ? { isError: true } : {}),
+    });
     const started = Date.now();
-    const done = (ok: boolean, extra: Record<string, unknown> = {}) => this.#log.info("iphone tool call", { userId, tool, ok, ms: Date.now() - started, ...extra });
+    const done = (ok: boolean, extra: Record<string, unknown> = {}) =>
+      this.#log.info("iphone tool call", { userId, tool, ok, ms: Date.now() - started, ...extra });
     const tunnel = userId && this.#links.hasLink(userId, "ios") ? this.#links.tunnelFor(userId, "ios") : null;
-    if (!tunnel) { done(false, { reason: "offline" }); return text(IPHONE_OFFLINE, true); }
+    if (!tunnel) {
+      done(false, { reason: "offline" });
+      return text(IPHONE_OFFLINE, true);
+    }
     let folder = "";
     if (tool === "photos_get") {
-      const ids = Array.isArray(args.ids) ? args.ids.filter((v): v is string => typeof v === "string" && v.length > 0 && v.length <= 200) : [];
-      if (!ids.length || ids.length !== (args.ids as unknown[]).length) { done(false, { reason: "invalid" }); return text("ids must be 1 to 5 photo ids from photos_list.", true); }
-      if (ids.length > MAX_PHOTOS) { done(false, { reason: "invalid" }); return text(`At most ${MAX_PHOTOS} photos per call; fetch the rest in another call, and only those the task needs.`, true); }
+      const ids = Array.isArray(args.ids)
+        ? args.ids.filter((v): v is string => typeof v === "string" && v.length > 0 && v.length <= 200)
+        : [];
+      if (!ids.length || ids.length !== (args.ids as unknown[]).length) {
+        done(false, { reason: "invalid" });
+        return text("ids must be 1 to 5 photo ids from photos_list.", true);
+      }
+      if (ids.length > MAX_PHOTOS) {
+        done(false, { reason: "invalid" });
+        return text(
+          `At most ${MAX_PHOTOS} photos per call; fetch the rest in another call, and only those the task needs.`,
+          true,
+        );
+      }
       const checked = this.#folder(args.folder);
-      if (!checked.ok) { done(false, { reason: "invalid" }); return text(`folder: ${checked.message}`, true); }
+      if (!checked.ok) {
+        done(false, { reason: "invalid" });
+        return text(`folder: ${checked.message}`, true);
+      }
       folder = checked.path;
       const size = Number(args.max_size);
-      args = { ids, max_size: Number.isFinite(size) && size >= 64 ? Math.min(Math.round(size), MAX_PHOTO_SIZE) : MAX_PHOTO_SIZE };
+      args = {
+        ids,
+        max_size: Number.isFinite(size) && size >= 64 ? Math.min(Math.round(size), MAX_PHOTO_SIZE) : MAX_PHOTO_SIZE,
+      };
     }
     let answer: Answer;
     try {
@@ -309,9 +384,14 @@ export class IosDeviceGateway extends McpGateway {
       this.#log.warn("iphone call failed", { userId, tool, error: err instanceof Error ? err.message : String(err) });
       done(false, { reason: "no answer" });
       const away = !this.#links.tunnelFor(userId, "ios");
-      const why = away ? IPHONE_OFFLINE : "The iPhone did not answer in time (the app may have left the screen, or it is still loading from iCloud).";
+      const why = away
+        ? IPHONE_OFFLINE
+        : "The iPhone did not answer in time (the app may have left the screen, or it is still loading from iCloud).";
       // Unknown, not failed: the iPhone may have saved it even though no answer came back.
-      return text(WRITES.has(tool) ? `${why} Whether it was saved is unknown: list to check before trying again.` : why, true);
+      return text(
+        WRITES.has(tool) ? `${why} Whether it was saved is unknown: list to check before trying again.` : why,
+        true,
+      );
     }
     if (!answer.ok) {
       done(false, { reason: answer.code ?? "error" });
@@ -325,7 +405,12 @@ export class IosDeviceGateway extends McpGateway {
   }
 
   /** Save the fetched photos in the account's workspace and show them to the model. */
-  async #photos(userId: string, folder: string, result: unknown, done: (ok: boolean, extra?: Record<string, unknown>) => void): Promise<unknown> {
+  async #photos(
+    userId: string,
+    folder: string,
+    result: unknown,
+    done: (ok: boolean, extra?: Record<string, unknown>) => void,
+  ): Promise<unknown> {
     const { photos = [], missing = [] } = (result ?? {}) as { photos?: Photo[]; missing?: string[] };
     const files = await this.#filesFor(userId);
     const lines: string[] = [];
@@ -334,25 +419,45 @@ export class IosDeviceGateway extends McpGateway {
     for (const photo of photos.slice(0, MAX_PHOTOS)) {
       const jpeg = Buffer.from(typeof photo?.jpeg === "string" ? photo.jpeg : "", "base64");
       // Only JPEG bytes are saved under a .jpg name, and none larger than a downscaled photo can be.
-      if (jpeg.length < 4 || jpeg.length > MAX_PHOTO_BYTES || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[2] !== 0xff) {
+      if (
+        jpeg.length < 4 ||
+        jpeg.length > MAX_PHOTO_BYTES ||
+        jpeg[0] !== 0xff ||
+        jpeg[1] !== 0xd8 ||
+        jpeg[2] !== 0xff
+      ) {
         lines.push(`- ${String(photo?.id)}: the iPhone sent no usable picture`);
         continue;
       }
       const target = `${folder}/${photoName(photo)}`;
-      const meta = [photo.created && `taken ${photo.created}`, photo.mediaType === "video" && "still frame of a video", photo.width && photo.height && `original ${photo.width}×${photo.height}`].filter(Boolean).join(", ");
+      const meta = [
+        photo.created && `taken ${photo.created}`,
+        photo.mediaType === "video" && "still frame of a video",
+        photo.width && photo.height && `original ${photo.width}×${photo.height}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
       try {
         await files.write(target, jpeg);
         lines.push(`- ${photo.id}: saved ${target}${meta ? ` (${meta})` : ""}`);
       } catch (err) {
-        lines.push(`- ${photo.id}: shown below, but not saved (${err instanceof Error ? err.message : String(err)})${meta ? ` (${meta})` : ""}`);
+        lines.push(
+          `- ${photo.id}: shown below, but not saved (${err instanceof Error ? err.message : String(err)})${meta ? ` (${meta})` : ""}`,
+        );
       }
       images.push({ type: "image", data: jpeg.toString("base64"), mimeType: "image/jpeg" });
       bytes += jpeg.length;
     }
-    for (const id of missing) lines.push(`- ${id}: not found on the iPhone (deleted, or not in the photos the user allowed)`);
+    for (const id of missing)
+      lines.push(`- ${id}: not found on the iPhone (deleted, or not in the photos the user allowed)`);
     done(images.length > 0, { photos: images.length, missing: missing.length, bytes });
-    const head = images.length ? `Fetched ${images.length} photo(s) from the iPhone. Show a saved one in your reply with ![description](path).` : "No photo could be fetched.";
-    return { content: [{ type: "text", text: [head, ...lines].join("\n") }, ...images], ...(images.length ? {} : { isError: true }) };
+    const head = images.length
+      ? `Fetched ${images.length} photo(s) from the iPhone. Show a saved one in your reply with ![description](path).`
+      : "No photo could be fetched.";
+    return {
+      content: [{ type: "text", text: [head, ...lines].join("\n") }, ...images],
+      ...(images.length ? {} : { isError: true }),
+    };
   }
 
   /** Where fetched photos go: a folder the executor named inside the workspace, or the default one. */
@@ -366,12 +471,18 @@ export class IosDeviceGateway extends McpGateway {
     const ability = ABILITY[tool.split("_")[0]!] ?? "This ability";
     const detail = typeof answer.message === "string" && answer.message ? ` (${answer.message.slice(0, 300)})` : "";
     switch (answer.code) {
-      case "off": return `${ability} is turned off for the agent on the user's iPhone. Ask the user to turn it on in the app: Settings → iPhone abilities.`;
-      case "denied": return `iOS does not allow the app to use ${ability}. Ask the user to allow it: Settings → iPhone abilities in the app, then "Open iOS Settings".`;
-      case "not_found": return `Not found on the iPhone${detail}.`;
-      case "invalid": return `The iPhone refused the request${detail}; check the arguments.`;
-      case "unknown_tool": return "The app on the iPhone is too old for this tool; ask the user to update it.";
-      default: return `The iPhone could not do it${detail}.`;
+      case "off":
+        return `${ability} is turned off for the agent on the user's iPhone. Ask the user to turn it on in the app: Settings → iPhone abilities.`;
+      case "denied":
+        return `iOS does not allow the app to use ${ability}. Ask the user to allow it: Settings → iPhone abilities in the app, then "Open iOS Settings".`;
+      case "not_found":
+        return `Not found on the iPhone${detail}.`;
+      case "invalid":
+        return `The iPhone refused the request${detail}; check the arguments.`;
+      case "unknown_tool":
+        return "The app on the iPhone is too old for this tool; ask the user to update it.";
+      default:
+        return `The iPhone could not do it${detail}.`;
     }
   }
 
@@ -389,7 +500,10 @@ export class IosDeviceGateway extends McpGateway {
 
 /** `IMG-20261104-153012-<id>.jpg` from the date taken, in the iPhone's own time; the id keeps two photos of one second apart. */
 function photoName(photo: Photo): string {
-  const id = String(photo.id).replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "photo";
+  const id =
+    String(photo.id)
+      .replace(/[^A-Za-z0-9]/g, "")
+      .slice(0, 8) || "photo";
   const taken = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(photo.created ?? "");
   return `IMG-${taken ? `${taken.slice(1, 4).join("")}-${taken.slice(4, 7).join("")}` : "undated"}-${id}.jpg`;
 }

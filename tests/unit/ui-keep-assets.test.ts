@@ -9,7 +9,8 @@ const build = (root: string, names: string[]) => {
   fs.mkdirSync(path.join(root, "assets"), { recursive: true });
   for (const n of names) fs.writeFileSync(path.join(root, "assets", n), n);
 };
-const keep = (fresh: string, previous: string, version: string, n = 3) => execFileSync(process.execPath, [script, fresh, previous, version, String(n)], { encoding: "utf8" });
+const keep = (fresh: string, previous: string, version: string, n = 3) =>
+  execFileSync(process.execPath, [script, fresh, previous, version, String(n)], { encoding: "utf8" });
 const assets = (root: string) => fs.readdirSync(path.join(root, "assets")).sort();
 const recorded = (root: string) => fs.readdirSync(path.join(root, ".builds")).sort();
 
@@ -35,7 +36,14 @@ it("keeps the last few builds' files beside a new UI build, so a console opened 
       previous = next;
     }
     expect(recorded(previous)).toEqual(["v3.json", "v4.json", "v5.json"]);
-    expect(assets(previous)).toEqual(["index-v3.js", "index-v4.js", "index-v5.js", "mermaid.core-v3.js", "mermaid.core-v4.js", "mermaid.core-v5.js"]);
+    expect(assets(previous)).toEqual([
+      "index-v3.js",
+      "index-v4.js",
+      "index-v5.js",
+      "mermaid.core-v3.js",
+      "mermaid.core-v4.js",
+      "mermaid.core-v5.js",
+    ]);
 
     // Without a previous image (a first install) the build stands alone; rebuilding a version replaces its record.
     const alone = path.join(dir, "alone");
@@ -49,7 +57,9 @@ it("keeps the last few builds' files beside a new UI build, so a console opened 
     build(again, ["index-v5b.js"]);
     keep(again, previous, "v5");
     expect(recorded(again)).toEqual(["v3.json", "v4.json", "v5.json"]);
-    expect(JSON.parse(fs.readFileSync(path.join(again, ".builds", "v5.json"), "utf8")).assets).toEqual(["index-v5b.js"]);
+    expect(JSON.parse(fs.readFileSync(path.join(again, ".builds", "v5.json"), "utf8")).assets).toEqual([
+      "index-v5b.js",
+    ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

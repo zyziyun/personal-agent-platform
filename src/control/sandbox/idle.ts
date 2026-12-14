@@ -133,7 +133,9 @@ export class SandboxIdle {
   foreground(): void {
     this.#foregroundAt = this.#lastActive = this.#now();
     if (this.#state === "parked" || this.#state === "parking") {
-      void this.wake().catch((err) => this.#ctx.log.warn("sandbox wake failed", { error: err instanceof Error ? err.message : String(err) }));
+      void this.wake().catch((err) =>
+        this.#ctx.log.warn("sandbox wake failed", { error: err instanceof Error ? err.message : String(err) }),
+      );
     }
   }
 
@@ -149,7 +151,9 @@ export class SandboxIdle {
     }
     if (this.#waking) return this.#waking;
     let containerUp!: () => void;
-    this.#containerUp = new Promise<void>((resolve) => { containerUp = resolve; });
+    this.#containerUp = new Promise<void>((resolve) => {
+      containerUp = resolve;
+    });
     this.#waking = (async () => {
       // A stop in progress finishes first (or aborts on this very activity). The
       // yield lets a stop that started in this same tick register its promise.
@@ -207,7 +211,9 @@ export class SandboxIdle {
 
   /** Work inside the container the control plane did not start: running shell commands, CPU (browser excluded). */
   async probe(): Promise<string | null> {
-    const result = (await this.#ctx.pa.get("/v1/shell/sessions")) as { data?: { sessions?: Record<string, { status?: unknown }> } };
+    const result = (await this.#ctx.pa.get("/v1/shell/sessions")) as {
+      data?: { sessions?: Record<string, { status?: unknown }> };
+    };
     const sessions = Object.values(result?.data?.sessions ?? {});
     if (sessions.some((s) => typeof s?.status === "string" && RUNNING_SHELL.has(s.status))) return "shell";
     const cpu = await this.#ctx.container.cpuPercent();
@@ -267,8 +273,11 @@ export class SandboxIdle {
     this.#state = "dozing";
     this.#ctx.log.info("sandbox dozing", { idleSeconds: Math.round((this.#now() - this.#lastActive) / 1000) });
     if (!this.#ctx.cfg.browser.enabled) return;
-    const slept = await this.#ctx.browser.sleepNow().catch((err) => ({ verdict: "error", message: err instanceof Error ? err.message : String(err) }));
-    if (slept.verdict !== "asleep") this.#ctx.log.info("sandbox dozing with its browser", { verdict: slept.verdict, message: slept.message });
+    const slept = await this.#ctx.browser
+      .sleepNow()
+      .catch((err) => ({ verdict: "error", message: err instanceof Error ? err.message : String(err) }));
+    if (slept.verdict !== "asleep")
+      this.#ctx.log.info("sandbox dozing with its browser", { verdict: slept.verdict, message: slept.message });
   }
 
   /** A dozing sandbox gives its memory back early when the node runs short (looked at once a minute). */
@@ -277,7 +286,9 @@ export class SandboxIdle {
     const now = this.#now();
     if (now - this.#memCheckedAt < MEMINFO_EVERY_MS) return false;
     this.#memCheckedAt = now;
-    const res = await this.#ctx.container.execInSandbox(["cat", "/proc/meminfo"], { timeoutMs: 10_000 }).catch(() => null);
+    const res = await this.#ctx.container
+      .execInSandbox(["cat", "/proc/meminfo"], { timeoutMs: 10_000 })
+      .catch(() => null);
     const kb = Number(/^MemAvailable:\s+(\d+) kB$/m.exec(res?.stdout ?? "")?.[1]);
     if (!Number.isFinite(kb) || kb <= 0) return false;
     const short = kb * 1024 < this.#parkBelowFreeBytes;
@@ -301,7 +312,10 @@ export class SandboxIdle {
         // loses nothing and the snapshot comes back on the next use.
         if (slept.verdict !== "asleep" && seen.state !== "asleep" && !seen.restorePending) {
           // The message is one of the lifecycle's fixed, secret-free sentences.
-          ctx.log.info("sandbox idle stop skipped: browser not released", { verdict: slept.verdict, message: slept.message });
+          ctx.log.info("sandbox idle stop skipped: browser not released", {
+            verdict: slept.verdict,
+            message: slept.message,
+          });
           this.#state = "running";
           this.#lastActive = this.#now();
           return;

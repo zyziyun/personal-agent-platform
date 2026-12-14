@@ -81,7 +81,8 @@ export class ClaudeCodeHarness {
     const setting = parseEnabledSetting(this.#cfg.claudeCode.enabled);
     if (this.#cfg.memberRuntime) {
       // Never the process environment or the owner's file: those hold the owner's credential.
-      if (!this.#cfg.claudeCode.gatewayUrl) return (this.#status = off("no Claude model is assigned to this member account"));
+      if (!this.#cfg.claudeCode.gatewayUrl)
+        return (this.#status = off("no Claude model is assigned to this member account"));
       const file = readSecretFile(this.#cfg.claudeCode.secretsFile, MEMBER_GATEWAY_TOKEN_KEY);
       return (this.#status = file.ok ? this.#enable(MEMBER_GATEWAY_TOKEN_KEY, file.value, "file") : off(file.reason));
     }
@@ -96,7 +97,8 @@ export class ClaudeCodeHarness {
       reasons.push(file.reason);
     }
     const message = reasons[0] ?? "no Claude Code credential found";
-    if (setting === "on") this.#log.warn("Claude Code executor was asked for but has no credential; staying off", { reason: message });
+    if (setting === "on")
+      this.#log.warn("Claude Code executor was asked for but has no credential; staying off", { reason: message });
     else this.#log.debug("Claude Code executor not enabled", { reason: message });
     return (this.#status = off(message));
   }

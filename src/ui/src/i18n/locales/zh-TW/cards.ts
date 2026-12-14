@@ -1,4 +1,4 @@
-import type { cards as zh } from '../zh/cards';
+import type { cards as zh } from "../zh/cards";
 export const cards: typeof zh = {
   map: {
     defaultName: "位置",

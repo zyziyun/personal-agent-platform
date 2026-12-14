@@ -103,8 +103,26 @@ export function isBrowserBoundPath(url: string): boolean {
  * images/scripts: only a real API/CDP/VNC call protects it.
  */
 const STATIC_ASSET_EXTENSIONS = new Set([
-  ".js", ".mjs", ".css", ".map", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
-  ".woff", ".woff2", ".ttf", ".otf", ".eot", ".mp4", ".webm", ".txt", ".wasm",
+  ".js",
+  ".mjs",
+  ".css",
+  ".map",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".svg",
+  ".webp",
+  ".ico",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".mp4",
+  ".webm",
+  ".txt",
+  ".wasm",
 ]);
 
 export function isStaticAssetPath(url: string): boolean {

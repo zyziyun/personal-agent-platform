@@ -86,7 +86,11 @@ export function Chat({
    */
   const [openSegments, setOpenSegments] = useState<ReadonlySet<string>>(() => new Set());
   const lastIdRef = useRef(0);
-  const pendingRef = useRef<{ clientMessageId: string; signature: string; snapshot: { text: string; attachments: Attachment[] } } | null>(null);
+  const pendingRef = useRef<{
+    clientMessageId: string;
+    signature: string;
+    snapshot: { text: string; attachments: Attachment[] };
+  } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickRef = useRef(true);
   const stateRef = useRef<TimelineState>(timeline);
@@ -214,9 +218,15 @@ export function Chat({
     }
   }, [conversation.id, olderBefore]);
   useEffect(() => {
-    const node = scrollRef.current, top = olderTop.current;
+    const node = scrollRef.current,
+      top = olderTop.current;
     if (!node || !top || olderBefore === null || typeof IntersectionObserver !== "function") return;
-    const observer = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) void loadOlder(); }, { root: node, rootMargin: "300px 0px 0px 0px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadOlder();
+      },
+      { root: node, rootMargin: "300px 0px 0px 0px" },
+    );
     observer.observe(top);
     return () => observer.disconnect();
   }, [olderBefore, loadOlder]);
@@ -254,7 +264,9 @@ export function Chat({
     // request can never start two runs for one message.
     const signature = `${text}\u0000${attachments.map((a) => a.path).join(",")}`;
     const clientMessageId =
-      pendingRef.current && pendingRef.current.signature === signature ? pendingRef.current.clientMessageId : newMessageId();
+      pendingRef.current && pendingRef.current.signature === signature
+        ? pendingRef.current.clientMessageId
+        : newMessageId();
     pendingRef.current = { clientMessageId, signature, snapshot: { text, attachments } };
     try {
       // Optimistic echo so the message appears instantly.
@@ -361,7 +373,10 @@ export function Chat({
   }, []);
 
   const blocks = timeline.blocks;
-  const pendingApprovals = useMemo(() => blocks.filter((b) => b.kind === "approval" && b.status === "pending").length, [blocks]);
+  const pendingApprovals = useMemo(
+    () => blocks.filter((b) => b.kind === "approval" && b.status === "pending").length,
+    [blocks],
+  );
 
   return (
     <section className={`chat ${running ? "running" : ""}`}>
@@ -375,9 +390,11 @@ export function Chat({
         </div>
         <div className="chat-head-actions">
           {pendingApprovals > 0 && <span className="pill warn">{t.chat.head.pendingApprovals(pendingApprovals)}</span>}
-          {!readOnly && <button type="button" className="ghost" onClick={() => onOpenWorkspace()}>
-            {t.chat.head.workspace}
-          </button>}
+          {!readOnly && (
+            <button type="button" className="ghost" onClick={() => onOpenWorkspace()}>
+              {t.chat.head.workspace}
+            </button>
+          )}
         </div>
       </header>
 
@@ -389,20 +406,28 @@ export function Chat({
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        {!loaded && blocks.length === 0 && <div className="feed-loading"><InlineLoading label={t.common.loading} /></div>}
+        {!loaded && blocks.length === 0 && (
+          <div className="feed-loading">
+            <InlineLoading label={t.common.loading} />
+          </div>
+        )}
         {olderBefore !== null && (
           <div className="feed-older" ref={olderTop}>
-            {olderState === "failed"
-              ? <button type="button" className="ghost tiny" onClick={() => void loadOlder()}>{t.chat.older.retry}</button>
-              : <span className="muted tiny">{olderState === "loading" && <InlineLoading label={t.chat.older.loading} />}</span>}
+            {olderState === "failed" ? (
+              <button type="button" className="ghost tiny" onClick={() => void loadOlder()}>
+                {t.chat.older.retry}
+              </button>
+            ) : (
+              <span className="muted tiny">
+                {olderState === "loading" && <InlineLoading label={t.chat.older.loading} />}
+              </span>
+            )}
           </div>
         )}
         {loaded && blocks.length === 0 && (
           <div className="empty">
             <h3>{t.chat.empty.title}</h3>
-            <p>
-              {t.chat.empty.body}
-            </p>
+            <p>{t.chat.empty.body}</p>
             <div className="hints">
               <button type="button" onClick={() => setDraft(t.chat.empty.hints.browser.prompt)}>
                 {t.chat.empty.hints.browser.label}
@@ -448,67 +473,101 @@ export function Chat({
         </div>
       )}
 
-      {!readOnly && <div className={`composer${draft || attachments.length || uploading ? " has-content" : ""}`}>
-        <ComposerAttachments items={attachments} pending={tray.pending} previews={tray.previews} onRemove={(path) => { setAttachments((prev) => prev.filter((x) => x.path !== path)); tray.drop(path); }} />
-        <textarea
-          ref={draftRef}
-          aria-label={t.chat.composer.message}
-          value={draft}
-          placeholder={t.chat.composer.placeholder}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (isSendShortcut(e)) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          rows={2}
-        />
-        <div className="composer-row">
-          {/* A real <label> wrapping a visually-hidden input: clicking the label
+      {!readOnly && (
+        <div className={`composer${draft || attachments.length || uploading ? " has-content" : ""}`}>
+          <ComposerAttachments
+            items={attachments}
+            pending={tray.pending}
+            previews={tray.previews}
+            onRemove={(path) => {
+              setAttachments((prev) => prev.filter((x) => x.path !== path));
+              tray.drop(path);
+            }}
+          />
+          <textarea
+            ref={draftRef}
+            aria-label={t.chat.composer.message}
+            value={draft}
+            placeholder={t.chat.composer.placeholder}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (isSendShortcut(e)) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            rows={2}
+          />
+          <div className="composer-row">
+            {/* A real <label> wrapping a visually-hidden input: clicking the label
               opens the native picker in every browser, including ones that
               refuse a programmatic click on a display:none input. The control is
               disabled while an upload or a send is in flight so picking a file
               can never race the composer being cleared on send. */}
-          <label className={`file-button ${uploading || busy ? "disabled" : ""}`} aria-disabled={uploading || busy} onPointerDown={keepTyping} onMouseDown={keepTyping}>
-            <ComposerIcon kind={uploading ? "busy" : "attach"}/>
-            <span className="composer-button-label">{uploading ? t.chat.composer.uploading : t.chat.composer.attach}</span>
-            <input
-              type="file"
-              multiple
-              className="file-input"
-              aria-label={t.chat.composer.addAttachment}
-              data-testid="attachment-input"
-              disabled={uploading || busy}
-              onChange={(e) => {
-                void onPickFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <span className="spacer" />
-          {running && activeHere ? (
-            <button type="button" className="danger" onClick={() => void stop()} aria-label={t.chat.composer.stop} title={t.chat.composer.stop}>
-              <ComposerIcon kind="stop"/><span className="composer-button-label">{t.chat.composer.stop}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary"
-              aria-label={willQueue ? t.chat.composer.queueSend : t.chat.composer.send}
-              title={`${willQueue ? t.chat.composer.queueSend : t.chat.composer.send} (${SEND_SHORTCUT})`}
-              onClick={() => void send()}
-              disabled={busy || uploading || (!draft.trim() && attachments.length === 0)}
+            <label
+              className={`file-button ${uploading || busy ? "disabled" : ""}`}
+              aria-disabled={uploading || busy}
+              onPointerDown={keepTyping}
+              onMouseDown={keepTyping}
             >
-              <ComposerIcon kind={busy ? "busy" : "send"}/><span className="composer-button-label">{willQueue ? t.chat.composer.queueSend : t.chat.composer.send}</span>
-            </button>
-          )}
+              <ComposerIcon kind={uploading ? "busy" : "attach"} />
+              <span className="composer-button-label">
+                {uploading ? t.chat.composer.uploading : t.chat.composer.attach}
+              </span>
+              <input
+                type="file"
+                multiple
+                className="file-input"
+                aria-label={t.chat.composer.addAttachment}
+                data-testid="attachment-input"
+                disabled={uploading || busy}
+                onChange={(e) => {
+                  void onPickFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <span className="spacer" />
+            {running && activeHere ? (
+              <button
+                type="button"
+                className="danger"
+                onClick={() => void stop()}
+                aria-label={t.chat.composer.stop}
+                title={t.chat.composer.stop}
+              >
+                <ComposerIcon kind="stop" />
+                <span className="composer-button-label">{t.chat.composer.stop}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                aria-label={willQueue ? t.chat.composer.queueSend : t.chat.composer.send}
+                title={`${willQueue ? t.chat.composer.queueSend : t.chat.composer.send} (${SEND_SHORTCUT})`}
+                onClick={() => void send()}
+                disabled={busy || uploading || (!draft.trim() && attachments.length === 0)}
+              >
+                <ComposerIcon kind={busy ? "busy" : "send"} />
+                <span className="composer-button-label">
+                  {willQueue ? t.chat.composer.queueSend : t.chat.composer.send}
+                </span>
+              </button>
+            )}
+          </div>
+          {willQueue && <div className="queue-hint">{t.chat.composer.queueHint(capacity)}</div>}
         </div>
-        {willQueue && <div className="queue-hint">{t.chat.composer.queueHint(capacity)}</div>}
-      </div>
-
-      }
-      <PopupPresence>{previewPath && <FilePreview path={previewPath} onClose={() => setPreviewPath(null)} onOpenLink={onOpenBrowserLink} onOpenInBrowser={onOpenBrowserFile} />}</PopupPresence>
+      )}
+      <PopupPresence>
+        {previewPath && (
+          <FilePreview
+            path={previewPath}
+            onClose={() => setPreviewPath(null)}
+            onOpenLink={onOpenBrowserLink}
+            onOpenInBrowser={onOpenBrowserFile}
+          />
+        )}
+      </PopupPresence>
     </section>
   );
 }
@@ -522,9 +581,23 @@ export function Chat({
  * rebuilding the list — the cards never flicker or reset mid-stream. Extraction
  * itself is pure, so a delta that adds no new reference produces the same array.
  */
-export function MessageFileCards({ text, onOpen, onOpenLink }: { text: string; onOpen: (path: string) => void; onOpenLink?: (url: string) => void }) {
+export function MessageFileCards({
+  text,
+  onOpen,
+  onOpenLink,
+}: {
+  text: string;
+  onOpen: (path: string) => void;
+  onOpenLink?: (url: string) => void;
+}) {
   // Embedded images, videos and audio already show inside the message; everything else gets a card.
-  const refs = useMemo(() => extractFileRefs(embedMediaLinks(text)).filter((ref) => !(ref.image && (ref.kind === "image" || ref.kind === "video" || ref.kind === "audio"))), [text]);
+  const refs = useMemo(
+    () =>
+      extractFileRefs(embedMediaLinks(text)).filter(
+        (ref) => !(ref.image && (ref.kind === "image" || ref.kind === "video" || ref.kind === "audio")),
+      ),
+    [text],
+  );
   const shares = useMemo(() => extractShareLinks(text), [text]);
   const videos = useMemo(() => extractVideoLinks(text), [text]);
   if (refs.length === 0 && shares.length === 0 && videos.length === 0) return null;
@@ -532,18 +605,29 @@ export function MessageFileCards({ text, onOpen, onOpenLink }: { text: string; o
     <>
       {videos.length > 0 && (
         <div className="video-embeds" data-testid="message-videos">
-          {videos.map((video) => <VideoEmbed key={video.key} video={video} />)}
+          {videos.map((video) => (
+            <VideoEmbed key={video.key} video={video} />
+          ))}
         </div>
       )}
       {shares.length > 0 && (
         <div className="share-cards" data-testid="message-share-cards">
-          {shares.map((link) => <ShareCard key={link.url} link={link} onOpenLink={onOpenLink} />)}
+          {shares.map((link) => (
+            <ShareCard key={link.url} link={link} onOpenLink={onOpenLink} />
+          ))}
         </div>
       )}
       {refs.length > 0 && (
         <div className="file-cards" data-testid="message-file-cards">
           {refs.map((ref) => (
-            <FileCard key={ref.path} path={ref.path} name={ref.name} title={ref.title} kind={ref.kind} onOpen={onOpen} />
+            <FileCard
+              key={ref.path}
+              path={ref.path}
+              name={ref.name}
+              title={ref.title}
+              kind={ref.kind}
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}
@@ -562,12 +646,23 @@ export function AttachmentCards({
   const refs = useMemo(() => attachmentRefs(attachments), [attachments]);
   if (refs.length === 0) return null;
   // What the person sent reads like a chat app: pictures as pictures, other files as cards below them.
-  const images = refs.filter((ref) => ref.kind === "image"), files = refs.filter((ref) => ref.kind !== "image");
+  const images = refs.filter((ref) => ref.kind === "image"),
+    files = refs.filter((ref) => ref.kind !== "image");
   return (
     <div className="file-cards sent" data-testid="message-attachment-cards">
       {images.length > 0 && (
         <div className="sent-media" data-count={Math.min(images.length, 4)}>
-          {images.map((ref) => <FileCard key={ref.path} path={ref.path} name={ref.name} title={ref.title} kind={ref.kind} onOpen={onOpen} media />)}
+          {images.map((ref) => (
+            <FileCard
+              key={ref.path}
+              path={ref.path}
+              name={ref.name}
+              title={ref.title}
+              kind={ref.kind}
+              onOpen={onOpen}
+              media
+            />
+          ))}
         </div>
       )}
       {files.map((ref) => (
@@ -592,8 +687,17 @@ function UserText({ text }: { text: string }) {
     <div className="dispatch-text">
       <span className="dispatch-label">{supplement ? t.chat.userText.supplementLabel : t.chat.userText.label}</span>
       <div className="plain">{full ? text : shown}</div>
-      <button type="button" className="link tiny dispatch-toggle" aria-expanded={full} onClick={() => setFull((v) => !v)}>
-        {full ? (supplement ? t.chat.userText.supplementCollapse : t.chat.userText.collapse) : t.chat.userText.expand(text.length)}
+      <button
+        type="button"
+        className="link tiny dispatch-toggle"
+        aria-expanded={full}
+        onClick={() => setFull((v) => !v)}
+      >
+        {full
+          ? supplement
+            ? t.chat.userText.supplementCollapse
+            : t.chat.userText.collapse
+          : t.chat.userText.expand(text.length)}
       </button>
     </div>
   );
@@ -623,10 +727,10 @@ function BlockView({
       <article className="msg user">
         <div className="bubble">
           {block.text && <UserText text={block.text} />}
-          {block.attachments.length > 0 && (
-            <AttachmentCards attachments={block.attachments} onOpen={onOpenFile} />
-          )}
-          <div className="message-meta"><MessageTime at={block.createdAt} now={now}/></div>
+          {block.attachments.length > 0 && <AttachmentCards attachments={block.attachments} onOpen={onOpenFile} />}
+          <div className="message-meta">
+            <MessageTime at={block.createdAt} now={now} />
+          </div>
         </div>
       </article>
     );
@@ -648,7 +752,9 @@ function BlockView({
           <Markdown source={block.text} onOpenLink={onOpenBrowserLink} onOpenFile={onOpenFile} />
           <MessageFileCards text={block.text} onOpen={onOpenFile} onOpenLink={onOpenBrowserLink} />
           {block.streaming && <span className="caret" aria-hidden />}
-          <div className="message-meta"><MessageTime at={block.createdAt} now={now}/></div>
+          <div className="message-meta">
+            <MessageTime at={block.createdAt} now={now} />
+          </div>
         </div>
       </article>
     );
@@ -657,7 +763,10 @@ function BlockView({
   if (block.kind === "reasoning") {
     return (
       <details className="reasoning">
-        <summary>{t.chat.reasoning.summary}{block.streaming ? t.chat.reasoning.inProgress : ""}</summary>
+        <summary>
+          {t.chat.reasoning.summary}
+          {block.streaming ? t.chat.reasoning.inProgress : ""}
+        </summary>
         <pre>{block.text}</pre>
       </details>
     );
@@ -668,13 +777,7 @@ function BlockView({
   }
 
   if (block.kind === "working") {
-    return (
-      <WorkingGroup
-        block={block}
-        open={openSegments.has(block.id)}
-        onToggle={() => onToggleSegment(block.id)}
-      />
-    );
+    return <WorkingGroup block={block} open={openSegments.has(block.id)} onToggle={() => onToggleSegment(block.id)} />;
   }
 
   if (block.kind === "approval") {
@@ -722,15 +825,7 @@ function ToolCard({ block, inProgress }: { block: Extract<Block, { kind: "tool" 
  * reachable and toggleable from the keyboard, with `aria-expanded` reflecting the
  * state of *this* segment only.
  */
-function WorkingGroup({
-  block,
-  open,
-  onToggle,
-}: {
-  block: WorkingBlock;
-  open: boolean;
-  onToggle: () => void;
-}) {
+function WorkingGroup({ block, open, onToggle }: { block: WorkingBlock; open: boolean; onToggle: () => void }) {
   const toolCount = block.children.filter((c) => c.kind === "tool").length;
   const reasoningCount = block.children.length - toolCount;
   const label = segmentLabel(block, toolCount);
@@ -762,13 +857,7 @@ function WorkingGroup({
   const bodyId = `working-body-${block.id.replace(/[^A-Za-z0-9_-]/g, "-")}`;
   return (
     <article className={`working ${block.status}${active ? " active" : ""}${block.closed ? " closed" : ""}`}>
-      <button
-        type="button"
-        className="working-head"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={onToggle}
-      >
+      <button type="button" className="working-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
         {active && <span className="working-sweep" aria-hidden />}
         <span className={`dot ${dotClass}`} aria-hidden />
         <span className="working-label">{label}</span>
@@ -788,7 +877,10 @@ function WorkingGroup({
               <ToolCard key={child.id} block={child} inProgress={inProgress} />
             ) : (
               <details className="reasoning" key={child.id}>
-                <summary>{t.chat.reasoning.summary}{inProgress ? t.chat.reasoning.inProgress : ""}</summary>
+                <summary>
+                  {t.chat.reasoning.summary}
+                  {inProgress ? t.chat.reasoning.inProgress : ""}
+                </summary>
                 <pre>{child.text}</pre>
               </details>
             );
@@ -824,7 +916,8 @@ function ApprovalCard({
 }) {
   const params = block.payload as Record<string, unknown>;
   const resolved = block.status === "resolved";
-  const decisionLabel = block.decision === "expired" ? t.chat.approval.expired : t.chat.approval.handled(String(block.decision));
+  const decisionLabel =
+    block.decision === "expired" ? t.chat.approval.expired : t.chat.approval.handled(String(block.decision));
 
   // ---- request_user_input: render the questions and send an answers map ----
   const questions = Array.isArray(params.questions) ? (params.questions as Question[]) : [];
@@ -832,9 +925,13 @@ function ApprovalCard({
   const [freeText, setFreeText] = useState<Record<string, string>>({});
 
   // ---- MCP elicitation (form mode): render the requested JSON schema ----
-  const elicitationSchema = (params.requestedSchema ?? null) as
-    | { properties?: Record<string, { type?: string; title?: string; description?: string; enum?: string[]; items?: { enum?: string[] } }>; required?: string[] }
-    | null;
+  const elicitationSchema = (params.requestedSchema ?? null) as {
+    properties?: Record<
+      string,
+      { type?: string; title?: string; description?: string; enum?: string[]; items?: { enum?: string[] } }
+    >;
+    required?: string[];
+  } | null;
   const [form, setForm] = useState<Record<string, unknown>>({});
   const elicitationUrl = typeof params.url === "string" ? params.url : null;
 
@@ -947,7 +1044,11 @@ function ApprovalCard({
             if (prop.type === "boolean") {
               return (
                 <label key={key} className="option">
-                  <input type="checkbox" checked={Boolean(value)} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={Boolean(value)}
+                    onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+                  />
                   <span>{label}</span>
                 </label>
               );
@@ -961,7 +1062,8 @@ function ApprovalCard({
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      [key]: prop.type === "number" || prop.type === "integer" ? Number(e.target.value) : e.target.value,
+                      [key]:
+                        prop.type === "number" || prop.type === "integer" ? Number(e.target.value) : e.target.value,
                     })
                   }
                 />
@@ -970,7 +1072,11 @@ function ApprovalCard({
             );
           })}
           <div className="approval-actions">
-            <button type="button" className="primary" onClick={() => onRespond(block.requestId, "accept", { content: form })}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => onRespond(block.requestId, "accept", { content: form })}
+            >
               {t.chat.approval.submit}
             </button>
             <button type="button" className="ghost" onClick={() => onRespond(block.requestId, "decline")}>
@@ -982,10 +1088,18 @@ function ApprovalCard({
 
       {!resolved && elicitationUrl && (
         <div className="approval-actions">
-          <a className="link" href={elicitationUrl} target="_blank" rel="noopener noreferrer" onClick={event => {
-            if (isSandboxLink(elicitationUrl)) { event.preventDefault(); onOpenLink(elicitationUrl); }
-            else if (openNativeBrowser(elicitationUrl)) event.preventDefault();
-          }}>
+          <a
+            className="link"
+            href={elicitationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              if (isSandboxLink(elicitationUrl)) {
+                event.preventDefault();
+                onOpenLink(elicitationUrl);
+              } else if (openNativeBrowser(elicitationUrl)) event.preventDefault();
+            }}
+          >
             {t.chat.approval.openAuthPage}
           </a>
           <button type="button" className="primary" onClick={() => onRespond(block.requestId, "accept")}>
@@ -1002,10 +1116,18 @@ function ApprovalCard({
           <p className="muted">{t.chat.approval.permissionsIntro}</p>
           <pre>{JSON.stringify(permissions, null, 2)}</pre>
           <div className="approval-actions">
-            <button type="button" className="primary" onClick={() => onRespond(block.requestId, "accept", { permissions })}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => onRespond(block.requestId, "accept", { permissions })}
+            >
               {t.chat.approval.allowTurn}
             </button>
-            <button type="button" className="ghost" onClick={() => onRespond(block.requestId, "acceptForSession", { permissions })}>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => onRespond(block.requestId, "acceptForSession", { permissions })}
+            >
               {t.chat.approval.allowSession}
             </button>
             <button type="button" className="ghost" onClick={() => onRespond(block.requestId, "decline")}>

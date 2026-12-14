@@ -30,10 +30,23 @@ function files(dir: string, ext: RegExp): string[] {
 
 /** Every string, template piece and JSX text in a source file, with its line. */
 function literals(file: string): { text: string; line: number }[] {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const source = ts.createSourceFile(
+    file,
+    fs.readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
   const found: { text: string; line: number }[] = [];
   const visit = (node: ts.Node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node) ||
+      ts.isJsxText(node)
+    ) {
       found.push({ text: node.text, line: source.getLineAndCharacterOfPosition(node.getStart()).line });
     }
     ts.forEachChild(node, visit);
@@ -52,7 +65,8 @@ it("keeps every word the console shows in the locale files", () => {
   for (const file of files(UI, /\.tsx?$/)) {
     const allowed = exempt(file);
     for (const { text, line } of literals(file)) {
-      if (CJK.test(text) && !allowed.has(line)) problems.push(`${path.relative(UI, file)}:${line + 1} ${text.trim().slice(0, 40)}`);
+      if (CJK.test(text) && !allowed.has(line))
+        problems.push(`${path.relative(UI, file)}:${line + 1} ${text.trim().slice(0, 40)}`);
     }
   }
   expect(problems).toEqual([]);
@@ -70,7 +84,8 @@ it("keeps every color in theme.css", () => {
     const css = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
     css.split("\n").forEach((l, i) => {
       // A mask's black is opacity, not a color.
-      if (COLOR.test(l) && !/mask-image/.test(l)) problems.push(`${path.relative(UI, file)}:${i + 1} ${l.trim().slice(0, 60)}`);
+      if (COLOR.test(l) && !/mask-image/.test(l))
+        problems.push(`${path.relative(UI, file)}:${i + 1} ${l.trim().slice(0, 60)}`);
     });
   }
   expect(problems).toEqual([]);
@@ -78,7 +93,9 @@ it("keeps every color in theme.css", () => {
 
 it("gives every language every message", () => {
   const shape = (value: unknown): unknown =>
-    typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)])) : typeof value;
+    typeof value === "object" && value !== null
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)]))
+      : typeof value;
   const [reference, ...others] = Object.values(LOCALES);
   for (const messages of others) expect(shape(messages)).toEqual(shape(reference));
 });

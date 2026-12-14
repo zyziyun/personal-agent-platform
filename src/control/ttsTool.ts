@@ -35,7 +35,18 @@ const VOICES: Record<string, string> = {
   ono_anna: "playful young woman, Japanese",
   sohee: "warm young woman, Korean",
 };
-const LANGUAGES = ["Chinese", "English", "Japanese", "Korean", "German", "French", "Russian", "Portuguese", "Spanish", "Italian"];
+const LANGUAGES = [
+  "Chinese",
+  "English",
+  "Japanese",
+  "Korean",
+  "German",
+  "French",
+  "Russian",
+  "Portuguese",
+  "Spanish",
+  "Italian",
+];
 const DEFAULT_VOICE: Record<string, string> = { Chinese: "vivian", Japanese: "ono_anna", Korean: "sohee" };
 
 const TOOLS = [
@@ -50,9 +61,24 @@ const TOOLS = [
       type: "object",
       properties: {
         text: { type: "string", description: "What to say" },
-        path: { type: "string", description: "Where to save it: an absolute .wav path in the workspace, inside this task's folder, e.g. /home/gem/workspace/tasks/<task id>/reading.wav; if omitted, it is saved in /home/gem/workspace/audio/" },
-        voice: { type: "string", enum: Object.keys(VOICES), description: `The voice: ${Object.entries(VOICES).map(([name, what]) => `${name} (${what})`).join("; ")}. Default: vivian for Chinese, ryan for English, ono_anna for Japanese, sohee for Korean` },
-        language: { type: "string", enum: LANGUAGES, description: "The language of the text; detected from the text if omitted (Chinese when it has Chinese characters, otherwise English)" },
+        path: {
+          type: "string",
+          description:
+            "Where to save it: an absolute .wav path in the workspace, inside this task's folder, e.g. /home/gem/workspace/tasks/<task id>/reading.wav; if omitted, it is saved in /home/gem/workspace/audio/",
+        },
+        voice: {
+          type: "string",
+          enum: Object.keys(VOICES),
+          description: `The voice: ${Object.entries(VOICES)
+            .map(([name, what]) => `${name} (${what})`)
+            .join("; ")}. Default: vivian for Chinese, ryan for English, ono_anna for Japanese, sohee for Korean`,
+        },
+        language: {
+          type: "string",
+          enum: LANGUAGES,
+          description:
+            "The language of the text; detected from the text if omitted (Chinese when it has Chinese characters, otherwise English)",
+        },
       },
       required: ["text"],
     },
@@ -84,12 +110,18 @@ export interface SpeechFiles {
 export function sandboxSpeechFiles(ctx: Pick<AppContext, "container">): SpeechFiles {
   return {
     async write(file, bytes) {
-      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], { timeoutMs: 30_000 });
+      const mkdir = await ctx.container.execInSandbox(["mkdir", "-p", "--", path.posix.dirname(file)], {
+        timeoutMs: 30_000,
+      });
       if (mkdir.code !== 0) throw new Error(`Failed to create the folder: ${mkdir.stderr.trim().slice(0, 200)}`);
       const form = new FormData();
       form.append("file", new Blob([new Uint8Array(bytes)]), path.posix.basename(file));
       form.append("path", file);
-      const res = await ctx.container.fetch("/v1/file/upload", { method: "POST", body: form, signal: AbortSignal.timeout(120_000) });
+      const res = await ctx.container.fetch("/v1/file/upload", {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(120_000),
+      });
       const json = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string };
       if (!res.ok || json.success === false) throw new Error(`Failed to save the audio: ${json.message ?? res.status}`);
     },
@@ -124,17 +156,22 @@ export function chunkText(text: string, max = CHUNK_CHARS): string[] {
   return chunks.map((c) => c.trim()).filter((c) => /[\p{L}\p{N}]/u.test(c));
 }
 
-interface Pcm { rate: number; samples: Buffer }
+interface Pcm {
+  rate: number;
+  samples: Buffer;
+}
 
 /** The samples of a 16-bit mono PCM WAV. */
 export function readWav(bytes: Buffer): Pcm {
-  if (bytes.length < 12 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") throw new Error("The speech server did not return a WAV file");
+  if (bytes.length < 12 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE")
+    throw new Error("The speech server did not return a WAV file");
   let rate = 0;
   for (let at = 12; at + 8 <= bytes.length;) {
     const id = bytes.toString("ascii", at, at + 4);
     const size = bytes.readUInt32LE(at + 4);
     if (id === "fmt ") {
-      if (bytes.readUInt16LE(at + 8) !== 1 || bytes.readUInt16LE(at + 10) !== 1 || bytes.readUInt16LE(at + 22) !== 16) throw new Error("The speech server returned audio that is not 16-bit mono PCM");
+      if (bytes.readUInt16LE(at + 8) !== 1 || bytes.readUInt16LE(at + 10) !== 1 || bytes.readUInt16LE(at + 22) !== 16)
+        throw new Error("The speech server returned audio that is not 16-bit mono PCM");
       rate = bytes.readUInt32LE(at + 12);
     } else if (id === "data") {
       if (!rate) break;
@@ -227,7 +264,8 @@ export class TtsGateway {
       return send(400, { error: "bad request" });
     }
     const headers: Record<string, string> = {};
-    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize") headers["mcp-session-id"] = randomUUID();
+    if (!Array.isArray(body) && (body as { method?: string })?.method === "initialize")
+      headers["mcp-session-id"] = randomUUID();
     const messages = Array.isArray(body) ? body : [body];
     const out = (await Promise.all(messages.map((m) => this.#rpc(userId, m)))).filter(Boolean);
     if (!out.length) return send(202, undefined, headers);
@@ -235,7 +273,11 @@ export class TtsGateway {
   }
 
   async #rpc(userId: string, message: unknown): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: Record<string, unknown> };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: Record<string, unknown>;
+    };
     if (id === undefined || id === null) return null; // a notification
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
     switch (method) {
@@ -252,7 +294,8 @@ export class TtsGateway {
         return reply({ tools: TOOLS });
       case "tools/call": {
         const name = String(params?.name);
-        if (!TOOLS.some((t) => t.name === name)) return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${name}` } };
+        if (!TOOLS.some((t) => t.name === name))
+          return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${name}` } };
         return reply(await this.#speak(userId, (params?.arguments ?? {}) as Record<string, unknown>));
       }
       default:
@@ -261,18 +304,26 @@ export class TtsGateway {
   }
 
   async #speak(userId: string, args: Record<string, unknown>): Promise<unknown> {
-    const reply = (value: string, isError = false) => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
+    const reply = (value: string, isError = false) => ({
+      content: [{ type: "text", text: value }],
+      ...(isError ? { isError: true } : {}),
+    });
     const started = Date.now();
     try {
       const text = typeof args.text === "string" ? args.text.trim() : "";
       if (!text) throw new SpeechError("Missing text: pass the words to say");
-      if (text.length > MAX_CHARS) throw new SpeechError(`text is ${text.length} characters; at most ${MAX_CHARS} per call. Split it into several calls and join the files with ffmpeg`);
+      if (text.length > MAX_CHARS)
+        throw new SpeechError(
+          `text is ${text.length} characters; at most ${MAX_CHARS} per call. Split it into several calls and join the files with ffmpeg`,
+        );
       const chunks = chunkText(text);
       if (!chunks.length) throw new SpeechError("text has nothing to say (no letters or digits)");
       const target = this.#target(args.path);
-      const language = args.language === undefined || args.language === "" ? detectLanguage(text) : String(args.language);
+      const language =
+        args.language === undefined || args.language === "" ? detectLanguage(text) : String(args.language);
       if (!LANGUAGES.includes(language)) throw new SpeechError(`language must be one of ${LANGUAGES.join(", ")}`);
-      const voice = args.voice === undefined || args.voice === "" ? DEFAULT_VOICE[language] ?? "ryan" : String(args.voice);
+      const voice =
+        args.voice === undefined || args.voice === "" ? (DEFAULT_VOICE[language] ?? "ryan") : String(args.voice);
       if (!(voice in VOICES)) throw new SpeechError(`voice must be one of ${Object.keys(VOICES).join(", ")}`);
       const files = await this.#filesFor(userId);
 
@@ -280,7 +331,8 @@ export class TtsGateway {
         const waited = Date.now() - started;
         const parts: Pcm[] = [];
         for (const chunk of chunks) parts.push(readWav(await this.#request({ text: chunk, speaker: voice, language })));
-        if (parts.some((p) => p.rate !== parts[0]!.rate)) throw new Error("The speech server returned parts at different sample rates");
+        if (parts.some((p) => p.rate !== parts[0]!.rate))
+          throw new Error("The speech server returned parts at different sample rates");
         return { pcm: { rate: parts[0]!.rate, samples: Buffer.concat(parts.map((p) => p.samples)) }, waited };
       });
       this.#queue = job.catch(() => undefined);
@@ -288,11 +340,23 @@ export class TtsGateway {
       const wav = writeWav(pcm);
       await files.write(target, wav);
       const seconds = pcm.samples.length / 2 / pcm.rate;
-      this.#log.info("speech made", { userId, chars: text.length, chunks: chunks.length, voice, language, seconds: Math.round(seconds), waitedMs: waited, ms: Date.now() - started });
-      return reply(`Speech saved: ${target} (${seconds.toFixed(1)} s, voice ${voice}, ${language})\nPut it in your reply as a link on a line of its own: [description](${target})`);
+      this.#log.info("speech made", {
+        userId,
+        chars: text.length,
+        chunks: chunks.length,
+        voice,
+        language,
+        seconds: Math.round(seconds),
+        waitedMs: waited,
+        ms: Date.now() - started,
+      });
+      return reply(
+        `Speech saved: ${target} (${seconds.toFixed(1)} s, voice ${voice}, ${language})\nPut it in your reply as a link on a line of its own: [description](${target})`,
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (!(err instanceof SpeechError)) this.#log.warn("speech failed", { userId, error: message, ms: Date.now() - started });
+      if (!(err instanceof SpeechError))
+        this.#log.warn("speech failed", { userId, error: message, ms: Date.now() - started });
       return reply(message, true);
     }
   }
@@ -305,7 +369,10 @@ export class TtsGateway {
     }
     const checked = requireWorkspaceFilePath(String(raw), this.#workspace);
     if (!checked.ok) throw new SpeechError(`path: ${checked.message}`);
-    if (!/\.wav$/i.test(checked.path)) throw new SpeechError("path must end in .wav (the speech is a WAV file); convert it with ffmpeg afterwards for another format");
+    if (!/\.wav$/i.test(checked.path))
+      throw new SpeechError(
+        "path must end in .wav (the speech is a WAV file); convert it with ffmpeg afterwards for another format",
+      );
     return checked.path;
   }
 
@@ -320,7 +387,9 @@ export class TtsGateway {
         signal: AbortSignal.timeout(CHUNK_TIMEOUT_MS),
       });
     } catch (err) {
-      throw new Error(`The speech server cannot be reached (${err instanceof Error ? err.message : String(err)}); it may be down`);
+      throw new Error(
+        `The speech server cannot be reached (${err instanceof Error ? err.message : String(err)}); it may be down`,
+      );
     }
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);

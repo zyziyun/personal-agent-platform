@@ -1,4 +1,4 @@
-import type { workspace as zh } from '../zh/workspace';
+import type { workspace as zh } from "../zh/workspace";
 export const workspace: typeof zh = {
   apps: {
     browser: "沙箱瀏覽器",

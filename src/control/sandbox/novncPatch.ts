@@ -65,7 +65,9 @@ function patchKeyboard(source: string): string | null {
   if (source.includes(KEYBOARD_MARKER)) return source;
   if (source.split(KEY_EVENT).length !== 2 || source.split(SENDS).length !== 2) return null;
   return source
-    .replace(KEY_EVENT, `    ${KEYBOARD_MARKER}
+    .replace(
+      KEY_EVENT,
+      `    ${KEYBOARD_MARKER}
     // Keys the touch keyboard just sent; its input event must not send them again.
     recentTouchKeys: [],
 
@@ -79,8 +81,11 @@ function patchKeyboard(source: string): string | null {
     },
 
 ${KEY_EVENT}        if (down) UI.recentTouchKeys.push({ keysym, at: Date.now() });
-`)
-    .replace(SENDS, `        for (let i = 0; i < backspaces; i++) {
+`,
+    )
+    .replace(
+      SENDS,
+      `        for (let i = 0; i < backspaces; i++) {
             if (UI.takeTouchKey(KeyTable.XK_BackSpace)) continue;
             UI.rfb.sendKey(KeyTable.XK_BackSpace, "Backspace");
         }
@@ -89,7 +94,8 @@ ${KEY_EVENT}        if (down) UI.recentTouchKeys.push({ keysym, at: Date.now() }
             if (UI.takeTouchKey(keysym)) continue;
             UI.rfb.sendKey(keysym);
         }
-`);
+`,
+    );
 }
 
 const HOST_BAR_MARKER = "/* personal-agent: the console's toolbar drives this desktop */";
@@ -211,7 +217,9 @@ export function patchNoVncUi(source: string): string | null {
   const bar = keyboard && patchHostBar(keyboard);
   const pointer = bar && patchHostPointer(bar);
   const activity = pointer && patchHostActivity(pointer);
-  return activity === null ? null : replaceOne(activity, RFB_IMPORT, `import RFB from "../core/rfb.js?pa=${NOVNC_ASSET_VERSION}";`);
+  return activity === null
+    ? null
+    : replaceOne(activity, RFB_IMPORT, `import RFB from "../core/rfb.js?pa=${NOVNC_ASSET_VERSION}";`);
 }
 
 /** The patched vnc.html (loads ui.js under the current version); null when unknown. */
@@ -226,7 +234,8 @@ const LONGPRESS = (down: boolean, mask: string) => `                    case 'lo
 
 function patchLongpress(source: string): string | null {
   if (source.includes(LONGPRESS_MARKER)) return source;
-  if (source.split(LONGPRESS(true, "0x4")).length !== 2 || source.split(LONGPRESS(false, "0x4")).length !== 2) return null;
+  if (source.split(LONGPRESS(true, "0x4")).length !== 2 || source.split(LONGPRESS(false, "0x4")).length !== 2)
+    return null;
   return source
     .replace(LONGPRESS(true, "0x4"), `                    ${LONGPRESS_MARKER}\n${LONGPRESS(true, "0x1")}`)
     .replace(LONGPRESS(false, "0x4"), LONGPRESS(false, "0x1"));
@@ -234,7 +243,8 @@ function patchLongpress(source: string): string | null {
 
 const PINCH_MARKER = "/* personal-agent: a pinch never zooms the remote page */";
 /** The pinch's Ctrl + wheel (page zoom), from its magnitude to the Ctrl release. */
-const PINCH_ZOOM = /( +)magnitude = Math\.hypot\(ev\.detail\.magnitudeX, ev\.detail\.magnitudeY\);\n[^]*?GESTURE_ZOOMSENS[^]*?this\._handleKeyEvent\(KeyTable\.XK_Control_L, "ControlLeft", false\);\n/g;
+const PINCH_ZOOM =
+  /( +)magnitude = Math\.hypot\(ev\.detail\.magnitudeX, ev\.detail\.magnitudeY\);\n[^]*?GESTURE_ZOOMSENS[^]*?this\._handleKeyEvent\(KeyTable\.XK_Control_L, "ControlLeft", false\);\n/g;
 
 function patchPinch(source: string): string | null {
   if (source.includes(PINCH_MARKER)) return source;

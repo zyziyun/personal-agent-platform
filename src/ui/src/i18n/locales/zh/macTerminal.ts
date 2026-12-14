@@ -1,7 +1,8 @@
 export const macTerminal = {
   title: "Mac 终端",
   loading: "正在读取 Mac 的终端…",
-  unlinked: "还没有连接 Mac。在装了 Personal Agent Mac App 的 Mac 上，打开「手机」里的「Mac 上的手机和浏览器」连接这台 Mac。",
+  unlinked:
+    "还没有连接 Mac。在装了 Personal Agent Mac App 的 Mac 上，打开「手机」里的「Mac 上的手机和浏览器」连接这台 Mac。",
   linkMac: "去连接 Mac",
   offline: "连接的 Mac 现在不在线：Mac 上的 App 没打开，或者 Mac 睡眠了。",
   outdated: "那台 Mac 上的 Personal Agent App 版本太旧，还没有终端。更新 App 后再来这里打开。",

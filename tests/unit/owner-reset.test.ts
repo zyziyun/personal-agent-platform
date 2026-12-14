@@ -22,7 +22,11 @@ describe("owner password rotation", () => {
     db = openDb(":memory:");
     sessions = new SessionStore(db, 3600_000, 60_000);
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pa-owner-"));
-    await ensureOwner(db, { password: "first-password", secretPath: path.join(tmpDir, "secret.txt"), log: new Logger("error", undefined, false) });
+    await ensureOwner(db, {
+      password: "first-password",
+      secretPath: path.join(tmpDir, "secret.txt"),
+      log: new Logger("error", undefined, false),
+    });
   });
 
   afterEach(() => {

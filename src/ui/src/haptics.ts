@@ -5,5 +5,7 @@
 export type Haptic = "tap" | "start" | "success" | "warning" | "error";
 
 export function haptic(kind: Haptic): void {
-  (window as { webkit?: { messageHandlers?: { paHaptic?: { postMessage(body: string): void } } } }).webkit?.messageHandlers?.paHaptic?.postMessage(kind);
+  (
+    window as { webkit?: { messageHandlers?: { paHaptic?: { postMessage(body: string): void } } } }
+  ).webkit?.messageHandlers?.paHaptic?.postMessage(kind);
 }

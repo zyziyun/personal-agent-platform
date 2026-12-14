@@ -113,8 +113,20 @@ out(res)
 `;
 
 /** What a widget's web request may say: http(s) to a public address, GET/POST/PUT/PATCH/DELETE/HEAD, plain headers, a text body. */
-export interface WebFetchRequest { url: string; method: string; headers: Record<string, string>; body: string | null }
-export interface WebFetchResult { status: number; url: string; contentType: string; truncated: boolean; text?: string; base64?: string }
+export interface WebFetchRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+export interface WebFetchResult {
+  status: number;
+  url: string;
+  contentType: string;
+  truncated: boolean;
+  text?: string;
+  base64?: string;
+}
 
 /**
  * Identify an image by its leading bytes. The extension already said "image";
@@ -126,8 +138,19 @@ function sniffImage(bytes: Buffer): string | null {
     return "image/png";
   }
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes.length >= 6 && bytes.subarray(0, 6).toString("ascii").match(/^GIF8[79]a$/)) return "image/gif";
-  if (bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") {
+  if (
+    bytes.length >= 6 &&
+    bytes
+      .subarray(0, 6)
+      .toString("ascii")
+      .match(/^GIF8[79]a$/)
+  )
+    return "image/gif";
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
     return "image/webp";
   }
   if (bytes.length >= 12 && bytes.subarray(4, 8).toString("ascii") === "ftyp") {
@@ -290,7 +313,10 @@ export class DocumentService {
   #provisionInFlight: Promise<{ ok: boolean; message: string; readiness: DocumentReadiness }> | null = null;
   #inflight = new Map<string, Promise<RenderResult>>();
   #scriptsReady = false;
-  #webImages = new Map<string, { bytes: Buffer; contentType: string; at: number } | { failed: DocumentError; at: number }>();
+  #webImages = new Map<
+    string,
+    { bytes: Buffer; contentType: string; at: number } | { failed: DocumentError; at: number }
+  >();
   #webImageBytes = 0;
   #webImageInflight = new Map<string, Promise<{ bytes: Buffer; contentType: string }>>();
 
@@ -453,11 +479,16 @@ export class DocumentService {
   async #probeReadiness(): Promise<DocumentReadiness> {
     try {
       await this.ensureScripts();
-      const result = await this.#container.execInSandbox(["bash", this.#scriptPath("provision.sh"), "check", this.#cfg.documents.toolDir], {
-        timeoutMs: 60_000,
-      });
+      const result = await this.#container.execInSandbox(
+        ["bash", this.#scriptPath("provision.sh"), "check", this.#cfg.documents.toolDir],
+        {
+          timeoutMs: 60_000,
+        },
+      );
       if (result.code !== 0) {
-        return this.#unready(t().documents.checkExit(result.code, (result.stderr || result.stdout).trim().slice(0, 300)));
+        return this.#unready(
+          t().documents.checkExit(result.code, (result.stderr || result.stdout).trim().slice(0, 300)),
+        );
       }
       const parsed = parseJsonLine(result.stdout);
       if (!parsed) return this.#unready(t().documents.checkUnparsable);
@@ -555,7 +586,8 @@ export class DocumentService {
     );
     const parsed = parseJsonLine(result.stdout);
     const message = installMessage(parsed, this.#cfg.documents.toolDir) ?? t().documents.install.exitCode(result.code);
-    if (result.code === 0 && parsed?.ok === true && parsed?.code === "installed") steps.push(t().documents.install.stepPython);
+    if (result.code === 0 && parsed?.ok === true && parsed?.code === "installed")
+      steps.push(t().documents.install.stepPython);
 
     // `ok` means the toolchain is actually usable, not merely that the last
     // command printed ok:true. `provision.sh check` always exits with ok:true
@@ -609,11 +641,9 @@ print("venv" if venv_python else "novenv")
 `;
     let stdout = "";
     try {
-      const res = await this.#container.execInSandbox(
-        ["python3", "-c", probe, toolDir],
-        { timeoutMs: 30_000 },
-      );
-      if (res.code !== 0) return { needsRoot: true, toolDirWritable: false, venvPython: false, missing: ["probe_failed"] };
+      const res = await this.#container.execInSandbox(["python3", "-c", probe, toolDir], { timeoutMs: 30_000 });
+      if (res.code !== 0)
+        return { needsRoot: true, toolDirWritable: false, venvPython: false, missing: ["probe_failed"] };
       stdout = res.stdout;
     } catch (err) {
       // A probe failure must not be reported as "nothing to do": ask for the
@@ -756,9 +786,7 @@ print("venv" if venv_python else "novenv")
     const clearCacheDir = async (): Promise<void> => {
       if (cacheDirCleared) return;
       cacheDirCleared = true;
-      await this.#container
-        .execInSandbox(["rm", "-rf", cacheDir], { timeoutMs: 20_000 })
-        .catch(() => undefined);
+      await this.#container.execInSandbox(["rm", "-rf", cacheDir], { timeoutMs: 20_000 }).catch(() => undefined);
     };
     try {
       // Re-check the cache: a queued request may have been satisfied while waiting.
@@ -771,7 +799,11 @@ print("venv" if venv_python else "novenv")
       if (saved) {
         kept = true;
         this.#store(key, saved);
-        this.#log.info("document preview from the sandbox cache", { kind, pages: saved.pageCount, ms: Date.now() - started });
+        this.#log.info("document preview from the sandbox cache", {
+          kind,
+          pages: saved.pageCount,
+          ms: Date.now() - started,
+        });
         return saved;
       }
 
@@ -779,13 +811,9 @@ print("venv" if venv_python else "novenv")
       // this render (the probe takes about a second; a tool gone missing still fails the render with its own code).
       const known = this.#readiness?.previewReady ? this.#readiness : null;
       if (known) void this.readiness().catch(() => undefined);
-      const readiness = known ?? await this.readiness();
+      const readiness = known ?? (await this.readiness());
       if (!readiness.previewReady) {
-        throw new DocumentError(
-          "tools_not_ready",
-          readiness.error ?? t().documents.toolsNotReadyPreview,
-          503,
-        );
+        throw new DocumentError("tools_not_ready", readiness.error ?? t().documents.toolsNotReadyPreview, 503);
       }
       await this.ensureScripts();
 
@@ -827,7 +855,12 @@ print("venv" if venv_python else "novenv")
   }
 
   /** The pages a render reported (its stdout, or the manifest it left), fetched from the sandbox. */
-  async #collectPages(parsed: Record<string, unknown>, cacheDir: string, kind: DocumentKind, signature: string): Promise<RenderResult> {
+  async #collectPages(
+    parsed: Record<string, unknown>,
+    cacheDir: string,
+    kind: DocumentKind,
+    signature: string,
+  ): Promise<RenderResult> {
     // Page paths are only accepted when they are a direct child of THIS run's
     // cache directory: a script that returned some other path (however it got
     // there) cannot make the control plane fetch an arbitrary container file.
@@ -858,7 +891,9 @@ print("venv" if venv_python else "novenv")
 
   /** A finished render of this revision still in the sandbox, or null (then it is rendered again). */
   async #savedRender(cacheDir: string, kind: DocumentKind, signature: string): Promise<RenderResult | null> {
-    const manifest = await this.#container.execInSandbox(["cat", path.posix.join(cacheDir, "manifest.json")], { timeoutMs: 15_000 });
+    const manifest = await this.#container.execInSandbox(["cat", path.posix.join(cacheDir, "manifest.json")], {
+      timeoutMs: 15_000,
+    });
     if (manifest.code !== 0) return null;
     const parsed = parseJsonLine(manifest.stdout);
     if (!parsed || parsed.ok !== true) return null;
@@ -896,7 +931,9 @@ print("venv" if venv_python else "novenv")
   }
 
   async #fetchSandboxFile(target: string): Promise<Buffer> {
-    const res = await this.#container.fetch(`/v1/file/download?path=${encodeURIComponent(target)}`, { signal: AbortSignal.timeout(60_000) });
+    const res = await this.#container.fetch(`/v1/file/download?path=${encodeURIComponent(target)}`, {
+      signal: AbortSignal.timeout(60_000),
+    });
     if (!res.ok) throw new DocumentError("page_unavailable", t().documents.previewImageUnavailable, 502);
     const buffer = Buffer.from(await res.arrayBuffer());
     if (buffer.byteLength === 0) throw new DocumentError("page_unavailable", t().documents.previewImageEmpty, 502);
@@ -932,9 +969,12 @@ print("venv" if venv_python else "novenv")
         const { value, done } = await reader.read();
         if (done) break;
         const length = Math.min(value.length, prefix.length - count);
-        prefix.set(value.subarray(0, length), count); count += length;
+        prefix.set(value.subarray(0, length), count);
+        count += length;
       }
-    } finally { await reader?.cancel(); }
+    } finally {
+      await reader?.cancel();
+    }
     if (!mediaSignatureMatches(validatedPath, prefix.subarray(0, count))) {
       throw new DocumentError("unsupported", t().documents.mediaMismatch(kind), 415);
     }
@@ -947,11 +987,11 @@ print("venv" if venv_python else "novenv")
     }
     if (backend.status === 416) {
       await backend.body?.cancel();
-      return new Response(null, {status:416, headers:{"content-range":`bytes */${stat.size}`}});
+      return new Response(null, { status: 416, headers: { "content-range": `bytes */${stat.size}` } });
     }
     if (head) {
       await backend.body?.cancel();
-      return new Response(null, {status:backend.status, headers:backend.headers});
+      return new Response(null, { status: backend.status, headers: backend.headers });
     }
     return backend;
   }
@@ -1028,15 +1068,7 @@ print("venv" if venv_python else "novenv")
     try {
       const timeoutSeconds = Math.max(5, Math.floor(this.#cfg.documents.timeoutMs / 1000));
       const result = await this.#container.execInSandbox(
-        [
-          "bash",
-          this.#scriptPath("render.sh"),
-          "--convert",
-          realPath,
-          format,
-          dir,
-          String(timeoutSeconds),
-        ],
+        ["bash", this.#scriptPath("render.sh"), "--convert", realPath, format, dir, String(timeoutSeconds)],
         { timeoutMs: this.#cfg.documents.timeoutMs + 30_000 },
       );
       const parsed = parseJsonLine(result.stdout);
@@ -1050,7 +1082,8 @@ print("venv" if venv_python else "novenv")
       // Only a path the container reports inside the same directory is trusted;
       // anything else falls back to the path we computed ourselves.
       const reported = typeof parsed.path === "string" ? parsed.path : "";
-      const produced = reported.startsWith(`${dir}/`) && !reported.slice(dir.length + 1).includes("/") ? reported : outputPath;
+      const produced =
+        reported.startsWith(`${dir}/`) && !reported.slice(dir.length + 1).includes("/") ? reported : outputPath;
       this.invalidate(validatedPath);
       this.invalidate(produced);
       return { path: produced, bytes: typeof parsed.bytes === "number" ? parsed.bytes : 0 };
@@ -1065,11 +1098,17 @@ print("venv" if venv_python else "novenv")
     if (!stat.exists) throw new DocumentError("not_found", t().documents.notFound, 404);
     if (!stat.isFile) throw new DocumentError("not_a_file", t().documents.notAFile, 400);
     if (stat.size > HTML_PREVIEW_MAX_BYTES) {
-      throw new DocumentError("too_large", t().documents.textTooLarge(formatBytes(stat.size), formatBytes(HTML_PREVIEW_MAX_BYTES)), 413);
+      throw new DocumentError(
+        "too_large",
+        t().documents.textTooLarge(formatBytes(stat.size), formatBytes(HTML_PREVIEW_MAX_BYTES)),
+        413,
+      );
     }
     // The resolved path, as in text(): a symlink out of the workspace is never followed.
-    const res = await this.#container.fetch(`/v1/file/download?path=${encodeURIComponent(stat.realPath)}`,
-      { method: "GET", signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(5 * 60_000)]) });
+    const res = await this.#container.fetch(`/v1/file/download?path=${encodeURIComponent(stat.realPath)}`, {
+      method: "GET",
+      signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(5 * 60_000)]),
+    });
     if (!res.ok || !res.body) {
       await res.body?.cancel();
       throw new DocumentError("not_found", t().documents.readFailed, 502);
@@ -1092,16 +1131,16 @@ print("venv" if venv_python else "novenv")
         413,
       );
     }
-    const res = await this.#container.fetch(
-      "/v1/file/read",
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file: realPath }),
-        signal: AbortSignal.timeout(30_000),
-      },
-    );
-    const json = (await res.json()) as { success?: boolean; data?: { content?: string; error_type?: string; message?: string } };
+    const res = await this.#container.fetch("/v1/file/read", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file: realPath }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const json = (await res.json()) as {
+      success?: boolean;
+      data?: { content?: string; error_type?: string; message?: string };
+    };
     if (!json.success || json.data?.error_type) {
       throw new DocumentError("not_found", json.data?.message ?? t().documents.readFailed, 502);
     }
@@ -1129,8 +1168,14 @@ print("venv" if venv_python else "novenv")
    * serve a non-image or a host file.
    */
   async image(validatedPath: string): Promise<{ bytes: Buffer; contentType: string; etag?: string }>;
-  async image(validatedPath: string, known: string | undefined): Promise<{ bytes: Buffer; contentType: string; etag?: string } | { notModified: true; etag: string }>;
-  async image(validatedPath: string, known?: string): Promise<{ bytes: Buffer; contentType: string; etag?: string } | { notModified: true; etag: string }> {
+  async image(
+    validatedPath: string,
+    known: string | undefined,
+  ): Promise<{ bytes: Buffer; contentType: string; etag?: string } | { notModified: true; etag: string }>;
+  async image(
+    validatedPath: string,
+    known?: string,
+  ): Promise<{ bytes: Buffer; contentType: string; etag?: string } | { notModified: true; etag: string }> {
     const kind = documentKind(validatedPath);
     if (kind !== "image") {
       throw new DocumentError("unsupported", t().documents.notImage, 415);
@@ -1145,10 +1190,15 @@ print("venv" if venv_python else "novenv")
     }
     // The version a console keeps a copy under: the same file, size and mtime answer
     // "unchanged" without the bytes ever leaving the sandbox.
-    const etag = `"${createHash("sha256").update(`${stat.realPath}\0${stat.size}\0${stat.mtimeToken}${large ? "\0preview" : ""}`).digest("hex").slice(0, 32)}"`;
+    const etag = `"${createHash("sha256")
+      .update(`${stat.realPath}\0${stat.size}\0${stat.mtimeToken}${large ? "\0preview" : ""}`)
+      .digest("hex")
+      .slice(0, 32)}"`;
     if (known && known === etag) return { notModified: true, etag };
     if (large) {
-      const preview = await this.#container.execInSandbox(["python3", "-c", PREVIEW_SCRIPT, stat.realPath], { timeoutMs: 60_000 });
+      const preview = await this.#container.execInSandbox(["python3", "-c", PREVIEW_SCRIPT, stat.realPath], {
+        timeoutMs: 60_000,
+      });
       const bytes = preview.code === 0 ? Buffer.from(preview.stdout.trim(), "base64") : Buffer.alloc(0);
       if (sniffImage(bytes) !== "image/jpeg") {
         throw new DocumentError("too_large", t().documents.imageTooLarge(formatBytes(MAX_IMAGE_BYTES)), 413);
@@ -1157,7 +1207,12 @@ print("venv" if venv_python else "novenv")
     }
     const bytes = await this.#fetchSandboxFile(stat.realPath);
     // An .svg must really be an SVG; a raster extension must hold raster bytes.
-    const contentType = extensionOf(validatedPath) === "svg" ? (looksLikeSvg(bytes.toString("utf8")) ? "image/svg+xml" : null) : sniffImage(bytes);
+    const contentType =
+      extensionOf(validatedPath) === "svg"
+        ? looksLikeSvg(bytes.toString("utf8"))
+          ? "image/svg+xml"
+          : null
+        : sniffImage(bytes);
     if (!contentType) {
       throw new DocumentError("unsupported", t().documents.notRecognizedImage, 415);
     }
@@ -1186,7 +1241,8 @@ print("venv" if venv_python else "novenv")
     } catch {
       throw new DocumentError("bad_request", t().documents.badImageUrl, 400);
     }
-    if (url.protocol !== "https:" || url.username || url.password || raw.length > 2048) throw new DocumentError("bad_request", t().documents.httpsOnly, 400);
+    if (url.protocol !== "https:" || url.username || url.password || raw.length > 2048)
+      throw new DocumentError("bad_request", t().documents.httpsOnly, 400);
     const key = url.href;
     const cached = this.#webImages.get(key);
     if (cached && Date.now() - cached.at < ("failed" in cached ? WEB_IMAGE_FAILED_TTL_MS : WEB_IMAGE_TTL_MS)) {
@@ -1218,7 +1274,8 @@ print("venv" if venv_python else "novenv")
     const result = await this.#container.execInSandbox(["python3", "-c", WEB_IMAGE_SCRIPT, key], { timeoutMs: 25_000 });
     let failure: DocumentError | null = null;
     let bytes = Buffer.alloc(0);
-    if (result.code === 3) failure = new DocumentError("too_large", t().documents.webImageTooLarge(formatBytes(MAX_WEB_IMAGE_BYTES)), 413);
+    if (result.code === 3)
+      failure = new DocumentError("too_large", t().documents.webImageTooLarge(formatBytes(MAX_WEB_IMAGE_BYTES)), 413);
     else if (result.code !== 0) failure = new DocumentError("fetch_failed", t().documents.webImageUnavailable, 502);
     else bytes = Buffer.from(result.stdout.trim(), "base64");
     const contentType = failure ? null : sniffImage(bytes);
@@ -1238,11 +1295,20 @@ print("venv" if venv_python else "novenv")
    * as base64 for anything that is not text.
    */
   async webFetch(spec: WebFetchRequest): Promise<WebFetchResult> {
-    const result = await this.#container.execInSandbox(["python3", "-c", WEB_FETCH_SCRIPT], { stdin: JSON.stringify(spec), timeoutMs: WEB_FETCH_LIMITS.timeoutMs });
+    const result = await this.#container.execInSandbox(["python3", "-c", WEB_FETCH_SCRIPT], {
+      stdin: JSON.stringify(spec),
+      timeoutMs: WEB_FETCH_LIMITS.timeoutMs,
+    });
     let parsed: Record<string, unknown> | null = null;
-    try { parsed = JSON.parse(result.stdout) as Record<string, unknown>; } catch { /* reported below */ }
-    if (result.code === 4 || parsed?.error === "BLOCKED") throw new DocumentError("bad_request", "Only public web addresses can be fetched", 403);
-    if (result.code !== 0 || !parsed || typeof parsed.status !== "number") throw new DocumentError("fetch_failed", "The address could not be fetched", 502);
+    try {
+      parsed = JSON.parse(result.stdout) as Record<string, unknown>;
+    } catch {
+      /* reported below */
+    }
+    if (result.code === 4 || parsed?.error === "BLOCKED")
+      throw new DocumentError("bad_request", "Only public web addresses can be fetched", 403);
+    if (result.code !== 0 || !parsed || typeof parsed.status !== "number")
+      throw new DocumentError("fetch_failed", "The address could not be fetched", 502);
     return parsed as unknown as WebFetchResult;
   }
 
@@ -1285,34 +1351,43 @@ type Words = Messages["documents"];
  * What render.sh reports, by its code: the error it becomes and the words a
  * person reads. A code missing here keeps the script's own (English) message.
  */
-const RENDER_FAILURES: Record<string, [DocumentErrorCode, number, (m: Words, mode: "preview" | "convert") => string]> = {
-  outside_workspace: ["outside_workspace", 400, (m, mode) => (mode === "preview" ? m.render.outsidePreview : m.render.outsideConvert)],
-  outdir_outside_workspace: ["outside_workspace", 400, (m) => m.render.outdirOutside],
-  outdir_not_found: ["not_found", 404, (m) => m.render.outdirNotFound],
-  not_a_file: ["not_a_file", 400, (m) => m.notAFile],
-  too_large: ["too_large", 413, (m) => m.render.tooLarge],
-  empty_file: ["empty_file", 422, (m) => m.emptyFile],
-  unsupported: ["unsupported", 415, (m) => m.previewUnsupported],
-  missing_lo_run: ["missing_tool", 503, (m) => m.render.missingLoRun],
-  missing_soffice: ["missing_tool", 503, (m) => m.render.missingSoffice],
-  missing_pdftoppm: ["missing_tool", 503, (m) => m.render.missingPdftoppm],
-  bad_format: ["bad_request", 400, (m) => m.render.badFormat],
-  missing_path: ["bad_request", 400, (m) => m.render.missingPath],
-  missing_outdir: ["bad_request", 400, (m) => m.render.missingOutdir],
-  missing_cache_dir: ["bad_request", 400, (m) => m.render.missingCacheDir],
-  bad_max_pages: ["bad_request", 400, (m) => m.render.badMaxPages],
-  bad_cache_dir: ["bad_request", 400, (m) => m.render.badCacheDir],
-  would_overwrite: ["bad_request", 400, (m) => m.wouldOverwrite],
-  convert_failed: ["render_failed", 422, (m, mode) => (mode === "preview" ? m.render.previewConvertFailed : m.render.convertFailed)],
-  no_output: ["render_failed", 422, (m) => m.render.noOutput],
-  write_failed: ["render_failed", 422, (m) => m.render.writeFailed],
-  no_pdf: ["render_failed", 422, (m) => m.render.noPdf],
-  cache_write_failed: ["render_failed", 422, (m) => m.render.cacheWriteFailed],
-  cache_error: ["render_failed", 422, (m) => m.render.cacheError],
-  temp_error: ["render_failed", 422, (m) => m.render.tempError],
-  render_failed: ["render_failed", 422, (m) => m.render.renderFailed],
-  no_pages: ["render_failed", 422, (m) => m.render.noPages],
-};
+const RENDER_FAILURES: Record<string, [DocumentErrorCode, number, (m: Words, mode: "preview" | "convert") => string]> =
+  {
+    outside_workspace: [
+      "outside_workspace",
+      400,
+      (m, mode) => (mode === "preview" ? m.render.outsidePreview : m.render.outsideConvert),
+    ],
+    outdir_outside_workspace: ["outside_workspace", 400, (m) => m.render.outdirOutside],
+    outdir_not_found: ["not_found", 404, (m) => m.render.outdirNotFound],
+    not_a_file: ["not_a_file", 400, (m) => m.notAFile],
+    too_large: ["too_large", 413, (m) => m.render.tooLarge],
+    empty_file: ["empty_file", 422, (m) => m.emptyFile],
+    unsupported: ["unsupported", 415, (m) => m.previewUnsupported],
+    missing_lo_run: ["missing_tool", 503, (m) => m.render.missingLoRun],
+    missing_soffice: ["missing_tool", 503, (m) => m.render.missingSoffice],
+    missing_pdftoppm: ["missing_tool", 503, (m) => m.render.missingPdftoppm],
+    bad_format: ["bad_request", 400, (m) => m.render.badFormat],
+    missing_path: ["bad_request", 400, (m) => m.render.missingPath],
+    missing_outdir: ["bad_request", 400, (m) => m.render.missingOutdir],
+    missing_cache_dir: ["bad_request", 400, (m) => m.render.missingCacheDir],
+    bad_max_pages: ["bad_request", 400, (m) => m.render.badMaxPages],
+    bad_cache_dir: ["bad_request", 400, (m) => m.render.badCacheDir],
+    would_overwrite: ["bad_request", 400, (m) => m.wouldOverwrite],
+    convert_failed: [
+      "render_failed",
+      422,
+      (m, mode) => (mode === "preview" ? m.render.previewConvertFailed : m.render.convertFailed),
+    ],
+    no_output: ["render_failed", 422, (m) => m.render.noOutput],
+    write_failed: ["render_failed", 422, (m) => m.render.writeFailed],
+    no_pdf: ["render_failed", 422, (m) => m.render.noPdf],
+    cache_write_failed: ["render_failed", 422, (m) => m.render.cacheWriteFailed],
+    cache_error: ["render_failed", 422, (m) => m.render.cacheError],
+    temp_error: ["render_failed", 422, (m) => m.render.tempError],
+    render_failed: ["render_failed", 422, (m) => m.render.renderFailed],
+    no_pages: ["render_failed", 422, (m) => m.render.noPages],
+  };
 
 function mapRenderFailure(parsed: Record<string, unknown>, mode: "preview" | "convert"): DocumentError {
   const code = typeof parsed.code === "string" ? parsed.code : "render_failed";

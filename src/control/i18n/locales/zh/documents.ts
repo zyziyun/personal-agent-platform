@@ -135,7 +135,10 @@ export const documents = {
     linkHttpOnly: "只允许 http/https 链接",
     linkCredentials: "链接不能包含用户名或密码",
     groups: {
-      browser: { title: "浏览器与桌面", description: "真实 Chromium 浏览器、CDP 调试与 VNC 桌面，可在手机上进行触摸操作。" },
+      browser: {
+        title: "浏览器与桌面",
+        description: "真实 Chromium 浏览器、CDP 调试与 VNC 桌面，可在手机上进行触摸操作。",
+      },
       terminal: { title: "终端与 Shell", description: "交互式终端会话、后台进程、等待与写入。" },
       files: { title: "文件管理", description: "在沙箱内任意路径浏览、读写、搜索、上传与下载文件。" },
       editor: { title: "代码编辑器", description: "code-server（VS Code Web），可直接编辑沙箱内项目。" },

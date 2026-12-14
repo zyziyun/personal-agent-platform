@@ -27,7 +27,8 @@ export const settings = {
     textOnlyHint: "该模型只支持文本输入；带图片的附件会被拒绝，需要图片能力请换回 ChatGPT 模型。",
     effort: "思考强度",
     effortAuto: "自动",
-    effortAutoHintWithDefault: (label: string) => `自动：按每个任务的难度决定；拿不准时用该模型的默认强度（${label}）。`,
+    effortAutoHintWithDefault: (label: string) =>
+      `自动：按每个任务的难度决定；拿不准时用该模型的默认强度（${label}）。`,
     effortAutoHint: "自动：按每个任务的难度决定；拿不准时用该模型的默认强度。",
     efforts: {
       minimal: "最低",
@@ -59,7 +60,8 @@ export const settings = {
   },
   recall: {
     title: "历史召回",
-    intro: "派单时自动从全部历史任务里召回相关的几条，必要时派单器再按关键词搜索。手动引用的老任务会用来衡量召回是否找得到。",
+    intro:
+      "派单时自动从全部历史任务里召回相关的几条，必要时派单器再按关键词搜索。手动引用的老任务会用来衡量召回是否找得到。",
     range: "统计范围",
     lastDays: (d: number) => `近 ${d} 天`,
     loadFailed: "读取失败",
@@ -75,7 +77,8 @@ export const settings = {
     chosen: "选中的关联任务",
     chosenValue: (n: number, fromRecall: number) => `${n} 个，其中召回找到 ${fromRecall}`,
     labelled: "手动引用的老任务",
-    labelledValue: (n: number, cap: number, rate: string, mrr: string) => `${n} 次 · 检索能排进前 ${cap} 名 ${rate} · MRR ${mrr}`,
+    labelledValue: (n: number, cap: number, rate: string, mrr: string) =>
+      `${n} 次 · 检索能排进前 ${cap} 名 ${rate} · MRR ${mrr}`,
     none: "暂无",
     cap: "每次召回上限",
     capValue: (n: number) => `${n} 条`,

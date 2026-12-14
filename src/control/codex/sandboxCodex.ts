@@ -21,12 +21,15 @@ import type { BridgeModel } from "../bridgeModel.js";
 import { JsonRpcPeer, JsonRpcTimeoutError } from "./jsonrpc.js";
 import { DispatchTimeoutError, type DispatchTimingSink } from "./dispatchTiming.js";
 import type { HostTokenSource } from "./hostTokens.js";
-import type { UsageLedger } from '../usage.js';
+import type { UsageLedger } from "../usage.js";
 import { t } from "../i18n/index.js";
 
 /** Whether Codex says the model service failed a turn (usage limit, rate limit, outage), not that the turn was too long for the model. */
 export function modelServiceFailed(info: unknown): boolean {
-  return info != null && !(typeof info === "string" ? info : Object.keys(info as object)[0] ?? "").startsWith("contextWindow");
+  return (
+    info != null &&
+    !(typeof info === "string" ? info : (Object.keys(info as object)[0] ?? "")).startsWith("contextWindow")
+  );
 }
 
 /** After the connection to a bridged Codex breaks, how long to keep joining it again (sandboxd may be restarting). */
@@ -185,7 +188,9 @@ export class SandboxCodexSession {
     const secretEnv = this.#bridge?.providerEnv();
     this.#reattached = false;
     this.#stale = false;
-    const peer = this.reattaches ? await this.#attachBridge(extraConfig, secretEnv ?? {}) : this.#wire(new JsonRpcPeer(this.#container.spawnCodexAppServer(extraConfig, secretEnv), "sandbox-codex"));
+    const peer = this.reattaches
+      ? await this.#attachBridge(extraConfig, secretEnv ?? {})
+      : this.#wire(new JsonRpcPeer(this.#container.spawnCodexAppServer(extraConfig, secretEnv), "sandbox-codex"));
 
     try {
       await peer.request(
@@ -200,31 +205,31 @@ export class SandboxCodexSession {
 
       if (this.#cfg.memberRuntime) {
         if (!this.#bridge?.enabled) throw new Error("Member model provider unavailable");
-        this.#account = {type:"apiKey",email:null,planType:null};
+        this.#account = { type: "apiKey", email: null, planType: null };
       } else if (!this.#cfg.hostCodex.enabled) {
         // No ChatGPT login here: this Codex serves only the bridge provider, and
         // Claude Code turns run on their own credential.
         this.#account = { type: this.#bridge?.enabled ? "apiKey" : "none", email: null, planType: null };
       } else {
-      const tokens = await this.#hostTokens.getTokens();
-      await peer.request(
-        "account/login/start",
-        {
-          type: "chatgptAuthTokens",
-          accessToken: tokens.accessToken,
-          chatgptAccountId: tokens.chatgptAccountId,
-          chatgptPlanType: tokens.planType,
-        },
-        this.#cfg.hostCodex.requestTimeoutMs,
-      );
-      const account = (await peer.request("account/read", {}, 20_000)) as {
-        account?: { type?: string; email?: string; planType?: string } | null;
-      };
-      this.#account = {
-        type: account?.account?.type ?? "unknown",
-        email: account?.account?.email ?? null,
-        planType: account?.account?.planType ?? null,
-      };
+        const tokens = await this.#hostTokens.getTokens();
+        await peer.request(
+          "account/login/start",
+          {
+            type: "chatgptAuthTokens",
+            accessToken: tokens.accessToken,
+            chatgptAccountId: tokens.chatgptAccountId,
+            chatgptPlanType: tokens.planType,
+          },
+          this.#cfg.hostCodex.requestTimeoutMs,
+        );
+        const account = (await peer.request("account/read", {}, 20_000)) as {
+          account?: { type?: string; email?: string; planType?: string } | null;
+        };
+        this.#account = {
+          type: account?.account?.type ?? "unknown",
+          email: account?.account?.email ?? null,
+          planType: account?.account?.planType ?? null,
+        };
       }
     } catch (err) {
       // Never leave an orphan docker exec / codex process behind.
@@ -239,9 +244,14 @@ export class SandboxCodexSession {
 
   /** Route what this app-server sends; on a bridge, acknowledge each message once it is handled. */
   #wire(peer: JsonRpcPeer): JsonRpcPeer {
-    const ack = () => { if (peer.lastSeq !== null) peer.notify("pa/bridge/ack", { seq: peer.lastSeq }); };
+    const ack = () => {
+      if (peer.lastSeq !== null) peer.notify("pa/bridge/ack", { seq: peer.lastSeq });
+    };
     peer.on("notification", (method, params) => {
-      if (method === "pa/bridge/hello") { this.#onHello?.(params as BridgeHello); return; }
+      if (method === "pa/bridge/hello") {
+        this.#onHello?.(params as BridgeHello);
+        return;
+      }
       this.#routeNotification(method, params);
       // Streamed text is acknowledged by the next whole event, which is written only after it.
       if (!/delta$/i.test(method)) ack();
@@ -257,7 +267,9 @@ export class SandboxCodexSession {
       // Under the bridge only the connection may have broken (sandboxd restarted, say): Codex and its
       // turns are joined again before they are given up; a new Codex in their place means they are lost.
       if (this.reattaches) {
-        void this.#rejoin().then((joined) => { if (!joined) this.#onClosed?.(reason); });
+        void this.#rejoin().then((joined) => {
+          if (!joined) this.#onClosed?.(reason);
+        });
         return;
       }
       this.#onClosed?.(reason);
@@ -268,7 +280,8 @@ export class SandboxCodexSession {
     peer.onAnyServerRequest((method, params, id) => {
       ack();
       if (method === "account/chatgptAuthTokens/refresh") {
-        if (this.#cfg.memberRuntime || !this.#cfg.hostCodex.enabled) return Promise.reject(new Error("ChatGPT credentials are unavailable in this runtime"));
+        if (this.#cfg.memberRuntime || !this.#cfg.hostCodex.enabled)
+          return Promise.reject(new Error("ChatGPT credentials are unavailable in this runtime"));
         return this.#refreshTokens(params as { previousAccountId?: string | null });
       }
       // A background title thread must never raise a UI approval: deny it here
@@ -307,14 +320,23 @@ export class SandboxCodexSession {
    * the hello; a hello with nothing lost from an initialized Codex means its turns carry on.
    */
   async #attachBridge(extraConfig: string[], secretEnv: Record<string, string>): Promise<JsonRpcPeer> {
-    const key = createHash("sha256").update(JSON.stringify([this.#container.codexAppServerArgv(extraConfig), secretEnv])).digest("hex").slice(0, 16);
+    const key = createHash("sha256")
+      .update(JSON.stringify([this.#container.codexAppServerArgv(extraConfig), secretEnv]))
+      .digest("hex")
+      .slice(0, 16);
     let started = false;
     for (let attempt = 0; attempt < 40; attempt++) {
       const peer = this.#wire(new JsonRpcPeer(this.#container.attachCodexBridge(), "sandbox-codex"));
       const hello = await new Promise<BridgeHello | null>((resolve) => {
         const timer = setTimeout(() => resolve(null), 15_000);
-        this.#onHello = (h) => { clearTimeout(timer); resolve(h); };
-        peer.once("closed", () => { clearTimeout(timer); resolve(null); });
+        this.#onHello = (h) => {
+          clearTimeout(timer);
+          resolve(h);
+        };
+        peer.once("closed", () => {
+          clearTimeout(timer);
+          resolve(null);
+        });
         peer.notify("pa/bridge/attach", { after: 0 });
       });
       this.#onHello = null;
@@ -358,8 +380,12 @@ export class SandboxCodexSession {
     // An ephemeral classifier is never a user conversation.
     if (method === "thread/started" && (params as { thread?: { ephemeral?: boolean } })?.thread?.ephemeral) return;
     // Observe before auxiliary routing: dispatch/title calls also consume tokens.
-    if (method === 'thread/tokenUsage/updated') {
-      try { this.usage?.codex(params); } catch { this.#log.error('token usage persistence failed'); }
+    if (method === "thread/tokenUsage/updated") {
+      try {
+        this.usage?.codex(params);
+      } catch {
+        this.#log.error("token usage persistence failed");
+      }
     }
     const threadId = (params as { threadId?: unknown } | undefined)?.threadId;
     if (typeof threadId === "string") {
@@ -394,12 +420,21 @@ export class SandboxCodexSession {
    * threads cannot be re-read afterwards (`thread/read` rejects `includeTurns`).
    */
   /** Read-only main-agent planning; receives bounded metadata, never executes a task. */
-  async planTask(prompt: string, developerInstructions?: string, model?: string, onTiming?: DispatchTimingSink): Promise<string | null> {
+  async planTask(
+    prompt: string,
+    developerInstructions?: string,
+    model?: string,
+    onTiming?: DispatchTimingSink,
+  ): Promise<string | null> {
     const started = Date.now();
     // Dispatch is one short JSON answer: low effort on GPT-6.2 Sol (the owner's
     // default and every GPT member's; the member gateway lets a request ask for
     // less than high, never more) and on Luna. Other dispatch models keep high.
-    const effort = (model ?? this.#cfg.agent.titleModel) === MEMBER_GPT_MODEL || (!model && this.#cfg.agent.titleModel === "gpt-6-luna") ? "low" : "high";
+    const effort =
+      (model ?? this.#cfg.agent.titleModel) === MEMBER_GPT_MODEL ||
+      (!model && this.#cfg.agent.titleModel === "gpt-6-luna")
+        ? "low"
+        : "high";
     onTiming?.({ model: model ?? this.#cfg.agent.titleModel, effort, attempts: 1 });
     let result;
     let attempts = 1;
@@ -419,10 +454,25 @@ export class SandboxCodexSession {
       // Luna stand in for each other), a member on their one assigned model (the
       // gateway serves no other).
       if (result.error && /at capacity/i.test(result.error)) {
-        const ownModel = model ? undefined : this.#cfg.agent.titleModel === MEMBER_GPT_MODEL ? "gpt-6-luna" : MEMBER_GPT_MODEL;
-        this.#log.warn("dispatcher model at capacity; retrying once", { model: model ?? this.#cfg.agent.titleModel, retryModel: ownModel ?? model ?? this.#cfg.agent.titleModel });
+        const ownModel = model
+          ? undefined
+          : this.#cfg.agent.titleModel === MEMBER_GPT_MODEL
+            ? "gpt-6-luna"
+            : MEMBER_GPT_MODEL;
+        this.#log.warn("dispatcher model at capacity; retrying once", {
+          model: model ?? this.#cfg.agent.titleModel,
+          retryModel: ownModel ?? model ?? this.#cfg.agent.titleModel,
+        });
         onTiming?.({ attempts: ++attempts, ...(ownModel ? { model: ownModel, effort: "low" } : {}) });
-        result = await this.#auxiliaryText(prompt, ownModel ? "low" : effort, this.planTimeoutMs, developerInstructions, model, onTiming, ownModel);
+        result = await this.#auxiliaryText(
+          prompt,
+          ownModel ? "low" : effort,
+          this.planTimeoutMs,
+          developerInstructions,
+          model,
+          onTiming,
+          ownModel,
+        );
       }
     } finally {
       onTiming?.({ classifierMs: Date.now() - started });
@@ -439,7 +489,15 @@ export class SandboxCodexSession {
   /** A short task title on Luna (the owner's own login) or a member's assigned model; null on any failure. */
   async titleTask(prompt: string, model?: string): Promise<string | null> {
     try {
-      const { text, error, timedOut } = await this.#auxiliaryText(prompt, "low", 30_000, undefined, model, undefined, model ? undefined : "gpt-6-luna");
+      const { text, error, timedOut } = await this.#auxiliaryText(
+        prompt,
+        "low",
+        30_000,
+        undefined,
+        model,
+        undefined,
+        model ? undefined : "gpt-6-luna",
+      );
       return error || timedOut ? null : text;
     } catch (err) {
       this.#log.warn("title call failed", { error: err instanceof Error ? err.message : String(err) });
@@ -453,30 +511,75 @@ export class SandboxCodexSession {
    * login), in a read-only ephemeral thread that may read the sandbox and use the given
    * read-only tools. It answers with text; only the control plane's kernel writes.
    */
-  async maintainKb(prompt: string, developerInstructions: string, opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number }): Promise<{ text: string | null; error: string | null; timedOut?: boolean }> {
-    return this.#auxiliaryText(prompt, "low", opts.timeoutMs, developerInstructions, opts.member ? MEMBER_GPT_MODEL : undefined, undefined, opts.member ? undefined : MEMBER_GPT_MODEL, opts.servers);
+  async maintainKb(
+    prompt: string,
+    developerInstructions: string,
+    opts: { member: boolean; servers: Record<string, unknown>; timeoutMs: number },
+  ): Promise<{ text: string | null; error: string | null; timedOut?: boolean }> {
+    return this.#auxiliaryText(
+      prompt,
+      "low",
+      opts.timeoutMs,
+      developerInstructions,
+      opts.member ? MEMBER_GPT_MODEL : undefined,
+      undefined,
+      opts.member ? undefined : MEMBER_GPT_MODEL,
+      opts.servers,
+    );
   }
 
   /** `ownModel` picks another model on the owner's own login; `requestedModel` goes through the gateway; `servers` are the only MCP servers the thread gets. */
-  async #auxiliaryText(prompt: string, effort: string | null, timeoutMs: number, developerInstructions?: string, requestedModel?: string, onTiming?: DispatchTimingSink, ownModel?: string, servers: Record<string, unknown> = {}): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
+  async #auxiliaryText(
+    prompt: string,
+    effort: string | null,
+    timeoutMs: number,
+    developerInstructions?: string,
+    requestedModel?: string,
+    onTiming?: DispatchTimingSink,
+    ownModel?: string,
+    servers: Record<string, unknown> = {},
+  ): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
     this.#auxRunning += 1;
-    try { return await this.#runAuxiliary(prompt, effort, timeoutMs, developerInstructions, requestedModel, onTiming, ownModel, servers); } finally { this.#auxRunning -= 1; }
+    try {
+      return await this.#runAuxiliary(
+        prompt,
+        effort,
+        timeoutMs,
+        developerInstructions,
+        requestedModel,
+        onTiming,
+        ownModel,
+        servers,
+      );
+    } finally {
+      this.#auxRunning -= 1;
+    }
   }
 
-  async #runAuxiliary(prompt: string, effort: string | null, timeoutMs: number, developerInstructions?: string, requestedModel?: string, onTiming?: DispatchTimingSink, ownModel?: string, servers: Record<string, unknown> = {}): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
+  async #runAuxiliary(
+    prompt: string,
+    effort: string | null,
+    timeoutMs: number,
+    developerInstructions?: string,
+    requestedModel?: string,
+    onTiming?: DispatchTimingSink,
+    ownModel?: string,
+    servers: Record<string, unknown> = {},
+  ): Promise<{ text: string | null; error: string | null; service?: boolean; timedOut?: boolean }> {
     const connectionStarted = Date.now();
     await this.start();
     onTiming?.({ connectionMs: Date.now() - connectionStarted });
     const peer = this.#peer;
     if (!peer?.alive) return { text: null, error: null };
     const model = requestedModel ?? ownModel ?? this.#cfg.agent.titleModel;
-    if (requestedModel && (this.#bridge?.providerForModel(model) ?? "openai") === "openai") throw new Error(t().agent.turn.serviceUnavailable);
+    if (requestedModel && (this.#bridge?.providerForModel(model) ?? "openai") === "openai")
+      throw new Error(t().agent.turn.serviceUnavailable);
     const modelProvider = requestedModel ? this.#bridge!.providerForModel(model) : undefined;
     const threadStarted = Date.now();
     const threadRes = (await peer.request(
       "thread/start",
       {
-        ...(developerInstructions !== undefined ? {developerInstructions} : {}),
+        ...(developerInstructions !== undefined ? { developerInstructions } : {}),
         ...(modelProvider ? { modelProvider } : {}),
         ephemeral: true,
         sandbox: "read-only",
@@ -485,10 +588,13 @@ export class SandboxCodexSession {
         cwd: this.#cfg.sandbox.containerWorkspaceDir,
         // Dispatch needs only supplied metadata. Do not initialize the legacy
         // shared browser MCP or load unrelated CLI memories during thread/start.
-        config: { features: { memories: false }, mcp_servers: {
-          pa_browser: { enabled: false, url: "http://127.0.0.1:8080/mcp" },
-          ...servers,
-        } },
+        config: {
+          features: { memories: false },
+          mcp_servers: {
+            pa_browser: { enabled: false, url: "http://127.0.0.1:8080/mcp" },
+            ...servers,
+          },
+        },
       },
       this.auxiliaryStartTimeoutMs,
     )) as { thread: { id: string } };
@@ -534,7 +640,13 @@ export class SandboxCodexSession {
       }
       if (method === "turn/completed") {
         if (firstTextAt !== null) onTiming?.({ finishMs: Date.now() - firstTextAt });
-        const turn = p.turn as { status?: string; items?: Array<{ type?: string; text?: string }>; error?: { message?: unknown; codexErrorInfo?: unknown } | null } | undefined;
+        const turn = p.turn as
+          | {
+              status?: string;
+              items?: Array<{ type?: string; text?: string }>;
+              error?: { message?: unknown; codexErrorInfo?: unknown } | null;
+            }
+          | undefined;
         turnStatus = typeof turn?.status === "string" ? turn.status : "unknown";
         if (typeof turn?.error?.message === "string" && turn.error.message) failure = turn.error.message;
         service = modelServiceFailed(turn?.error?.codexErrorInfo);
@@ -552,16 +664,18 @@ export class SandboxCodexSession {
     // The start promise always settles the wait (success, failure or timeout) so
     // this method never outlives its configured budget waiting on the turn.
     turnSubmittedAt = Date.now();
-    const startPromise = (peer.request(
-      "turn/start",
-      {
-        threadId,
-        input: [{ type: "text", text: prompt }],
-        model,
-        ...(effort ? { effort } : {}),
-      },
-      60_000,
-    ) as Promise<{ turn?: { id?: string } }>).then(
+    const startPromise = (
+      peer.request(
+        "turn/start",
+        {
+          threadId,
+          input: [{ type: "text", text: prompt }],
+          model,
+          ...(effort ? { effort } : {}),
+        },
+        60_000,
+      ) as Promise<{ turn?: { id?: string } }>
+    ).then(
       (res) => {
         onTiming?.({ turnStartMs: Date.now() - turnSubmittedAt! });
         turnId = res?.turn?.id ?? null;
@@ -584,7 +698,9 @@ export class SandboxCodexSession {
       // conversation (the delta buffer is keyed by active conversation, not thread).
       this.#discardThread(threadId);
       if (startFailed) {
-        this.#log.warn("title turn failed", { error: startError instanceof Error ? startError.message : String(startError) });
+        this.#log.warn("title turn failed", {
+          error: startError instanceof Error ? startError.message : String(startError),
+        });
       } else if (timedOut) {
         // Best effort: ask the server to stop so the tombstone is released soon.
         await this.#interruptAuxTurn(threadId, startPromise, () => turnId);
@@ -657,11 +773,36 @@ export class SandboxCodexSession {
   #executionConfig(task: BrowserTask | undefined): { config?: Record<string, unknown> } {
     if (!task) return {};
     const tabs = tabThreadConfig(task) as { mcp_servers: Record<string, unknown> };
-    return { config: { ...tabs, mcp_servers: { ...tabs.mcp_servers, ...decisionThreadServers(this.#cfg), ...scheduleThreadServers(this.#cfg), ...taskKbThreadServers(this.#cfg), ...imageThreadServers(this.#cfg), ...ttsThreadServers(this.#cfg), ...kbThreadServers(this.#cfg), ...haThreadServers(this.#cfg), ...printerThreadServers(this.#cfg), ...opsThreadServers(this.#cfg), ...macNativeThreadServers(this.#cfg, task), ...iosThreadServers(this.#cfg), ...envThreadServers(this.#cfg, task) } } };
+    return {
+      config: {
+        ...tabs,
+        mcp_servers: {
+          ...tabs.mcp_servers,
+          ...decisionThreadServers(this.#cfg),
+          ...scheduleThreadServers(this.#cfg),
+          ...taskKbThreadServers(this.#cfg),
+          ...imageThreadServers(this.#cfg),
+          ...ttsThreadServers(this.#cfg),
+          ...kbThreadServers(this.#cfg),
+          ...haThreadServers(this.#cfg),
+          ...printerThreadServers(this.#cfg),
+          ...opsThreadServers(this.#cfg),
+          ...macNativeThreadServers(this.#cfg, task),
+          ...iosThreadServers(this.#cfg),
+          ...envThreadServers(this.#cfg, task),
+        },
+      },
+    };
   }
 
   async startThread(
-    opts: { cwd?: string; model?: string; modelProvider?: string; developerInstructions?: string; browserTask?: BrowserTask } = {},
+    opts: {
+      cwd?: string;
+      model?: string;
+      modelProvider?: string;
+      developerInstructions?: string;
+      browserTask?: BrowserTask;
+    } = {},
   ): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string | null }> {
     await this.start();
     const res = (await this.#peer!.request(
@@ -673,7 +814,7 @@ export class SandboxCodexSession {
         sandbox: "danger-full-access",
         ...(opts.model ? { model: opts.model } : {}),
         ...(opts.modelProvider ? { modelProvider: opts.modelProvider } : {}),
-        ...(opts.developerInstructions !== undefined ? {developerInstructions: opts.developerInstructions} : {}),
+        ...(opts.developerInstructions !== undefined ? { developerInstructions: opts.developerInstructions } : {}),
       },
       60_000,
     )) as { thread: { id: string }; model: string; cwd: string; modelProvider?: string | null };
@@ -689,7 +830,13 @@ export class SandboxCodexSession {
    */
   async forkThread(
     threadId: string,
-    opts: { model?: string; modelProvider?: string; cwd?: string; developerInstructions?: string; browserTask?: BrowserTask } = {},
+    opts: {
+      model?: string;
+      modelProvider?: string;
+      cwd?: string;
+      developerInstructions?: string;
+      browserTask?: BrowserTask;
+    } = {},
   ): Promise<{ threadId: string; model: string; cwd: string; modelProvider: string | null }> {
     await this.start();
     const res = (await this.#peer!.request(
@@ -702,7 +849,7 @@ export class SandboxCodexSession {
         ...(opts.cwd ? { cwd: opts.cwd } : {}),
         ...(opts.model ? { model: opts.model } : {}),
         ...(opts.modelProvider ? { modelProvider: opts.modelProvider } : {}),
-        ...(opts.developerInstructions !== undefined ? {developerInstructions: opts.developerInstructions} : {}),
+        ...(opts.developerInstructions !== undefined ? { developerInstructions: opts.developerInstructions } : {}),
       },
       60_000,
     )) as { thread: { id: string }; model: string; cwd: string; modelProvider?: string | null };
@@ -711,7 +858,17 @@ export class SandboxCodexSession {
 
   async resumeThread(threadId: string, developerInstructions?: string, browserTask?: BrowserTask): Promise<void> {
     await this.start();
-    await this.#peer!.request("thread/resume", { threadId, approvalPolicy: "never", sandbox: "danger-full-access", ...(developerInstructions !== undefined ? {developerInstructions} : {}), ...this.#executionConfig(browserTask) }, 60_000);
+    await this.#peer!.request(
+      "thread/resume",
+      {
+        threadId,
+        approvalPolicy: "never",
+        sandbox: "danger-full-access",
+        ...(developerInstructions !== undefined ? { developerInstructions } : {}),
+        ...this.#executionConfig(browserTask),
+      },
+      60_000,
+    );
   }
 
   async startTurn(params: {
@@ -763,13 +920,20 @@ export class SandboxCodexSession {
     const peer = this.#peer!;
     let turnId: string | null = null;
     let finish!: (status: string) => void;
-    const done = new Promise<string>((resolve) => { finish = resolve; });
+    const done = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
     const onClosed = () => finish("closed");
-    this.#threadSubscribers.set(threadId, new Set([(method, params) => {
-      const turn = (params as { turn?: { id?: unknown; status?: unknown } } | undefined)?.turn;
-      if (method === "turn/started" && typeof turn?.id === "string") turnId = turn.id;
-      if (method === "turn/completed") finish(typeof turn?.status === "string" ? turn.status : "unknown");
-    }]));
+    this.#threadSubscribers.set(
+      threadId,
+      new Set([
+        (method, params) => {
+          const turn = (params as { turn?: { id?: unknown; status?: unknown } } | undefined)?.turn;
+          if (method === "turn/started" && typeof turn?.id === "string") turnId = turn.id;
+          if (method === "turn/completed") finish(typeof turn?.status === "string" ? turn.status : "unknown");
+        },
+      ]),
+    );
     peer.once("closed", onClosed);
     const timer = setTimeout(() => finish("timeout"), timeoutMs);
     timer.unref?.();
@@ -792,14 +956,26 @@ export class SandboxCodexSession {
     await this.#peer.request("turn/interrupt", { threadId, turnId }, 30_000);
   }
 
-  async steerTurn(params: { threadId: string; expectedTurnId: string; text: string; attachments?: Array<{path:string;kind:"image"|"file";name?:string}> }): Promise<void> {
+  async steerTurn(params: {
+    threadId: string;
+    expectedTurnId: string;
+    text: string;
+    attachments?: Array<{ path: string; kind: "image" | "file"; name?: string }>;
+  }): Promise<void> {
     if (!this.#peer?.alive) throw new Error("Codex connection is unavailable");
-    const files = (params.attachments ?? []).filter(a => a.kind === "file");
-    const text = params.text + (files.length ? `\nAttachments have been uploaded to the sandbox:\n${files.map(a => a.path).join("\n")}` : "");
-    const input: Array<Record<string, unknown>> = [{type:"text",text}];
-    for (const a of params.attachments ?? []) if (a.kind === "image") input.push({type:"localImage",path:a.path});
-    const result = await this.#peer.request("turn/steer", {threadId:params.threadId,expectedTurnId:params.expectedTurnId,input},30_000) as {turnId:string};
-    if (result.turnId !== params.expectedTurnId) throw new Error("Steering acknowledgement did not match the requested turn");
+    const files = (params.attachments ?? []).filter((a) => a.kind === "file");
+    const text =
+      params.text +
+      (files.length ? `\nAttachments have been uploaded to the sandbox:\n${files.map((a) => a.path).join("\n")}` : "");
+    const input: Array<Record<string, unknown>> = [{ type: "text", text }];
+    for (const a of params.attachments ?? []) if (a.kind === "image") input.push({ type: "localImage", path: a.path });
+    const result = (await this.#peer.request(
+      "turn/steer",
+      { threadId: params.threadId, expectedTurnId: params.expectedTurnId, input },
+      30_000,
+    )) as { turnId: string };
+    if (result.turnId !== params.expectedTurnId)
+      throw new Error("Steering acknowledgement did not match the requested turn");
   }
 
   /** Answer a held server request (approval / user input). */

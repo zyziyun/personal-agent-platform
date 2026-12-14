@@ -25,8 +25,15 @@ describe("a released browser is not started at boot", () => {
     const script = path.join(dir, "gem_init.sh");
     // (and the image's environment helper, which only exists in the image, left out).
     const runnable = patchGemInit(source)!.replace(". /opt/gem/gem_env.sh\ngem_env_prepare_defaults\n", "");
-    fs.writeFileSync(script, runnable.replaceAll(BOOT_RELEASED_MARKER, marker).replaceAll("/var/run/gem", path.join(dir, "run")));
-    const run = () => spawnSync("bash", [script], { env: { PATH: process.env.PATH, LOG_DIR: path.join(dir, "log") }, encoding: "utf8" });
+    fs.writeFileSync(
+      script,
+      runnable.replaceAll(BOOT_RELEASED_MARKER, marker).replaceAll("/var/run/gem", path.join(dir, "run")),
+    );
+    const run = () =>
+      spawnSync("bash", [script], {
+        env: { PATH: process.env.PATH, LOG_DIR: path.join(dir, "log") },
+        encoding: "utf8",
+      });
     fs.writeFileSync(marker, "released\n");
     const released = run();
     expect(released.status).toBe(0);

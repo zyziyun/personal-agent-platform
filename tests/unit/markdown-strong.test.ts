@@ -35,6 +35,8 @@ describe("bold in Chinese messages", () => {
     expect(inline("`**不是加粗**`")).toBe("<code>**不是加粗**</code>");
     expect(inline("\\*\\*字面星号\\*\\*")).toBe("**字面星号**");
     expect(inline("a ** b ** c")).toBe("a ** b ** c");
-    expect(inline("**[链接](https://example.com)：**说明")).toBe('<strong><a href="https://example.com">链接</a>：</strong>说明');
+    expect(inline("**[链接](https://example.com)：**说明")).toBe(
+      '<strong><a href="https://example.com">链接</a>：</strong>说明',
+    );
   });
 });

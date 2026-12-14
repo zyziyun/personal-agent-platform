@@ -6,18 +6,30 @@ type Link = { id: string; name: string; createdAt: number; lastSeenAt: number | 
 /** The control plane's Android links (`/api/device-links?kind=android`), kept in memory; every call is recorded. */
 async function mockLinks(page: Page, links: Link[]) {
   const calls: string[] = [];
-  await page.route("**/api/ios-device", (route) => { calls.push("GET /api/ios-device"); return route.fulfill({ json: { linked: false, reachable: false, abilities: null } }); });
+  await page.route("**/api/ios-device", (route) => {
+    calls.push("GET /api/ios-device");
+    return route.fulfill({ json: { linked: false, reachable: false, abilities: null } });
+  });
   await page.route("**/api/device-links**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     calls.push(`${req.method()} ${url.pathname}${url.search}${req.method() === "POST" ? ` ${req.postData()}` : ""}`);
     if (req.method() === "POST") {
-      const link = { id: "dlink_android", name: (req.postDataJSON() as { name: string }).name, createdAt: Date.now(), lastSeenAt: null, online: false };
+      const link = {
+        id: "dlink_android",
+        name: (req.postDataJSON() as { name: string }).name,
+        createdAt: Date.now(),
+        lastSeenAt: null,
+        online: false,
+      };
       links.unshift(link);
       return route.fulfill({ json: { link, token: `dl_${"t".repeat(43)}` } });
     }
     if (req.method() === "DELETE") {
-      links.splice(links.findIndex((l) => l.id === url.pathname.split("/").pop()), 1);
+      links.splice(
+        links.findIndex((l) => l.id === url.pathname.split("/").pop()),
+        1,
+      );
       return route.fulfill({ json: { ok: true } });
     }
     return route.fulfill({ json: { links: url.searchParams.get("kind") === "android" ? links : [] } });
@@ -27,7 +39,9 @@ async function mockLinks(page: Page, links: Link[]) {
 
 /** The configuration page, and with `entry` its Android page (offered inside the app, or once an Android phone is linked). */
 async function openSettings(page: Page, mobile: boolean, entry = true) {
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }));
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", version: "v0", tasks: [], nextBefore: null } }),
+  );
   await page.goto("/");
   if (mobile) await page.getByRole("button", { name: "打开导航" }).click();
   await page.locator(".sidebar-foot button", { hasText: "配置" }).click();
@@ -42,89 +56,151 @@ async function openSettings(page: Page, mobile: boolean, entry = true) {
  * `pair` here) and is then started and stopped.
  */
 async function appBridge(page: Page, opts: { denyCalendar?: boolean; full?: boolean } = {}) {
-  await page.addInitScript(({ denyCalendar, full }) => {
-    const sent: Array<Record<string, unknown>> = [];
-    (window as unknown as { __sent: typeof sent }).__sent = sent;
-    const listeners: Array<(event: { data: string }) => void> = [];
-    const thumb = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
-    let photos: Array<{ id: string; video: boolean; thumb: string }> = [];
-    const state = {
-      linked: false, linkId: null as string | null, state: "off", name: "Pixel 8",
-      abilities: { photos: { enabled: false, permission: "authorized", shared: 0 }, calendar: { enabled: false, permission: "notDetermined" } },
-      ...(full ? { control: { state: "off", paired: false, error: null as string | null, wirelessDebugging: false } } : {}),
-    };
-    const publish = () => window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) }));
-    const answer = (body: unknown) => setTimeout(() => listeners.forEach((l) => l({ data: JSON.stringify(body) })), 5);
-    (window as unknown as { paDeviceTools: unknown }).paDeviceTools = {
-      addEventListener: (type: string, listener: (event: { data: string }) => void) => { if (type === "message") listeners.push(listener); },
-      postMessage: (raw: string) => {
-        const msg = JSON.parse(raw) as { type: string; seq: number; linkId?: string; ability?: "photos" | "calendar"; ids?: string[] };
-        sent.push(msg);
-        const extra: Record<string, unknown> = {};
-        switch (msg.type) {
-          case "status": case "account": case "settings": break;
-          case "link":
-            Object.assign(state, { linked: true, linkId: msg.linkId, state: "connecting" });
-            setTimeout(() => { state.state = "online"; window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) })); }, 50);
-            break;
-          case "unlink":
-            Object.assign(state, { linked: false, linkId: null, state: "off" });
-            state.abilities.photos.enabled = state.abilities.calendar.enabled = false;
-            photos = [];
-            state.abilities.photos.shared = 0;
-            break;
-          case "enable":
-            if (msg.ability === "calendar") state.abilities.calendar.permission = denyCalendar ? "denied" : "authorized";
-            state.abilities[msg.ability!].enabled = state.abilities[msg.ability!].permission === "authorized";
-            break;
-          case "disable": state.abilities[msg.ability!].enabled = false; break;
-          case "photosAdd":
-            photos.push({ id: `p${photos.length + 1}`, video: false, thumb }, { id: `p${photos.length + 2}`, video: true, thumb });
-            state.abilities.photos.shared = photos.length;
-            break;
-          case "photosShared": extra.photos = photos; break;
-          case "control": {
-            const control = (state as { control?: { state: string; paired: boolean; wirelessDebugging: boolean } }).control;
-            if (!control) return answer({ error: "unknown", seq: msg.seq });
-            const action = (msg as unknown as { action: string }).action;
-            if (action === "pair") {
-              control.state = "pairing";
-              // The person types the code into the notification.
-              setTimeout(() => { Object.assign(control, { state: "running", paired: true, wirelessDebugging: true }); publish(); }, 300);
+  await page.addInitScript(
+    ({ denyCalendar, full }) => {
+      const sent: Array<Record<string, unknown>> = [];
+      (window as unknown as { __sent: typeof sent }).__sent = sent;
+      const listeners: Array<(event: { data: string }) => void> = [];
+      const thumb = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+      let photos: Array<{ id: string; video: boolean; thumb: string }> = [];
+      const state = {
+        linked: false,
+        linkId: null as string | null,
+        state: "off",
+        name: "Pixel 8",
+        abilities: {
+          photos: { enabled: false, permission: "authorized", shared: 0 },
+          calendar: { enabled: false, permission: "notDetermined" },
+        },
+        ...(full
+          ? { control: { state: "off", paired: false, error: null as string | null, wirelessDebugging: false } }
+          : {}),
+      };
+      const publish = () =>
+        window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) }));
+      const answer = (body: unknown) =>
+        setTimeout(() => listeners.forEach((l) => l({ data: JSON.stringify(body) })), 5);
+      (window as unknown as { paDeviceTools: unknown }).paDeviceTools = {
+        addEventListener: (type: string, listener: (event: { data: string }) => void) => {
+          if (type === "message") listeners.push(listener);
+        },
+        postMessage: (raw: string) => {
+          const msg = JSON.parse(raw) as {
+            type: string;
+            seq: number;
+            linkId?: string;
+            ability?: "photos" | "calendar";
+            ids?: string[];
+          };
+          sent.push(msg);
+          const extra: Record<string, unknown> = {};
+          switch (msg.type) {
+            case "status":
+            case "account":
+            case "settings":
+              break;
+            case "link":
+              Object.assign(state, { linked: true, linkId: msg.linkId, state: "connecting" });
+              setTimeout(() => {
+                state.state = "online";
+                window.dispatchEvent(new CustomEvent("pa-device-tools", { detail: structuredClone(state) }));
+              }, 50);
+              break;
+            case "unlink":
+              Object.assign(state, { linked: false, linkId: null, state: "off" });
+              state.abilities.photos.enabled = state.abilities.calendar.enabled = false;
+              photos = [];
+              state.abilities.photos.shared = 0;
+              break;
+            case "enable":
+              if (msg.ability === "calendar")
+                state.abilities.calendar.permission = denyCalendar ? "denied" : "authorized";
+              state.abilities[msg.ability!].enabled = state.abilities[msg.ability!].permission === "authorized";
+              break;
+            case "disable":
+              state.abilities[msg.ability!].enabled = false;
+              break;
+            case "photosAdd":
+              photos.push(
+                { id: `p${photos.length + 1}`, video: false, thumb },
+                { id: `p${photos.length + 2}`, video: true, thumb },
+              );
+              state.abilities.photos.shared = photos.length;
+              break;
+            case "photosShared":
+              extra.photos = photos;
+              break;
+            case "control": {
+              const control = (state as { control?: { state: string; paired: boolean; wirelessDebugging: boolean } })
+                .control;
+              if (!control) return answer({ error: "unknown", seq: msg.seq });
+              const action = (msg as unknown as { action: string }).action;
+              if (action === "pair") {
+                control.state = "pairing";
+                // The person types the code into the notification.
+                setTimeout(() => {
+                  Object.assign(control, { state: "running", paired: true, wirelessDebugging: true });
+                  publish();
+                }, 300);
+              }
+              if (action === "stop") Object.assign(control, { state: "stopped", wirelessDebugging: false });
+              if (action === "start") {
+                control.state = "connecting";
+                setTimeout(() => {
+                  Object.assign(control, { state: "running", wirelessDebugging: true });
+                  publish();
+                }, 300);
+              }
+              break;
             }
-            if (action === "stop") Object.assign(control, { state: "stopped", wirelessDebugging: false });
-            if (action === "start") {
-              control.state = "connecting";
-              setTimeout(() => { Object.assign(control, { state: "running", wirelessDebugging: true }); publish(); }, 300);
-            }
-            break;
+            case "photosRemove":
+              photos = photos.filter((p) => !msg.ids!.includes(p.id));
+              state.abilities.photos.shared = photos.length;
+              break;
+            default:
+              return answer({ error: "unknown", seq: msg.seq });
           }
-          case "photosRemove":
-            photos = photos.filter((p) => !msg.ids!.includes(p.id));
-            state.abilities.photos.shared = photos.length;
-            break;
-          default: return answer({ error: "unknown", seq: msg.seq });
-        }
-        answer({ ...structuredClone(state), ...extra, seq: msg.seq });
-      },
-    };
-  }, { denyCalendar: opts.denyCalendar ?? false, full: opts.full ?? false });
+          answer({ ...structuredClone(state), ...extra, seq: msg.seq });
+        },
+      };
+    },
+    { denyCalendar: opts.denyCalendar ?? false, full: opts.full ?? false },
+  );
 }
 
-const sentBy = (page: Page) => () => page.evaluate(() => (window as unknown as { __sent: Array<Record<string, unknown>> }).__sent.map(({ seq: _seq, ...rest }) => rest));
+const sentBy = (page: Page) => () =>
+  page.evaluate(() =>
+    (window as unknown as { __sent: Array<Record<string, unknown>> }).__sent.map(({ seq: _seq, ...rest }) => rest),
+  );
 
-test("inside the Android app, one switch links this phone for the account signed in here and unlinks it again", async ({ page }, info) => {
+test("inside the Android app, one switch links this phone for the account signed in here and unlinks it again", async ({
+  page,
+}, info) => {
   await appBridge(page);
   await mockConsole(page, { conversations: [] });
-  const calls = await mockLinks(page, [{ id: "dlink_old", name: "Old Galaxy", createdAt: Date.UTC(2026, 9, 1), lastSeenAt: Date.UTC(2026, 9, 2), online: false }]);
+  const calls = await mockLinks(page, [
+    {
+      id: "dlink_old",
+      name: "Old Galaxy",
+      createdAt: Date.UTC(2026, 9, 1),
+      lastSeenAt: Date.UTC(2026, 9, 2),
+      online: false,
+    },
+  ]);
   await openSettings(page, info.project.name.startsWith("mobile"));
   const sent = sentBy(page);
 
   // The console told the app who is signed in, as soon as it knew; every message carried a number.
   await expect.poll(sent).toContainEqual({ type: "account", account: "owner" });
-  expect(await page.evaluate(() => (window as unknown as { __sent: Array<{ seq?: unknown }> }).__sent.every((m) => typeof m.seq === "number"))).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __sent: Array<{ seq?: unknown }> }).__sent.every((m) => typeof m.seq === "number"),
+    ),
+  ).toBe(true);
   // An Android app is not an iPhone: no iPhone entry for an account that never linked one.
-  await expect(page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "iPhone 能力" })).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "iPhone 能力" }),
+  ).toHaveCount(0);
 
   const card = page.getByRole("region", { name: "Android 手机" });
   const toggle = card.getByRole("checkbox", { name: "让 AI 使用这台手机的浏览器和 App 的文件夹" });
@@ -140,7 +216,12 @@ test("inside the Android app, one switch links this phone for the account signed
   await expect(card).toContainText("已连接");
   await expect(card).toContainText("Personal Agent App 开在屏幕上时才能用");
   expect(calls).toContain(`POST /api/device-links ${JSON.stringify({ name: "Pixel 8", kind: "android" })}`);
-  expect(await sent()).toContainEqual({ type: "link", token: `dl_${"t".repeat(43)}`, linkId: "dlink_android", account: "owner" });
+  expect(await sent()).toContainEqual({
+    type: "link",
+    token: `dl_${"t".repeat(43)}`,
+    linkId: "dlink_android",
+    account: "owner",
+  });
   // This phone is not listed again as another one; the other one still is, and goes.
   await expect(card.getByRole("button", { name: "移除" })).toHaveCount(1);
   await card.screenshot({ path: info.outputPath("android-phone-app.png") });
@@ -159,7 +240,9 @@ test("inside the Android app, one switch links this phone for the account signed
   await expect(card).not.toContainText("其他 App 和屏幕");
 });
 
-test("inside the side-loaded Android app, other apps and the screen are paired once, then started and stopped", async ({ page }, info) => {
+test("inside the side-loaded Android app, other apps and the screen are paired once, then started and stopped", async ({
+  page,
+}, info) => {
   await appBridge(page, { full: true });
   await mockConsole(page, { conversations: [] });
   await mockLinks(page, []);
@@ -183,7 +266,9 @@ test("inside the side-loaded Android app, other apps and the screen are paired o
   expect(await sent()).toContainEqual({ type: "control", action: "start" });
 });
 
-test("inside the Android app, the calendar and the photos the person picks are turned on one by one, the first one linking the phone", async ({ page }, info) => {
+test("inside the Android app, the calendar and the photos the person picks are turned on one by one, the first one linking the phone", async ({
+  page,
+}, info) => {
   await appBridge(page);
   await mockConsole(page, { conversations: [] });
   const calls = await mockLinks(page, []);
@@ -203,7 +288,9 @@ test("inside the Android app, the calendar and the photos the person picks are t
   await expect(link).toBeChecked();
   expect(await sent()).toContainEqual({ type: "enable", ability: "calendar" });
   expect(calls).toContain(`POST /api/device-links ${JSON.stringify({ name: "Pixel 8", kind: "android" })}`);
-  await expect.poll(sent).toContainEqual({ type: "link", token: `dl_${"t".repeat(43)}`, linkId: "dlink_android", account: "owner" });
+  await expect
+    .poll(sent)
+    .toContainEqual({ type: "link", token: `dl_${"t".repeat(43)}`, linkId: "dlink_android", account: "owner" });
 
   // Photos on: nothing is shared until the person picks some in the system's picker; then they are listed.
   await photos.click();
@@ -232,7 +319,9 @@ test("inside the Android app, the calendar and the photos the person picks are t
   expect(calls).not.toContain("GET /api/ios-device");
 });
 
-test("inside the Android app, a calendar Android refuses says so and opens the phone's settings", async ({ page }, info) => {
+test("inside the Android app, a calendar Android refuses says so and opens the phone's settings", async ({
+  page,
+}, info) => {
   await appBridge(page, { denyCalendar: true });
   await mockConsole(page, { conversations: [] });
   await mockLinks(page, []);
@@ -250,7 +339,15 @@ test("inside the Android app, a calendar Android refuses says so and opens the p
 
 test("in a browser the card lists the Android phones the account linked, and removes one", async ({ page }, info) => {
   await mockConsole(page, { conversations: [] });
-  const calls = await mockLinks(page, [{ id: "dlink_1", name: "Rui's Pixel", createdAt: Date.UTC(2026, 10, 1), lastSeenAt: Date.UTC(2026, 10, 3), online: true }]);
+  const calls = await mockLinks(page, [
+    {
+      id: "dlink_1",
+      name: "Rui's Pixel",
+      createdAt: Date.UTC(2026, 10, 1),
+      lastSeenAt: Date.UTC(2026, 10, 3),
+      online: true,
+    },
+  ]);
   await openSettings(page, info.project.name.startsWith("mobile"));
   const card = page.getByRole("region", { name: "Android 手机" });
   await expect(card).toContainText("在 Android 手机上的 Personal Agent App 里打开后");
@@ -270,5 +367,7 @@ test("in a browser an account that never linked an Android phone has no entry", 
   await openSettings(page, info.project.name.startsWith("mobile"), false);
   await expect(page.getByRole("region", { name: "配置" }).first()).toBeVisible();
   await expect.poll(() => calls).toContain("GET /api/device-links?kind=android");
-  await expect(page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "Android 手机" })).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "配置项" }).getByRole("button", { name: "Android 手机" }),
+  ).toHaveCount(0);
 });

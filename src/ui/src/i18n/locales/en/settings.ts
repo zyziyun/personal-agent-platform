@@ -20,16 +20,19 @@ export const settings: typeof zh = {
     catalogUnavailable: "The model list isn't available right now, so saving is turned off. Please try again later.",
     savedModelUnusable: "The saved model is no longer available. Pick a valid model, then save.",
     harness: "Executor",
-    harnessClaudeHint: "Claude Code handles both dispatching from the main chat and running tasks. Tasks started on Codex keep their history when continued.",
+    harnessClaudeHint:
+      "Claude Code handles both dispatching from the main chat and running tasks. Tasks started on Codex keep their history when continued.",
     harnessCodexHint: "Codex handles both dispatching from the main chat and running tasks.",
     model: "Model",
     modelUnavailable: (model: string) => `${model} (unavailable)`,
     modelDefault: " (default)",
     modelHint: "All new messages use this model.",
-    textOnlyHint: "This model only accepts text, so image attachments will be rejected. Switch back to a ChatGPT model if you need images.",
+    textOnlyHint:
+      "This model only accepts text, so image attachments will be rejected. Switch back to a ChatGPT model if you need images.",
     effort: "Reasoning effort",
     effortAuto: "Auto",
-    effortAutoHintWithDefault: (label: string) => `Auto: chosen for each task by how hard it is; when that is unclear, the model's default (${label}).`,
+    effortAutoHintWithDefault: (label: string) =>
+      `Auto: chosen for each task by how hard it is; when that is unclear, the model's default (${label}).`,
     effortAutoHint: "Auto: chosen for each task by how hard it is; when that is unclear, the model's default.",
     efforts: {
       minimal: "Minimal",
@@ -46,7 +49,8 @@ export const settings: typeof zh = {
   },
   soul: {
     title: "Assistant persona",
-    intro: "Define the assistant's identity, tone and way of working. Once saved, it becomes the system instruction for the next task plan, start or follow-up.",
+    intro:
+      "Define the assistant's identity, tone and way of working. Once saved, it becomes the system instruction for the next task plan, start or follow-up.",
     contentLabel: "SOUL.md content",
     size: (bytes: string) => `${bytes} / 65,536 bytes · Leave empty to clear your custom persona`,
     loadFailed: "Couldn't load",
@@ -61,7 +65,8 @@ export const settings: typeof zh = {
   },
   recall: {
     title: "Task recall",
-    intro: "When dispatching, the most relevant past tasks are recalled automatically, and the dispatcher can search by keyword if needed. Old tasks you reference by hand are used to measure whether recall finds them.",
+    intro:
+      "When dispatching, the most relevant past tasks are recalled automatically, and the dispatcher can search by keyword if needed. Old tasks you reference by hand are used to measure whether recall finds them.",
     range: "Time range",
     lastDays: (d: number) => `Last ${d} days`,
     loadFailed: "Couldn't load",
@@ -77,7 +82,8 @@ export const settings: typeof zh = {
     chosen: "Related tasks chosen",
     chosenValue: (n: number, fromRecall: number) => `${n}, ${fromRecall} found by recall`,
     labelled: "Old tasks referenced by hand",
-    labelledValue: (n: number, cap: number, rate: string, mrr: string) => `${n} · ${rate} ranked in the top ${cap} · MRR ${mrr}`,
+    labelledValue: (n: number, cap: number, rate: string, mrr: string) =>
+      `${n} · ${rate} ranked in the top ${cap} · MRR ${mrr}`,
     none: "None yet",
     cap: "Recall limit per dispatch",
     capValue: (n: number) => `${n} task${n === 1 ? "" : "s"}`,
@@ -86,7 +92,8 @@ export const settings: typeof zh = {
   },
   invite: {
     title: "Invite codes",
-    intro: "People use an invite code on the sign-in page to register a regular account; each code registers one account. Add the requester's email as a note to keep track of who used which.",
+    intro:
+      "People use an invite code on the sign-in page to register a regular account; each code registers one account. Add the requester's email as a note to keep track of who used which.",
     usedBy: (who: string, day: string) => `Used by ${who} · ${day}`,
     deletedAccount: "a deleted account",
     revoked: (day: string) => `Revoked · ${day}`,
@@ -109,7 +116,8 @@ export const settings: typeof zh = {
   security: {
     title: "Email and password",
     intro: "Changing your password takes a code we email you.",
-    bindIntro: "This account has no email yet. The code goes to the email you enter; changing the password adds it to your account, and you can log in with it too.",
+    bindIntro:
+      "This account has no email yet. The code goes to the email you enter; changing the password adds it to your account, and you can log in with it too.",
     email: "Email",
     bound: (email: string) => `Email: ${email}`,
     code: "Verification code",

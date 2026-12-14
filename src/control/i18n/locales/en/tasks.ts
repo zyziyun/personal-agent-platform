@@ -13,21 +13,28 @@ export const tasks: typeof zh = {
     idOtherTask: "This message ID already belongs to another task",
     relatedMissing: "The related task doesn't exist",
     notFound: "Task not found",
-    stopSupplement: "The addition has already been sent, or whether it arrived still needs checking. To stop the work, stop the original task.",
-    archiveOnlyUnknown: "Only a task whose result needs checking can be archived; stop a task that is still in progress",
+    stopSupplement:
+      "The addition has already been sent, or whether it arrived still needs checking. To stop the work, stop the original task.",
+    archiveOnlyUnknown:
+      "Only a task whose result needs checking can be archived; stop a task that is still in progress",
     retryOnlyUnplanned: "Only a task whose assignment failed before it ran can be retried",
-    planningFailed: (reason: string) => `Assigning the task failed for now; nothing has run yet. Retry the assignment. (The dispatcher's answer was unusable: ${reason})`,
+    planningFailed: (reason: string) =>
+      `Assigning the task failed for now; nothing has run yet. Retry the assignment. (The dispatcher's answer was unusable: ${reason})`,
     planningFailedGeneric: "Assigning the task failed",
     runFailed: "The task failed to run",
-    steeringAfterRestart: "Whether the addition sent before the restart arrived can't be confirmed. Check the task's result; it won't be sent again automatically.",
+    steeringAfterRestart:
+      "Whether the addition sent before the restart arrived can't be confirmed. Check the task's result; it won't be sent again automatically.",
     supplementDependency: "A result this addition depends on didn't succeed. Check it before continuing.",
-    supplementNeedsBrowser: "This addition needs the browser, which isn't back yet. The original task can carry on; restore the browser and send the addition again.",
+    supplementNeedsBrowser:
+      "This addition needs the browser, which isn't back yet. The original task can carry on; restore the browser and send the addition again.",
     supplementRejected: (message: string) => `The addition wasn't accepted: ${message}`,
     supplementUnknown: "Whether the addition arrived needs checking; it won't be sent again automatically.",
-    dependencyFailed: "A task this one depends on didn't finish successfully. Check its result and send a related follow-up; this won't continue automatically.",
+    dependencyFailed:
+      "A task this one depends on didn't finish successfully. Check its result and send a related follow-up; this won't continue automatically.",
   },
   quota: {
-    exceeded: (at: string, hours: number) => `You've used today's free usage, so service is paused. It comes back ${at} (in about ${hours} ${hours === 1 ? "hour" : "hours"}).`,
+    exceeded: (at: string, hours: number) =>
+      `You've used today's free usage, so service is paused. It comes back ${at} (in about ${hours} ${hours === 1 ? "hour" : "hours"}).`,
   },
   notes: {
     archived: "The result was never checked; you archived it.",
@@ -48,9 +55,11 @@ export const tasks: typeof zh = {
     dependencyMessage: (title: string) => `Carries on once "${title}" is done.`,
     browser: "Waiting for the browser",
     files: "Waiting on files",
-    busyMessage: (title: string | null, browser: boolean) => `${title === null ? "Another task" : `"${title}"`} is using ${browser ? "the shared browser" : "the same files or shared environment"}; this carries on automatically when it's done.`,
+    busyMessage: (title: string | null, browser: boolean) =>
+      `${title === null ? "Another task" : `"${title}"`} is using ${browser ? "the shared browser" : "the same files or shared environment"}; this carries on automatically when it's done.`,
     slot: "Waiting for a free slot",
-    slotMessage: (n: number) => `${plural(n, "task is", "tasks are")} already running; this starts automatically when a slot frees up.`,
+    slotMessage: (n: number) =>
+      `${plural(n, "task is", "tasks are")} already running; this starts automatically when a slot frees up.`,
     appending: "Adding to the task",
     appendingMessage: "Handing the addition to the original task.",
     starting: "Starting soon",
@@ -95,26 +104,36 @@ export const tasks: typeof zh = {
     stillRunning: "The last run hasn't finished yet; try again once it has",
     emptyTitle: "title must not be empty",
     emptyInstruction: "instruction must not be empty: say what each run does",
-    builtinFeed: (title: string) => `"${title}" is the built-in daily feed; change it with the feed settings (feed_update), not here`,
-    limitReached: (active: number, max: number) => `No scheduled task created: ${plural(active, "scheduled task is", "scheduled tasks are")} already active (the limit is ${max}). Pause or delete the ones you don't need on the Scheduled tasks page first.`,
-    limitRestart: (active: number, max: number) => `${plural(active, "scheduled task is", "scheduled tasks are")} already active (the limit is ${max}), so this ended one can't start again. Pause or delete the ones you don't need first.`,
-    created: (title: string, rule: string, timezone: string, next: string) => `Created the scheduled task "${title}": ${rule} (${timezone} time), next run ${next}.`,
+    builtinFeed: (title: string) =>
+      `"${title}" is the built-in daily feed; change it with the feed settings (feed_update), not here`,
+    limitReached: (active: number, max: number) =>
+      `No scheduled task created: ${plural(active, "scheduled task is", "scheduled tasks are")} already active (the limit is ${max}). Pause or delete the ones you don't need on the Scheduled tasks page first.`,
+    limitRestart: (active: number, max: number) =>
+      `${plural(active, "scheduled task is", "scheduled tasks are")} already active (the limit is ${max}), so this ended one can't start again. Pause or delete the ones you don't need first.`,
+    created: (title: string, rule: string, timezone: string, next: string) =>
+      `Created the scheduled task "${title}": ${rule} (${timezone} time), next run ${next}.`,
     eachRun: (instruction: string) => `Each run will: ${instruction}`,
     manageHint: "You can pause it, run it now or delete it on the Scheduled tasks page, or just tell me.",
-    createdRunningNow: (rule: string, next: string) => `Created a scheduled task (${rule}, next ${next}); running it once now.`,
-    updated: (title: string, rule: string, timezone: string, when: string) => `Updated the scheduled task "${title}": ${rule} (${timezone} time). ${when}`,
+    createdRunningNow: (rule: string, next: string) =>
+      `Created a scheduled task (${rule}, next ${next}); running it once now.`,
+    updated: (title: string, rule: string, timezone: string, when: string) =>
+      `Updated the scheduled task "${title}": ${rule} (${timezone} time). ${when}`,
     updatedPaused: "It's paused for now; once resumed it runs at the new times.",
     updatedDone: "It has no next run.",
     updatedNext: (next: string) => `Next run ${next}.`,
     notUpdated: (error: string) => `The scheduled task wasn't changed: ${error}`,
     missing: "Couldn't find this scheduled task; it may have been deleted.",
-    builtinClosed: (title: string) => `"${title}" is a built-in scheduled task, so I turned it off for you. Tell me when you want it back, or turn it on again on the Scheduled tasks page.`,
+    builtinClosed: (title: string) =>
+      `"${title}" is a built-in scheduled task, so I turned it off for you. Tell me when you want it back, or turn it on again on the Scheduled tasks page.`,
     cancelled: (title: string) => `Cancelled the scheduled task "${title}"; it won't run again.`,
-    paused: (title: string) => `Paused the scheduled task "${title}". Tell me when you need it, or resume it on the Scheduled tasks page.`,
-    noNextRun: (title: string) => `The scheduled task "${title}" has no next run left (its time or end date has passed), so it wasn't resumed.`,
+    paused: (title: string) =>
+      `Paused the scheduled task "${title}". Tell me when you need it, or resume it on the Scheduled tasks page.`,
+    noNextRun: (title: string) =>
+      `The scheduled task "${title}" has no next run left (its time or end date has passed), so it wasn't resumed.`,
     resumed: (title: string, next: string) => `Resumed the scheduled task "${title}"; next run ${next}.`,
     runDescription: (rule: string) => `An automatic run of a scheduled task (${rule}).`,
-    conditional: "Before each run its condition is checked in your sandbox; it runs (and uses the model) only when the condition is met.",
+    conditional:
+      "Before each run its condition is checked in your sandbox; it runs (and uses the model) only when the condition is met.",
     invalid: {
       notObject: "schedule must be an object",
       kind: (kinds: string) => `schedule.kind must be one of ${kinds}`,
@@ -137,11 +156,12 @@ export const tasks: typeof zh = {
     },
     rule: {
       once: (date: string, at: string) => `${date}, ${at} (once)`,
-      dates: (shown: string[], more: boolean, total: number) => `${shown.join(", ")}${more ? " and more" : ""} (${total === 1 ? "once" : `${total} times`})`,
+      dates: (shown: string[], more: boolean, total: number) =>
+        `${shown.join(", ")}${more ? " and more" : ""} (${total === 1 ? "once" : `${total} times`})`,
       daily: (times: string[]) => `Every day at ${times.join(", ")}`,
       weekly: (days: string[], times: string[]) => `Every ${days.join(", ")} at ${times.join(", ")}`,
       monthly: (day: number, times: string[]) => `Monthly on day ${day} at ${times.join(", ")}`,
-      hours: (n: number) => n === 1 ? "Every hour" : `Every ${n} hours`,
+      hours: (n: number) => (n === 1 ? "Every hour" : `Every ${n} hours`),
       minutes: (n: number) => `Every ${n} minutes`,
       maxRuns: (n: number) => `, ${plural(n, "run", "runs")}`,
       until: (date: string) => `, until ${date}`,

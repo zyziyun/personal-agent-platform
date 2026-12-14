@@ -59,7 +59,8 @@ export function splitChoiceBlocks(source: string): ChoicePart[] {
  * (```ask_user with {"question": "...", "options": [...]}). The task card asks it;
  * in the conversation it reads as the question it is, not as raw JSON.
  */
-export type AskPart = { kind: "text"; text: string } | { kind: "ask"; question: string; options: string[] | null; form: FormSpec | null };
+export type AskPart =
+  { kind: "text"; text: string } | { kind: "ask"; question: string; options: string[] | null; form: FormSpec | null };
 
 const ASK_FENCE = /^```ask_user[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
 
@@ -68,12 +69,17 @@ export function splitAskBlocks(source: string): AskPart[] {
   let last = 0;
   for (const match of source.matchAll(ASK_FENCE)) {
     let value: { question?: unknown; options?: unknown; fields?: unknown; title?: unknown; submit?: unknown };
-    try { value = JSON.parse(match[1]!) as typeof value; } catch { continue; }
+    try {
+      value = JSON.parse(match[1]!) as typeof value;
+    } catch {
+      continue;
+    }
     const question = typeof value.question === "string" ? value.question.trim() : "";
     if (!question) continue;
     const options = Array.isArray(value.options) ? parseChoices(JSON.stringify(value.options)) : null;
     if (match.index! > last) parts.push({ kind: "text", text: source.slice(last, match.index) });
-    const form = value.fields !== undefined ? parseForm({ title: value.title, fields: value.fields, submit: value.submit }) : null;
+    const form =
+      value.fields !== undefined ? parseForm({ title: value.title, fields: value.fields, submit: value.submit }) : null;
     parts.push({ kind: "ask", question, options: form ? null : options, form });
     last = match.index! + match[0].length;
   }
@@ -92,7 +98,11 @@ export function splitFormBlocks(source: string): FormPart[] {
   let last = 0;
   for (const match of source.matchAll(FORM_FENCE)) {
     let spec: FormSpec | null = null;
-    try { spec = parseForm(JSON.parse(match[1]!)); } catch { spec = null; }
+    try {
+      spec = parseForm(JSON.parse(match[1]!));
+    } catch {
+      spec = null;
+    }
     if (!spec) continue;
     if (match.index! > last) parts.push({ kind: "text", text: source.slice(last, match.index) });
     parts.push({ kind: "form", spec });

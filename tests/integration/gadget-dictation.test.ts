@@ -11,15 +11,26 @@ let h: TestHarness;
 const TOKEN = "gadget-test-token-0123456789";
 const BRIDGE_TOKEN = "b".repeat(64);
 const dictate = (text: unknown, token = TOKEN) =>
-  h.request("/api/gadget/dictation", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  h.request("/api/gadget/dictation", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
 
 const POLISHED = "<text>明天下午三点开会，记得带电脑。</text>";
-const model = { fail: false, reply: POLISHED, hang: 0, requests: [] as Array<{ headers: http.IncomingHttpHeaders; body: any }> };
+const model = {
+  fail: false,
+  reply: POLISHED,
+  hang: 0,
+  requests: [] as Array<{ headers: http.IncomingHttpHeaders; body: any }>,
+};
 const bridge = { status: 200, url: "", typed: [] as Array<{ auth: string | undefined; text: string }> };
 const kb = { calls: [] as Array<{ auth: string | undefined; body: any }> };
 const servers: http.Server[] = [];
 
-async function listen(handler: (req: http.IncomingMessage, body: any, res: http.ServerResponse) => void): Promise<string> {
+async function listen(
+  handler: (req: http.IncomingMessage, body: any, res: http.ServerResponse) => void,
+): Promise<string> {
   const server = http.createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -40,10 +51,18 @@ beforeAll(async () => {
   fs.writeFileSync(bridgeFile, `KEYBOARD_BRIDGE_TOKEN=${BRIDGE_TOKEN}\n`, { mode: 0o600 });
   const modelUrl = await listen((req, body, res) => {
     model.requests.push({ headers: req.headers, body });
-    if (model.fail) { res.writeHead(529).end(); return; }
+    if (model.fail) {
+      res.writeHead(529).end();
+      return;
+    }
     // A request that never answers (the API's slow tail): the caller gives up on it.
-    if (model.hang > 0) { model.hang -= 1; return; }
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ content: [{ type: "text", text: model.reply }] }));
+    if (model.hang > 0) {
+      model.hang -= 1;
+      return;
+    }
+    res
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify({ content: [{ type: "text", text: model.reply }] }));
   });
   const bridgeUrl = await listen((req, body, res) => {
     bridge.typed.push({ auth: req.headers.authorization, text: body.text });
@@ -51,8 +70,21 @@ beforeAll(async () => {
   });
   const kbUrl = await listen((req, body, res) => {
     kb.calls.push({ auth: req.headers.authorization, body });
-    const rows = { columns: ["name", "n"], rows: [["Ada", 512], ["Bo Lin", 306]], truncated: false };
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(rows) }] } }));
+    const rows = {
+      columns: ["name", "n"],
+      rows: [
+        ["Ada", 512],
+        ["Sam Lin", 306],
+      ],
+      truncated: false,
+    };
+    res.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: { content: [{ type: "text", text: JSON.stringify(rows) }] },
+      }),
+    );
   });
   const kbFile = path.join(dir, "kb.env");
   fs.writeFileSync(kbFile, "KB_MCP_TOKEN=kb-test-token\n", { mode: 0o600 });
@@ -97,7 +129,8 @@ it("types the transcript as heard when the model can't be reached", async () => 
 });
 
 it("enters only the last <text> block, never the model's deliberation", async () => {
-  model.reply = "<text>帮我去淘宝选一个裤子。</text>\n\nWait, I need to correct that: 露露联 e e is likely lululemon.\n\n<text>帮我去 lululemon 选一条直筒裤。</text>";
+  model.reply =
+    "<text>帮我去淘宝选一个裤子。</text>\n\nWait, I need to correct that: 露露联 e e is likely lululemon.\n\n<text>帮我去 lululemon 选一条直筒裤。</text>";
   let res = await dictate("帮我去露露联 e e 选一个裤子那种直筒的裤子");
   expect(await res.json()).toEqual({ text: "帮我去 lululemon 选一条直筒裤。", polished: true });
   // A reply without a <text> block may be all deliberation: type what was heard.
@@ -146,13 +179,18 @@ it("tells the model the knowledge base's names, only for an account the knowledg
 it("gives a slow polish a twin, uses whichever answers first, and gives up on both at six seconds", async () => {
   h.ctx.cfg.keyboardBridge.url = bridge.url;
   model.hang = 1;
-  let before = model.requests.length, started = Date.now();
-  expect(await (await dictate("嗯那个明天下午三点开会呃记得带电脑")).json()).toEqual({ text: "明天下午三点开会，记得带电脑。", polished: true });
+  let before = model.requests.length,
+    started = Date.now();
+  expect(await (await dictate("嗯那个明天下午三点开会呃记得带电脑")).json()).toEqual({
+    text: "明天下午三点开会，记得带电脑。",
+    polished: true,
+  });
   expect(model.requests.length - before).toBe(2);
   expect(Date.now() - started).toBeLessThan(5_500);
 
   model.hang = 2;
-  before = model.requests.length; started = Date.now();
+  before = model.requests.length;
+  started = Date.now();
   expect(await (await dictate("明天开会")).json()).toEqual({ text: "明天开会", polished: false });
   expect(model.requests.length - before).toBe(2);
   expect(Date.now() - started).toBeLessThan(9_000);

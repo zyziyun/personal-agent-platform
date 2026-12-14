@@ -29,9 +29,12 @@ const MAC_OFFLINE =
   "The user's Mac is not connected right now (the app on it is closed, asleep or offline), so its terminal is unavailable. Tell the user, or do the work in the sandbox if it does not need their Mac.";
 
 export const MAC_SHELL_INSTRUCTIONS =
-    "A terminal on the user's own Mac (not the sandbox): read, write and edit files and run bash commands there, with the user's own access. Paths are on the Mac; a relative path starts in this task's shell's working directory (the user's home at first). Each task has its own bash, inside tmux, that keeps its working directory and exported variables between calls.";
+  "A terminal on the user's own Mac (not the sandbox): read, write and edit files and run bash commands there, with the user's own access. Paths are on the Mac; a relative path starts in this task's shell's working directory (the user's home at first). Each task has its own bash, inside tmux, that keeps its working directory and exported variables between calls.";
 
-const PATH_PROP = { type: "string", description: "Path of the file on the Mac (absolute, ~/…, or relative to this task's shell's working directory)" };
+const PATH_PROP = {
+  type: "string",
+  description: "Path of the file on the Mac (absolute, ~/…, or relative to this task's shell's working directory)",
+};
 
 export const MAC_SHELL_TOOLS = [
   {
@@ -53,7 +56,8 @@ export const MAC_SHELL_TOOLS = [
   {
     name: "write",
     title: "Write a file on the Mac",
-    description: "Write a file on the user's Mac: creates it (and its folders) if it does not exist, replaces it if it does. Use it for new files or complete rewrites; use edit to change part of a file.",
+    description:
+      "Write a file on the user's Mac: creates it (and its folders) if it does not exist, replaces it if it does. Use it for new files or complete rewrites; use edit to change part of a file.",
     inputSchema: {
       type: "object",
       properties: { path: PATH_PROP, content: { type: "string", description: "The file's whole new content" } },
@@ -90,13 +94,15 @@ export const MAC_SHELL_TOOLS = [
   {
     name: "bash",
     title: "Run a command on the Mac",
-    description:
-      `Run a bash command on the user's Mac, in this task's own shell (tmux): cd and exported variables carry over to the next call. Returns stdout and stderr together (the last 2000 lines or 50 KB; the rest is kept in a file the reply names). No input can be typed: a command that waits for input (a sudo password, a prompt, an editor) hangs until the timeout. Defaults to ${DEFAULT_COMMAND_S} s, at most ${MAX_COMMAND_S} s; on timeout it is interrupted, so start long jobs in the background (nohup … > log 2>&1 &) and check on them. The user's shell profile is not loaded; Homebrew is on PATH.`,
+    description: `Run a bash command on the user's Mac, in this task's own shell (tmux): cd and exported variables carry over to the next call. Returns stdout and stderr together (the last 2000 lines or 50 KB; the rest is kept in a file the reply names). No input can be typed: a command that waits for input (a sudo password, a prompt, an editor) hangs until the timeout. Defaults to ${DEFAULT_COMMAND_S} s, at most ${MAX_COMMAND_S} s; on timeout it is interrupted, so start long jobs in the background (nohup … > log 2>&1 &) and check on them. The user's shell profile is not loaded; Homebrew is on PATH.`,
     inputSchema: {
       type: "object",
       properties: {
         command: { type: "string", description: "The bash command to run" },
-        timeout: { type: "number", description: `Timeout in seconds (default ${DEFAULT_COMMAND_S}, at most ${MAX_COMMAND_S})` },
+        timeout: {
+          type: "number",
+          description: `Timeout in seconds (default ${DEFAULT_COMMAND_S}, at most ${MAX_COMMAND_S})`,
+        },
       },
       required: ["command"],
     },
@@ -106,8 +112,7 @@ export const MAC_SHELL_TOOLS = [
 
 /** Whether the account's Mac terminal can be used: no Mac linked, the Mac away, its app too old to have one, or the Mac's answer. */
 export type MacShellStatus =
-  | { state: "unlinked" | "offline" | "outdated" }
-  | { state: "ready"; enabled: boolean; tmux: boolean };
+  { state: "unlinked" | "offline" | "outdated" } | { state: "ready"; enabled: boolean; tmux: boolean };
 
 export const MAC_SHELL_POLICY =
   "pa_mac_native's read, write, edit and bash are a terminal on the user's own Mac, not the sandbox: use it only when the work is about that Mac or its files, or the user asked for it; everything else stays in the sandbox workspace. If a call says the Mac is offline or its terminal is off, tell the user in one sentence and do not keep retrying. Each task has its own bash on the Mac that keeps its working directory between calls. " +
@@ -143,10 +148,19 @@ export class MacShellGateway {
 
   /** The terminal's half of a tools/list or tools/call (MacNativeGateway answers the handshake). */
   async answer(message: unknown, username: string, headers: http.IncomingHttpHeaders): Promise<unknown> {
-    const { method, id, params } = (message ?? {}) as { method?: string; id?: unknown; params?: { arguments?: { timeout?: unknown } } };
+    const { method, id, params } = (message ?? {}) as {
+      method?: string;
+      id?: unknown;
+      params?: { arguments?: { timeout?: unknown } };
+    };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: MAC_SHELL_TOOLS } };
-    if (method !== "tools/call") return { jsonrpc: "2.0", id, error: { code: -32601, message: `${method} is not supported` } };
-    const failed = (why: string) => ({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: why }], isError: true } });
+    if (method !== "tools/call")
+      return { jsonrpc: "2.0", id, error: { code: -32601, message: `${method} is not supported` } };
+    const failed = (why: string) => ({
+      jsonrpc: "2.0",
+      id,
+      result: { content: [{ type: "text", text: why }], isError: true },
+    });
     const userId = this.#userIdOf(username) ?? "";
     const tunnel = this.#links.hasLink(userId) ? this.#links.tunnelFor(userId) : null;
     if (!tunnel) return failed(MAC_OFFLINE);
@@ -160,16 +174,22 @@ export class MacShellGateway {
     } catch (err) {
       this.#log.warn("mac shell call failed", { error: err instanceof Error ? err.message : String(err) });
       // Unknown, not failed: a command may have run on the Mac even though no answer came back.
-      return failed(this.#links.tunnelFor(userId)
-        ? "The Mac's terminal did not answer (the Mac app may need an update, or the connection dropped). Whether the call took effect is unknown: check before running it again."
-        : `${MAC_OFFLINE} Whether the last call took effect is unknown: check before running it again.`);
+      return failed(
+        this.#links.tunnelFor(userId)
+          ? "The Mac's terminal did not answer (the Mac app may need an update, or the connection dropped). Whether the call took effect is unknown: check before running it again."
+          : `${MAC_OFFLINE} Whether the last call took effect is unknown: check before running it again.`,
+      );
     }
   }
 
   /** One JSON-RPC request to the Mac's terminal, which keeps no MCP session. */
   async #rpc(tunnel: Tunnel, message: unknown, session: string, timeoutMs: number): Promise<unknown> {
     const reply = await tunnel.request("POST", "/shell/mcp", {
-      headers: { "content-type": "application/json", accept: "application/json", ...(session ? { [SHELL_SESSION_HEADER]: session } : {}) },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...(session ? { [SHELL_SESSION_HEADER]: session } : {}),
+      },
       body: Buffer.from(JSON.stringify(message)),
       timeoutMs,
     });

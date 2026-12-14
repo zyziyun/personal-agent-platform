@@ -18,7 +18,12 @@ function solidPng(width: number, height: number): Buffer {
   header.set([8, 2, 0, 0, 0], 8);
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x6a)]);
   const pixels = zlib.deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", pixels),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 const PATH = "/home/gem/workspace/tasks/task-1/辅食表.png";
@@ -26,40 +31,98 @@ const PATH = "/home/gem/workspace/tasks/task-1/辅食表.png";
 async function open(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockConsole(page, { conversations: [] });
-  const task = { id: "task-1", revision: 1, title: "辅食表", text: "做一张辅食表", conversationId: "child-1", status: "completed", result: `做好了：\n\n![辅食表](${PATH})`, error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
-  await page.route("**/api/documents/image**", (r) => r.fulfill({ contentType: "image/png", body: solidPng(600, 1400) }));
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "辅食表",
+    text: "做一张辅食表",
+    conversationId: "child-1",
+    status: "completed",
+    result: `做好了：\n\n![辅食表](${PATH})`,
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
+  await page.route("**/api/documents/image**", (r) =>
+    r.fulfill({ contentType: "image/png", body: solidPng(600, 1400) }),
+  );
   await page.goto("/");
   await page.locator(".bubble img.inline-media").click();
   const image = page.getByTestId("file-preview-image");
   await expect(image).toBeVisible();
   // Measured once the preview has settled (it slides in).
   let last = "";
-  await expect.poll(async () => { const box = JSON.stringify(await image.boundingBox()); const same = box === last; last = box; return same; }, { intervals: [100] }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await image.boundingBox());
+        const same = box === last;
+        last = box;
+        return same;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
   return image;
 }
 
 /** Touch pointers on the picture, as a finger would send them (Playwright has no multi-touch). */
-async function touch(page: Page, type: "pointerdown" | "pointermove" | "pointerup", points: Array<[id: number, x: number, y: number]>) {
-  await page.getByTestId("file-preview-image").evaluate((el, { type, points }) => {
-    for (const [pointerId, clientX, clientY] of points) {
-      el.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: "touch", isPrimary: pointerId === 1, clientX, clientY, bubbles: true, cancelable: true }));
-    }
-  }, { type, points });
+async function touch(
+  page: Page,
+  type: "pointerdown" | "pointermove" | "pointerup",
+  points: Array<[id: number, x: number, y: number]>,
+) {
+  await page.getByTestId("file-preview-image").evaluate(
+    (el, { type, points }) => {
+      for (const [pointerId, clientX, clientY] of points) {
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId,
+            pointerType: "touch",
+            isPrimary: pointerId === 1,
+            clientX,
+            clientY,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    },
+    { type, points },
+  );
 }
 
 const zoom = async (page: Page) => Number(await page.getByTestId("file-preview-image").getAttribute("data-zoom"));
 
-test("two fingers zoom the picture around them, one finger moves it, a double tap fits it again", async ({ page }, info) => {
+test("two fingers zoom the picture around them, one finger moves it, a double tap fits it again", async ({
+  page,
+}, info) => {
   const image = await open(page);
   const box = (await image.boundingBox())!;
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
   // The picture takes its own gestures; the page never zooms.
   expect(await image.evaluate((el) => getComputedStyle(el).touchAction)).toBe("none");
 
-  await touch(page, "pointerdown", [[1, cx - 20, cy], [2, cx + 20, cy]]);
-  await touch(page, "pointermove", [[1, cx - 60, cy], [2, cx + 60, cy]]);
-  await touch(page, "pointerup", [[1, cx - 60, cy], [2, cx + 60, cy]]);
+  await touch(page, "pointerdown", [
+    [1, cx - 20, cy],
+    [2, cx + 20, cy],
+  ]);
+  await touch(page, "pointermove", [
+    [1, cx - 60, cy],
+    [2, cx + 60, cy],
+  ]);
+  await touch(page, "pointerup", [
+    [1, cx - 60, cy],
+    [2, cx + 60, cy],
+  ]);
   expect(await zoom(page)).toBeCloseTo(3, 1);
   // The point between the fingers stayed where it was.
   const zoomed = (await image.boundingBox())!;
@@ -79,9 +142,15 @@ test("two fingers zoom the picture around them, one finger moves it, a double ta
   expect(dragged.y).toBeCloseTo(box.y, 0);
 
   // Two quick taps: back to the whole picture; two more: zoomed in where tapped.
-  for (const _ of [0, 1]) { await touch(page, "pointerdown", [[4, cx, cy]]); await touch(page, "pointerup", [[4, cx, cy]]); }
+  for (const _ of [0, 1]) {
+    await touch(page, "pointerdown", [[4, cx, cy]]);
+    await touch(page, "pointerup", [[4, cx, cy]]);
+  }
   expect(await zoom(page)).toBe(1);
-  for (const _ of [0, 1]) { await touch(page, "pointerdown", [[5, cx, cy]]); await touch(page, "pointerup", [[5, cx, cy]]); }
+  for (const _ of [0, 1]) {
+    await touch(page, "pointerdown", [[5, cx, cy]]);
+    await touch(page, "pointerup", [[5, cx, cy]]);
+  }
   expect(await zoom(page)).toBeCloseTo(2.5, 1);
   // Closing and opening again starts from the whole picture.
   await page.keyboard.press("Escape");
@@ -107,7 +176,9 @@ test("on a computer a trackpad pinch (ctrl+wheel) zooms and a double click fits 
   expect(await zoom(page)).toBeCloseTo(2.5, 1);
 });
 
-test("a photo opens on black with quiet bars; a tap hides them, pulling down fades the black and closes it", async ({ page }, info) => {
+test("a photo opens on black with quiet bars; a tap hides them, pulling down fades the black and closes it", async ({
+  page,
+}, info) => {
   const image = await open(page);
   const dialog = page.getByRole("dialog");
   const overlay = page.locator(".file-preview-photo-overlay");
@@ -121,7 +192,8 @@ test("a photo opens on black with quiet bars; a tap hides them, pulling down fad
   await page.screenshot({ path: info.outputPath("photo.png") });
 
   const box = (await image.boundingBox())!;
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
   // One tap hides the bars, another brings them back (after the double-tap window).
   await touch(page, "pointerdown", [[1, cx, cy]]);
   await touch(page, "pointerup", [[1, cx, cy]]);
@@ -163,8 +235,12 @@ test("a photo opens on black with quiet bars; a tap hides them, pulling down fad
 test("zoomed in, a finger moves the photo instead of pulling it away", async ({ page }) => {
   const image = await open(page);
   const box = (await image.boundingBox())!;
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  for (const _ of [0, 1]) { await touch(page, "pointerdown", [[1, cx, cy]]); await touch(page, "pointerup", [[1, cx, cy]]); }
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
+  for (const _ of [0, 1]) {
+    await touch(page, "pointerdown", [[1, cx, cy]]);
+    await touch(page, "pointerup", [[1, cx, cy]]);
+  }
   expect(await zoom(page)).toBeCloseTo(2.5, 1);
   await touch(page, "pointerdown", [[2, cx, cy]]);
   await touch(page, "pointermove", [[2, cx, cy + 300]]);
@@ -173,13 +249,34 @@ test("zoomed in, a finger moves the photo instead of pulling it away", async ({ 
   expect(await zoom(page)).toBeCloseTo(2.5, 1);
 });
 
-test("one picture among several: a sideways swipe, the arrow keys or the side buttons turn to its neighbours", async ({ page }, info) => {
+test("one picture among several: a sideways swipe, the arrow keys or the side buttons turn to its neighbours", async ({
+  page,
+}, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockConsole(page, { conversations: [] });
   const paths = ["一", "二", "三"].map((n) => `/home/gem/workspace/tasks/task-1/${n}.png`);
-  const task = { id: "task-1", revision: 1, title: "三张图", text: "画三张图", conversationId: "child-1", status: "completed", result: paths.map((p, i) => `![图${i + 1}](${p})`).join("\n\n"), error: null, attachments: [], relatedTaskId: null, dependencies: [], approvals: 0, createdAt: 1000, completedAt: Date.now() };
-  await page.route("**/api/main*", (r) => r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }));
-  await page.route("**/api/documents/image**", (r) => r.fulfill({ contentType: "image/png", body: solidPng(600, 400) }));
+  const task = {
+    id: "task-1",
+    revision: 1,
+    title: "三张图",
+    text: "画三张图",
+    conversationId: "child-1",
+    status: "completed",
+    result: paths.map((p, i) => `![图${i + 1}](${p})`).join("\n\n"),
+    error: null,
+    attachments: [],
+    relatedTaskId: null,
+    dependencies: [],
+    approvals: 0,
+    createdAt: 1000,
+    completedAt: Date.now(),
+  };
+  await page.route("**/api/main*", (r) =>
+    r.fulfill({ json: { mode: "tasks", tasks: [task], nextBefore: null, version: "v1" } }),
+  );
+  await page.route("**/api/documents/image**", (r) =>
+    r.fulfill({ contentType: "image/png", body: solidPng(600, 400) }),
+  );
   await page.goto("/");
   await page.locator(".bubble img.inline-media").nth(1).click();
   const image = page.getByTestId("file-preview-image");
@@ -189,7 +286,8 @@ test("one picture among several: a sideways swipe, the arrow keys or the side bu
   await expect(name).toHaveText("二.png");
   await expect(count).toHaveText("2 / 3");
   const box = (await image.boundingBox())!;
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
   const swipe = async (id: number, dx: number) => {
     await touch(page, "pointerdown", [[id, cx, cy]]);
     await touch(page, "pointermove", [[id, cx + dx / 4, cy + 2]]);
@@ -220,14 +318,22 @@ test("one picture among several: a sideways swipe, the arrow keys or the side bu
   await swipe(4, 150);
   await expect(name).toHaveText("二.png");
   // The download follows the picture shown.
-  expect(decodeURIComponent((await page.getByTestId("file-preview-download").getAttribute("href"))!)).toContain("二.png");
+  expect(decodeURIComponent((await page.getByTestId("file-preview-download").getAttribute("href"))!)).toContain(
+    "二.png",
+  );
 
   // Zoomed in, a finger moves the picture and never turns the page.
-  for (const _ of [0, 1]) { await touch(page, "pointerdown", [[5, cx, cy]]); await touch(page, "pointerup", [[5, cx, cy]]); }
+  for (const _ of [0, 1]) {
+    await touch(page, "pointerdown", [[5, cx, cy]]);
+    await touch(page, "pointerup", [[5, cx, cy]]);
+  }
   expect(await zoom(page)).toBeCloseTo(2.5, 1);
   await swipe(6, -150);
   await expect(name).toHaveText("二.png");
-  for (const _ of [0, 1]) { await touch(page, "pointerdown", [[7, cx, cy]]); await touch(page, "pointerup", [[7, cx, cy]]); }
+  for (const _ of [0, 1]) {
+    await touch(page, "pointerdown", [[7, cx, cy]]);
+    await touch(page, "pointerup", [[7, cx, cy]]);
+  }
   expect(await zoom(page)).toBe(1);
 
   // Arrow keys everywhere; with a mouse, a button at each side that is only there when a neighbour is.
@@ -255,7 +361,8 @@ test("a picture on its own has no count and does not move sideways", async ({ pa
   const image = await open(page);
   await expect(page.getByTestId("file-preview-count")).toHaveCount(0);
   const box = (await image.boundingBox())!;
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
   await touch(page, "pointerdown", [[1, cx, cy]]);
   await touch(page, "pointermove", [[1, cx - 100, cy]]);
   expect(Math.round((await image.boundingBox())!.x)).toBe(Math.round(box.x));

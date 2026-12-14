@@ -19,15 +19,29 @@ export function MacPhoneLinks({ onChange }: { onChange?: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setLinks((await api.deviceLinks()).links); }
-    catch (err) { setError(err instanceof Error ? err.message : t.phone.link.loadFailed); }
+    try {
+      setLinks((await api.deviceLinks()).links);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.phone.link.loadFailed);
+    }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
   // The app reports its bridge; a change in the connection shows in the list too.
-  useEffect(() => inApp ? listenDeviceLink((next) => {
-    setNative(next);
-    if (next.state === "online" || next.state === "revoked") { void load(); onChange?.(); }
-  }) : undefined, [inApp, load, onChange]);
+  useEffect(
+    () =>
+      inApp
+        ? listenDeviceLink((next) => {
+            setNative(next);
+            if (next.state === "online" || next.state === "revoked") {
+              void load();
+              onChange?.();
+            }
+          })
+        : undefined,
+    [inApp, load, onChange],
+  );
 
   const thisMac = native?.linkId && links?.some((l) => l.id === native.linkId) ? native.linkId : null;
 
@@ -58,8 +72,13 @@ export function MacPhoneLinks({ onChange }: { onChange?: () => void }) {
   };
 
   const stateText = (l: DeviceLink) => {
-    if (l.id === thisMac && native) return t.phone.link.state[native.state] + (native.detail ? ` · ${native.detail}` : "");
-    return l.online ? t.phone.link.online : l.lastSeenAt ? t.phone.link.lastSeen(day(l.lastSeenAt)) : t.phone.link.neverSeen;
+    if (l.id === thisMac && native)
+      return t.phone.link.state[native.state] + (native.detail ? ` · ${native.detail}` : "");
+    return l.online
+      ? t.phone.link.online
+      : l.lastSeenAt
+        ? t.phone.link.lastSeen(day(l.lastSeenAt))
+        : t.phone.link.neverSeen;
   };
 
   return (
@@ -70,23 +89,44 @@ export function MacPhoneLinks({ onChange }: { onChange?: () => void }) {
       </div>
       {inApp && !thisMac && (
         <div className="invite-new">
-          <button type="button" className="primary" disabled={busy || !native} onClick={() => void link()}>{busy ? t.phone.link.linking : t.phone.link.link}</button>
+          <button type="button" className="primary" disabled={busy || !native} onClick={() => void link()}>
+            {busy ? t.phone.link.linking : t.phone.link.link}
+          </button>
         </div>
       )}
-      {inApp && thisMac && <p className="muted tiny" role="note">{t.phone.link.usbHint}</p>}
-      {inApp && thisMac && <p className="muted tiny" role="note">{t.phone.link.browserHint}</p>}
-      {error && <p className="banner error" role="alert">{error}</p>}
+      {inApp && thisMac && (
+        <p className="muted tiny" role="note">
+          {t.phone.link.usbHint}
+        </p>
+      )}
+      {inApp && thisMac && (
+        <p className="muted tiny" role="note">
+          {t.phone.link.browserHint}
+        </p>
+      )}
+      {error && (
+        <p className="banner error" role="alert">
+          {error}
+        </p>
+      )}
       {links && links.length === 0 && <p className="muted tiny">{t.phone.link.empty}</p>}
       {links && links.length > 0 && (
         <ul className="invite-list">
           {links.map((l) => (
             <li key={l.id}>
               <div className="invite-main">
-                <strong>{l.name || t.phone.link.unnamed}{l.id === thisMac ? ` ${t.phone.link.thisMac}` : ""}</strong>
-                <span className="muted tiny" role="status">{stateText(l)} · {t.phone.link.linkedOn(day(l.createdAt))}</span>
+                <strong>
+                  {l.name || t.phone.link.unnamed}
+                  {l.id === thisMac ? ` ${t.phone.link.thisMac}` : ""}
+                </strong>
+                <span className="muted tiny" role="status">
+                  {stateText(l)} · {t.phone.link.linkedOn(day(l.createdAt))}
+                </span>
               </div>
               <div className="invite-actions">
-                <button type="button" className="link danger-text" onClick={() => void remove(l.id)}>{t.phone.link.remove}</button>
+                <button type="button" className="link danger-text" onClick={() => void remove(l.id)}>
+                  {t.phone.link.remove}
+                </button>
               </div>
             </li>
           ))}

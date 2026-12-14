@@ -5,7 +5,15 @@ import type { Db } from "../db.js";
 import type { Logger } from "../../common/logger.js";
 import { randomId } from "../auth/passwords.js";
 import { t } from "../i18n/index.js";
-import { deleteKbNode, ensureDomains, KB_KINDS, KB_LIMITS, reindexNode, sensitiveReason, type PreparedSource } from "./kernel.js";
+import {
+  deleteKbNode,
+  ensureDomains,
+  KB_KINDS,
+  KB_LIMITS,
+  reindexNode,
+  sensitiveReason,
+  type PreparedSource,
+} from "./kernel.js";
 import { openLibraryDb, tracked } from "./ledger.js";
 
 /**
@@ -16,11 +24,32 @@ import { openLibraryDb, tracked } from "./ledger.js";
  */
 
 export class SharedKbError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
-export interface LibraryRow { id: string; name: string; admin_id: string; created_by: string; created_at: number }
-export interface LibraryPacket { from: string; type: string; task: string | null; target: string | null; title?: string; text: string; reason?: string; evidence: PreparedSource[] }
+export interface LibraryRow {
+  id: string;
+  name: string;
+  admin_id: string;
+  created_by: string;
+  created_at: number;
+}
+export interface LibraryPacket {
+  from: string;
+  type: string;
+  task: string | null;
+  target: string | null;
+  title?: string;
+  text: string;
+  reason?: string;
+  evidence: PreparedSource[];
+}
 
 export const RULES_MAX = 4000;
 const NAME_MAX = 40;
@@ -46,7 +75,10 @@ export class SharedKbs {
   }
 
   usernameOf(id: string): string {
-    return (this.#db.prepare("SELECT username FROM owners WHERE id=?").get(id) as { username: string } | undefined)?.username ?? id;
+    return (
+      (this.#db.prepare("SELECT username FROM owners WHERE id=?").get(id) as { username: string } | undefined)
+        ?.username ?? id
+    );
   }
 
   /** A library's database, opened once. */
@@ -66,8 +98,13 @@ export class SharedKbs {
 
   /** The libraries a person belongs to, by name. */
   librariesOf(userId: string): Array<{ id: string; name: string; admin: boolean }> {
-    return (this.#db.prepare("SELECT l.id, l.name, l.admin_id FROM kb_libraries l JOIN kb_library_members m ON m.library_id=l.id WHERE m.user_id=? ORDER BY l.created_at")
-      .all(userId) as Array<{ id: string; name: string; admin_id: string }>).map((l) => ({ id: l.id, name: l.name, admin: l.admin_id === userId }));
+    return (
+      this.#db
+        .prepare(
+          "SELECT l.id, l.name, l.admin_id FROM kb_libraries l JOIN kb_library_members m ON m.library_id=l.id WHERE m.user_id=? ORDER BY l.created_at",
+        )
+        .all(userId) as Array<{ id: string; name: string; admin_id: string }>
+    ).map((l) => ({ id: l.id, name: l.name, admin: l.admin_id === userId }));
   }
 
   isMember(id: string, userId: string): boolean {
@@ -88,8 +125,11 @@ export class SharedKbs {
   }
 
   members(id: string): Array<{ id: string; username: string; joinedAt: number }> {
-    return (this.#db.prepare("SELECT user_id, joined_at FROM kb_library_members WHERE library_id=? ORDER BY joined_at").all(id) as Array<{ user_id: string; joined_at: number }>)
-      .map((m) => ({ id: m.user_id, username: this.usernameOf(m.user_id), joinedAt: m.joined_at }));
+    return (
+      this.#db
+        .prepare("SELECT user_id, joined_at FROM kb_library_members WHERE library_id=? ORDER BY joined_at")
+        .all(id) as Array<{ user_id: string; joined_at: number }>
+    ).map((m) => ({ id: m.user_id, username: this.usernameOf(m.user_id), joinedAt: m.joined_at }));
   }
 
   #name(value: unknown): string {
@@ -116,8 +156,12 @@ export class SharedKbs {
     db.prepare("INSERT INTO kb_rules (text, by, at) VALUES (?,?,?)").run(text, userId, now);
     this.#db.exec("BEGIN IMMEDIATE");
     try {
-      this.#db.prepare("INSERT INTO kb_libraries (id, name, admin_id, created_by, created_at) VALUES (?,?,?,?,?)").run(id, n, userId, userId, now);
-      this.#db.prepare("INSERT INTO kb_library_members (library_id, user_id, joined_at) VALUES (?,?,?)").run(id, userId, now);
+      this.#db
+        .prepare("INSERT INTO kb_libraries (id, name, admin_id, created_by, created_at) VALUES (?,?,?,?,?)")
+        .run(id, n, userId, userId, now);
+      this.#db
+        .prepare("INSERT INTO kb_library_members (library_id, user_id, joined_at) VALUES (?,?,?)")
+        .run(id, userId, now);
       this.#db.exec("COMMIT");
     } catch (err) {
       this.#db.exec("ROLLBACK");
@@ -135,26 +179,45 @@ export class SharedKbs {
   // ----- rules -----
 
   rules(id: string): { version: number; text: string; by: string; at: number } {
-    const row = this.db(id).prepare("SELECT version, text, by, at FROM kb_rules ORDER BY version DESC LIMIT 1").get() as { version: number; text: string; by: string; at: number } | undefined;
+    const row = this.db(id)
+      .prepare("SELECT version, text, by, at FROM kb_rules ORDER BY version DESC LIMIT 1")
+      .get() as { version: number; text: string; by: string; at: number } | undefined;
     return row ?? { version: 0, text: "", by: "", at: 0 };
   }
 
-  ruleHistory(id: string, userId: string): Array<{ version: number; text: string; by: string; at: number; restoredFrom: number | null }> {
+  ruleHistory(
+    id: string,
+    userId: string,
+  ): Array<{ version: number; text: string; by: string; at: number; restoredFrom: number | null }> {
     this.member(id, userId);
-    return (this.db(id).prepare("SELECT version, text, by, at, restored_from FROM kb_rules ORDER BY version DESC LIMIT 100").all() as Array<{ version: number; text: string; by: string; at: number; restored_from: number | null }>)
-      .map((r) => ({ version: r.version, text: r.text, by: this.usernameOf(r.by), at: r.at, restoredFrom: r.restored_from }));
+    return (
+      this.db(id)
+        .prepare("SELECT version, text, by, at, restored_from FROM kb_rules ORDER BY version DESC LIMIT 100")
+        .all() as Array<{ version: number; text: string; by: string; at: number; restored_from: number | null }>
+    ).map((r) => ({
+      version: r.version,
+      text: r.text,
+      by: this.usernameOf(r.by),
+      at: r.at,
+      restoredFrom: r.restored_from,
+    }));
   }
 
   setRules(id: string, userId: string, text: unknown, restoredFrom: number | null = null): number {
     this.member(id, userId);
     const value = this.#rulesText(text);
     if (value === this.rules(id).text) return this.rules(id).version;
-    return Number(this.db(id).prepare("INSERT INTO kb_rules (text, by, at, restored_from) VALUES (?,?,?,?)").run(value, userId, Date.now(), restoredFrom).lastInsertRowid);
+    return Number(
+      this.db(id)
+        .prepare("INSERT INTO kb_rules (text, by, at, restored_from) VALUES (?,?,?,?)")
+        .run(value, userId, Date.now(), restoredFrom).lastInsertRowid,
+    );
   }
 
   restoreRules(id: string, userId: string, version: number): number {
     this.member(id, userId);
-    const row = this.db(id).prepare("SELECT text FROM kb_rules WHERE version=?").get(version) as { text: string } | undefined;
+    const row = this.db(id).prepare("SELECT text FROM kb_rules WHERE version=?").get(version) as
+      { text: string } | undefined;
     if (!row) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
     return this.setRules(id, userId, row.text, version);
   }
@@ -167,36 +230,78 @@ export class SharedKbs {
     const inviteId = randomId("kbi");
     const now = Date.now();
     const expiresAt = now + INVITE_DAYS * 86_400_000;
-    this.#db.prepare("INSERT INTO kb_library_invites (id, library_id, token_hash, created_by, created_at, expires_at) VALUES (?,?,?,?,?,?)").run(inviteId, id, hash(token), userId, now, expiresAt);
+    this.#db
+      .prepare(
+        "INSERT INTO kb_library_invites (id, library_id, token_hash, created_by, created_at, expires_at) VALUES (?,?,?,?,?,?)",
+      )
+      .run(inviteId, id, hash(token), userId, now, expiresAt);
     return { id: inviteId, token, expiresAt };
   }
 
-  invites(id: string, userId: string): Array<{ id: string; createdBy: string; createdAt: number; expiresAt: number; uses: number }> {
+  invites(
+    id: string,
+    userId: string,
+  ): Array<{ id: string; createdBy: string; createdAt: number; expiresAt: number; uses: number }> {
     this.member(id, userId);
-    return (this.#db.prepare("SELECT id, created_by, created_at, expires_at, uses FROM kb_library_invites WHERE library_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC")
-      .all(id, Date.now()) as Array<{ id: string; created_by: string; created_at: number; expires_at: number; uses: number }>)
-      .map((i) => ({ id: i.id, createdBy: this.usernameOf(i.created_by), createdAt: i.created_at, expiresAt: i.expires_at, uses: i.uses }));
+    return (
+      this.#db
+        .prepare(
+          "SELECT id, created_by, created_at, expires_at, uses FROM kb_library_invites WHERE library_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC",
+        )
+        .all(id, Date.now()) as Array<{
+        id: string;
+        created_by: string;
+        created_at: number;
+        expires_at: number;
+        uses: number;
+      }>
+    ).map((i) => ({
+      id: i.id,
+      createdBy: this.usernameOf(i.created_by),
+      createdAt: i.created_at,
+      expiresAt: i.expires_at,
+      uses: i.uses,
+    }));
   }
 
   revokeInvite(id: string, userId: string, inviteId: string): void {
     this.member(id, userId);
-    const r = this.#db.prepare("UPDATE kb_library_invites SET revoked_at=? WHERE id=? AND library_id=? AND revoked_at IS NULL").run(Date.now(), inviteId, id);
+    const r = this.#db
+      .prepare("UPDATE kb_library_invites SET revoked_at=? WHERE id=? AND library_id=? AND revoked_at IS NULL")
+      .run(Date.now(), inviteId, id);
     if (!r.changes) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
   }
 
   #invite(token: unknown): { id: string; library_id: string; created_by: string } {
     const value = typeof token === "string" ? token.trim() : "";
-    const row = value ? this.#db.prepare("SELECT id, library_id, created_by FROM kb_library_invites WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?").get(hash(value), Date.now()) as { id: string; library_id: string; created_by: string } | undefined : undefined;
+    const row = value
+      ? (this.#db
+          .prepare(
+            "SELECT id, library_id, created_by FROM kb_library_invites WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?",
+          )
+          .get(hash(value), Date.now()) as { id: string; library_id: string; created_by: string } | undefined)
+      : undefined;
     if (!row) throw new SharedKbError(404, "invite_invalid", t().knowledge.inviteInvalid);
     return row;
   }
 
   /** What an invitation link leads to, for the person who opened it. */
-  previewInvite(token: unknown, userId: string): { library: string; name: string; inviter: string; member: boolean; members: number } {
+  previewInvite(
+    token: unknown,
+    userId: string,
+  ): { library: string; name: string; inviter: string; member: boolean; members: number } {
     const invite = this.#invite(token);
     const lib = this.library(invite.library_id)!;
-    const members = (this.#db.prepare("SELECT count(*) AS n FROM kb_library_members WHERE library_id=?").get(lib.id) as { n: number }).n;
-    return { library: lib.id, name: lib.name, inviter: this.usernameOf(invite.created_by), member: this.isMember(lib.id, userId), members };
+    const members = (
+      this.#db.prepare("SELECT count(*) AS n FROM kb_library_members WHERE library_id=?").get(lib.id) as { n: number }
+    ).n;
+    return {
+      library: lib.id,
+      name: lib.name,
+      inviter: this.usernameOf(invite.created_by),
+      member: this.isMember(lib.id, userId),
+      members,
+    };
   }
 
   join(token: unknown, userId: string): string {
@@ -204,7 +309,9 @@ export class SharedKbs {
     if (this.isMember(invite.library_id, userId)) return invite.library_id;
     this.#db.exec("BEGIN IMMEDIATE");
     try {
-      this.#db.prepare("INSERT INTO kb_library_members (library_id, user_id, joined_at) VALUES (?,?,?)").run(invite.library_id, userId, Date.now());
+      this.#db
+        .prepare("INSERT INTO kb_library_members (library_id, user_id, joined_at) VALUES (?,?,?)")
+        .run(invite.library_id, userId, Date.now());
       this.#db.prepare("UPDATE kb_library_invites SET uses=uses+1 WHERE id=?").run(invite.id);
       this.#db.exec("COMMIT");
     } catch (err) {
@@ -262,15 +369,26 @@ export class SharedKbs {
     if (!this.isMember(id, packet.from)) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
     const db = this.db(id);
     if (packet.task) {
-      const sent = (db.prepare("SELECT count(*) AS n FROM kb_packets WHERE owner_id=? AND task_id=? AND json_extract(payload_json,'$.from')=?").get(id, packet.task, packet.from) as { n: number }).n;
-      if (sent >= PACKETS_PER_TASK) throw new SharedKbError(429, "too_many", `this task already sent ${PACKETS_PER_TASK} items to this library`);
-      const same = db.prepare("SELECT id FROM kb_packets WHERE owner_id=? AND task_id=? AND status='pending' AND type=? AND COALESCE(target,'')=? AND json_extract(payload_json,'$.text')=?")
+      const sent = (
+        db
+          .prepare(
+            "SELECT count(*) AS n FROM kb_packets WHERE owner_id=? AND task_id=? AND json_extract(payload_json,'$.from')=?",
+          )
+          .get(id, packet.task, packet.from) as { n: number }
+      ).n;
+      if (sent >= PACKETS_PER_TASK)
+        throw new SharedKbError(429, "too_many", `this task already sent ${PACKETS_PER_TASK} items to this library`);
+      const same = db
+        .prepare(
+          "SELECT id FROM kb_packets WHERE owner_id=? AND task_id=? AND status='pending' AND type=? AND COALESCE(target,'')=? AND json_extract(payload_json,'$.text')=?",
+        )
         .get(id, packet.task, packet.type, packet.target ?? "", packet.text) as { id: string } | undefined;
       if (same) return same.id;
     }
     const pid = randomId("kbp");
-    db.prepare("INSERT INTO kb_packets (id, owner_id, kind, type, task_id, target, payload_json, created_at) VALUES (?,?,?,?,?,?,?,?)")
-      .run(pid, id, "propose", packet.type, packet.task, packet.target, JSON.stringify(packet), Date.now());
+    db.prepare(
+      "INSERT INTO kb_packets (id, owner_id, kind, type, task_id, target, payload_json, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(pid, id, "propose", packet.type, packet.task, packet.target, JSON.stringify(packet), Date.now());
     this.onPacket?.(id, packet.type !== "add");
     return pid;
   }
@@ -278,7 +396,8 @@ export class SharedKbs {
   /** The library a node belongs to among those a person may read, or null. */
   libraryOfNode(userId: string, nodeId: string): string | null {
     for (const lib of this.librariesOf(userId)) {
-      if (this.db(lib.id).prepare("SELECT 1 FROM kb_nodes WHERE id=? AND owner_id=?").get(nodeId, lib.id)) return lib.id;
+      if (this.db(lib.id).prepare("SELECT 1 FROM kb_nodes WHERE id=? AND owner_id=?").get(nodeId, lib.id))
+        return lib.id;
     }
     return null;
   }
@@ -286,7 +405,9 @@ export class SharedKbs {
   /** The same for a claim: its library and node. */
   libraryOfClaim(userId: string, claimId: string): { library: string; node: string } | null {
     for (const lib of this.librariesOf(userId)) {
-      const row = this.db(lib.id).prepare("SELECT c.node_id FROM kb_claims c JOIN kb_nodes n ON n.id=c.node_id WHERE c.id=? AND n.owner_id=?").get(claimId, lib.id) as { node_id: string } | undefined;
+      const row = this.db(lib.id)
+        .prepare("SELECT c.node_id FROM kb_claims c JOIN kb_nodes n ON n.id=c.node_id WHERE c.id=? AND n.owner_id=?")
+        .get(claimId, lib.id) as { node_id: string } | undefined;
       if (row) return { library: lib.id, node: row.node_id };
     }
     return null;
@@ -304,49 +425,68 @@ export class SharedKbs {
 
   #domain(db: Db, id: string, value: unknown): string {
     const domain = clean(value) || "other";
-    if (!db.prepare("SELECT 1 FROM kb_domains WHERE owner_id=? AND name=?").get(id, domain)) throw new SharedKbError(400, "bad_domain", t().knowledge.badDomain);
+    if (!db.prepare("SELECT 1 FROM kb_domains WHERE owner_id=? AND name=?").get(id, domain))
+      throw new SharedKbError(400, "bad_domain", t().knowledge.badDomain);
     return domain;
   }
 
   #activeNode(db: Db, id: string, nodeId: string): void {
-    if (!db.prepare("SELECT 1 FROM kb_nodes WHERE id=? AND owner_id=? AND status='active'").get(nodeId, id)) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
+    if (!db.prepare("SELECT 1 FROM kb_nodes WHERE id=? AND owner_id=? AND status='active'").get(nodeId, id))
+      throw new SharedKbError(404, "not_found", t().knowledge.notFound);
   }
 
   /** A member's own words, cited as such. */
   #cite(db: Db, id: string, userId: string, item: string, text: string, now: number): void {
     const sid = randomId("kbs");
-    db.prepare("INSERT INTO kb_sources (id, owner_id, task_id, path, url, sha256, excerpt, captured_at, kind, contributor) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run(sid, id, "", null, null, null, text, now, "manual", userId);
+    db.prepare(
+      "INSERT INTO kb_sources (id, owner_id, task_id, path, url, sha256, excerpt, captured_at, kind, contributor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(sid, id, "", null, null, null, text, now, "manual", userId);
     db.prepare("INSERT INTO kb_cites (item_id, source_id) VALUES (?,?)").run(item, sid);
   }
 
   #insertClaim(db: Db, id: string, userId: string, nodeId: string, text: string, now: number): string {
     const cid = randomId("kbc");
-    db.prepare("INSERT INTO kb_claims (id, node_id, text, certainty, volatility, created_at, updated_at) VALUES (?,?,?,?,?,?,?)").run(cid, nodeId, text, "user_said", "stable", now, now);
+    db.prepare(
+      "INSERT INTO kb_claims (id, node_id, text, certainty, volatility, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+    ).run(cid, nodeId, text, "user_said", "stable", now, now);
     this.#cite(db, id, userId, cid, text, now);
     return cid;
   }
 
-  createEntry(id: string, userId: string, input: { title?: unknown; kind?: unknown; domain?: unknown; summary?: unknown; claims?: unknown }): string {
+  createEntry(
+    id: string,
+    userId: string,
+    input: { title?: unknown; kind?: unknown; domain?: unknown; summary?: unknown; claims?: unknown },
+  ): string {
     this.member(id, userId);
     const db = this.db(id);
     const title = this.#text(input.title, KB_LIMITS.title);
     const summary = this.#text(input.summary, KB_LIMITS.summary, false);
     const kind = KB_KINDS.includes(input.kind as never) ? String(input.kind) : "fact";
     const domain = this.#domain(db, id, input.domain);
-    const claims = (Array.isArray(input.claims) ? input.claims : []).map((c) => this.#text(c, KB_LIMITS.claim, false)).filter(Boolean).slice(0, 20);
+    const claims = (Array.isArray(input.claims) ? input.claims : [])
+      .map((c) => this.#text(c, KB_LIMITS.claim, false))
+      .filter(Boolean)
+      .slice(0, 20);
     if (!claims.length && !summary) throw new SharedKbError(400, "bad_request", t().knowledge.needContent);
     const nodeId = randomId("kbn");
     tracked(db, { by: userId, kind: "edit", summary: title }, () => {
       const now = Date.now();
-      db.prepare("INSERT INTO kb_nodes (id, owner_id, kind, domain, title, summary, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)").run(nodeId, id, kind, domain, title, summary, now, now);
+      db.prepare(
+        "INSERT INTO kb_nodes (id, owner_id, kind, domain, title, summary, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(nodeId, id, kind, domain, title, summary, now, now);
       for (const c of claims) this.#insertClaim(db, id, userId, nodeId, c, now);
       reindexNode(db, nodeId);
     });
     return nodeId;
   }
 
-  updateNode(id: string, userId: string, nodeId: string, input: { title?: unknown; summary?: unknown; domain?: unknown; kind?: unknown }): void {
+  updateNode(
+    id: string,
+    userId: string,
+    nodeId: string,
+    input: { title?: unknown; summary?: unknown; domain?: unknown; kind?: unknown },
+  ): void {
     this.member(id, userId);
     const db = this.db(id);
     this.#activeNode(db, id, nodeId);
@@ -356,8 +496,9 @@ export class SharedKbs {
     const kind = input.kind === undefined ? null : KB_KINDS.includes(input.kind as never) ? String(input.kind) : null;
     const current = db.prepare("SELECT title FROM kb_nodes WHERE id=?").get(nodeId) as { title: string };
     tracked(db, { by: userId, kind: "edit", summary: title ?? current.title }, () => {
-      db.prepare("UPDATE kb_nodes SET title=COALESCE(?,title), summary=COALESCE(?,summary), domain=COALESCE(?,domain), kind=COALESCE(?,kind), updated_at=? WHERE id=?")
-        .run(title, summary, domain, kind, Date.now(), nodeId);
+      db.prepare(
+        "UPDATE kb_nodes SET title=COALESCE(?,title), summary=COALESCE(?,summary), domain=COALESCE(?,domain), kind=COALESCE(?,kind), updated_at=? WHERE id=?",
+      ).run(title, summary, domain, kind, Date.now(), nodeId);
       reindexNode(db, nodeId);
     });
   }
@@ -379,7 +520,11 @@ export class SharedKbs {
   }
 
   #claimNode(db: Db, id: string, claimId: string): { node_id: string; title: string } {
-    const row = db.prepare("SELECT c.node_id, n.title FROM kb_claims c JOIN kb_nodes n ON n.id=c.node_id WHERE c.id=? AND n.owner_id=? AND c.status='active'").get(claimId, id) as { node_id: string; title: string } | undefined;
+    const row = db
+      .prepare(
+        "SELECT c.node_id, n.title FROM kb_claims c JOIN kb_nodes n ON n.id=c.node_id WHERE c.id=? AND n.owner_id=? AND c.status='active'",
+      )
+      .get(claimId, id) as { node_id: string; title: string } | undefined;
     if (!row) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
     return row;
   }
@@ -392,7 +537,11 @@ export class SharedKbs {
     const value = this.#text(text, KB_LIMITS.claim);
     tracked(db, { by: userId, kind: "edit", summary: title }, () => {
       const now = Date.now();
-      db.prepare("UPDATE kb_claims SET text=?, certainty='user_said', updated_at=? WHERE id=?").run(value, now, claimId);
+      db.prepare("UPDATE kb_claims SET text=?, certainty='user_said', updated_at=? WHERE id=?").run(
+        value,
+        now,
+        claimId,
+      );
       db.prepare("DELETE FROM kb_cites WHERE item_id=?").run(claimId);
       this.#cite(db, id, userId, claimId, value, now);
       db.prepare("UPDATE kb_nodes SET updated_at=? WHERE id=?").run(now, node_id);
@@ -416,8 +565,12 @@ export class SharedKbs {
   deleteNode(id: string, userId: string, nodeId: string): void {
     this.member(id, userId);
     const db = this.db(id);
-    const title = (db.prepare("SELECT title FROM kb_nodes WHERE id=? AND owner_id=?").get(nodeId, id) as { title: string } | undefined)?.title;
-    if (!title || !deleteKbNode(db, id, nodeId, userId, { by: userId, kind: "edit", summary: title })) throw new SharedKbError(404, "not_found", t().knowledge.notFound);
+    const title = (
+      db.prepare("SELECT title FROM kb_nodes WHERE id=? AND owner_id=?").get(nodeId, id) as
+        { title: string } | undefined
+    )?.title;
+    if (!title || !deleteKbNode(db, id, nodeId, userId, { by: userId, kind: "edit", summary: title }))
+      throw new SharedKbError(404, "not_found", t().knowledge.notFound);
   }
 
   close(): void {

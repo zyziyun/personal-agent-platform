@@ -4,7 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { openDb, type Db } from "../../src/control/db.js";
 import { Logger } from "../../src/common/logger.js";
-import { normalizeSite, siteCovers, siteOfUrl, startVaultAutofill, Vault, VAULT_MAX_ENTRIES, vaultLogin } from "../../src/control/vault.js";
+import {
+  normalizeSite,
+  siteCovers,
+  siteOfUrl,
+  startVaultAutofill,
+  Vault,
+  VAULT_MAX_ENTRIES,
+  vaultLogin,
+} from "../../src/control/vault.js";
 import type { AppContext } from "../../src/control/context.js";
 import type { TabRecord } from "../../src/control/browser/tabs.js";
 
@@ -53,9 +61,11 @@ describe("password vault", () => {
   it("matches a page to the site an account was saved for, subdomains included, look-alikes not", () => {
     expect(normalizeSite("  Accounts.Google.com ")).toBe("accounts.google.com");
     expect(normalizeSite("https://example.com:8443/path?x=1")).toBe("example.com");
-    for (const bad of ["", "not a host", "exa mple.com/login", "-bad-.com", 5, null]) expect(normalizeSite(bad), String(bad)).toBeNull();
+    for (const bad of ["", "not a host", "exa mple.com/login", "-bad-.com", 5, null])
+      expect(normalizeSite(bad), String(bad)).toBeNull();
     expect(siteOfUrl("https://www.github.com/login")).toBe("www.github.com");
-    for (const url of ["data:text/html,x", "file:///etc/passwd", "about:blank", "nonsense"]) expect(siteOfUrl(url)).toBeNull();
+    for (const url of ["data:text/html,x", "file:///etc/passwd", "about:blank", "nonsense"])
+      expect(siteOfUrl(url)).toBeNull();
     expect(siteCovers("github.com", "github.com")).toBe(true);
     expect(siteCovers("github.com", "gist.github.com")).toBe(true);
     expect(siteCovers("github.com", "evilgithub.com")).toBe(false);
@@ -79,18 +89,29 @@ describe("password vault", () => {
     expect(() => vault.update(entry.id, { password: "x".repeat(1001) })).toThrow("password");
     expect(vault.remove(entry.id)).toBe(true);
     expect(vault.list()).toEqual([]);
-    for (let i = 0; i < VAULT_MAX_ENTRIES; i += 1) vault.create({ site: `s${i}.example.com`, username: "u", password: "p" });
+    for (let i = 0; i < VAULT_MAX_ENTRIES; i += 1)
+      vault.create({ site: `s${i}.example.com`, username: "u", password: "p" });
     expect(() => vault.create({ site: "one-too-many.com", username: "u", password: "p" })).toThrow("at most");
   });
 });
 
 describe("signing in from the vault", () => {
   const tabRecord = (over: Partial<TabRecord> = {}): TabRecord => ({
-    id: "t1", key: "conv_1", title: "任务", url: "https://github.com/login", createdAt: 1, lastUsed: 1, finishedAt: null, holder: "ai", humanSince: null,
-    request: { kind: "login", site: "github.com", reason: "需要登录 github.com", at: 100 }, ...over,
+    id: "t1",
+    key: "conv_1",
+    title: "任务",
+    url: "https://github.com/login",
+    createdAt: 1,
+    lastUsed: 1,
+    finishedAt: null,
+    holder: "ai",
+    humanSince: null,
+    request: { kind: "login", site: "github.com", reason: "需要登录 github.com", at: 100 },
+    ...over,
   });
   function world(tabs: TabRecord[]) {
-    const logins: Array<{ key: string; tab: string; account: { site: string; username: string; password: string } }> = [];
+    const logins: Array<{ key: string; tab: string; account: { site: string; username: string; password: string } }> =
+      [];
     let result = "submitted";
     const ctx = {
       vault,
@@ -104,7 +125,13 @@ describe("signing in from the vault", () => {
         },
       },
     } as unknown as AppContext;
-    return { ctx, logins, answer: (r: string) => { result = r; } };
+    return {
+      ctx,
+      logins,
+      answer: (r: string) => {
+        result = r;
+      },
+    };
   }
 
   it("types a saved account only into the site it was saved for, and says nothing about it", async () => {
@@ -113,20 +140,33 @@ describe("signing in from the vault", () => {
     const { ctx, logins } = world([]);
     const out = await vaultLogin(ctx, tabRecord(), { entryId: github.id });
     expect(out).toEqual({ ok: true, result: "submitted" });
-    expect(logins).toEqual([{ key: "conv_1", tab: "t1", account: { site: "github.com", username: "max", password: SECRET } }]);
+    expect(logins).toEqual([
+      { key: "conv_1", tab: "t1", account: { site: "github.com", username: "max", password: SECRET } },
+    ]);
     expect(vault.get(github.id)?.lastUsedAt).not.toBeNull();
     // An account for another site, a page nobody asked to sign in on, a tab a person holds: nothing is typed.
     expect(await vaultLogin(ctx, tabRecord(), { entryId: other.id })).toMatchObject({ ok: false, error: "no_entry" });
-    expect(await vaultLogin(ctx, tabRecord({ request: { reason: "请帮忙", at: 1 } }), { entryId: github.id })).toMatchObject({ ok: false, error: "no_request" });
-    expect(await vaultLogin(ctx, tabRecord({ holder: "human" }), { entryId: github.id })).toMatchObject({ ok: false, error: "no_request" });
-    expect(await vaultLogin(ctx, tabRecord({ url: "data:text/html,x" }), { entryId: github.id })).toMatchObject({ ok: false, error: "no_request" });
+    expect(
+      await vaultLogin(ctx, tabRecord({ request: { reason: "请帮忙", at: 1 } }), { entryId: github.id }),
+    ).toMatchObject({ ok: false, error: "no_request" });
+    expect(await vaultLogin(ctx, tabRecord({ holder: "human" }), { entryId: github.id })).toMatchObject({
+      ok: false,
+      error: "no_request",
+    });
+    expect(await vaultLogin(ctx, tabRecord({ url: "data:text/html,x" }), { entryId: github.id })).toMatchObject({
+      ok: false,
+      error: "no_request",
+    });
     expect(logins).toHaveLength(1);
   });
 
   it("saves an account typed for a sign-in under the page's site, once, unless told not to", async () => {
     const { ctx, logins } = world([]);
     const page = tabRecord({ url: "https://accounts.example.com/signin" });
-    expect(await vaultLogin(ctx, page, { username: "max@example.com", password: SECRET })).toEqual({ ok: true, result: "submitted" });
+    expect(await vaultLogin(ctx, page, { username: "max@example.com", password: SECRET })).toEqual({
+      ok: true,
+      result: "submitted",
+    });
     expect(vault.list()).toMatchObject([{ site: "accounts.example.com", username: "max@example.com" }]);
     // The same account again updates its password instead of piling up.
     await vaultLogin(ctx, page, { username: "max@example.com", password: "new password" });
@@ -143,7 +183,10 @@ describe("signing in from the vault", () => {
     const tabs = [tabRecord()];
     const { ctx, logins } = world(tabs);
     const auto = startVaultAutofill(ctx, 60_000);
-    const ask = async (at: number) => { tabs[0] = tabRecord({ request: { kind: "login", site: "github.com", reason: "r", at } }); await auto.tick(); };
+    const ask = async (at: number) => {
+      tabs[0] = tabRecord({ request: { kind: "login", site: "github.com", reason: "r", at } });
+      await auto.tick();
+    };
     // While the vault can answer a request, it is not the person's: the console does not ask them.
     const vaults = (tab: TabRecord) => ctx.vaultSigningIn?.(tab) ?? false;
     try {
@@ -164,7 +207,14 @@ describe("signing in from the vault", () => {
       // Two accounts for a site, no account, or a plain request for the person: never automatic.
       vault.create({ site: "github.com", username: "work", password: "x" });
       tabs[0] = tabRecord({ id: "t2", request: { kind: "login", site: "github.com", reason: "r", at: 500 } });
-      tabs.push(tabRecord({ id: "t3", url: "https://unknown.example/login", request: { kind: "login", site: "unknown.example", reason: "r", at: 500 } }), tabRecord({ id: "t4", request: { reason: "验证码", at: 500 } }));
+      tabs.push(
+        tabRecord({
+          id: "t3",
+          url: "https://unknown.example/login",
+          request: { kind: "login", site: "unknown.example", reason: "r", at: 500 },
+        }),
+        tabRecord({ id: "t4", request: { reason: "验证码", at: 500 } }),
+      );
       await auto.tick();
       expect(logins).toHaveLength(3);
       expect(tabs.map(vaults)).toEqual([false, false, false]);
@@ -178,36 +228,83 @@ describe("signing in from the vault", () => {
     vault.create({ site: "github.com", username: "max", password: SECRET });
     const tabs = [tabRecord()];
     const { ctx } = world(tabs);
-    (ctx.tabs as unknown as { login: unknown }).login = async () => ({ status: 409, body: { error: "busy", message: "x" } });
+    (ctx.tabs as unknown as { login: unknown }).login = async () => ({
+      status: 409,
+      body: { error: "busy", message: "x" },
+    });
     const auto = startVaultAutofill(ctx, 60_000);
     try {
       expect(ctx.vaultSigningIn!(tabs[0]!)).toBe(true);
       await auto.tick();
       expect(ctx.vaultSigningIn!(tabs[0]!)).toBe(false);
-    } finally { auto.stop(); }
+    } finally {
+      auto.stop();
+    }
   });
 });
 
 describe("kept sign-in steps", () => {
-  const steps = [{ action: "click" as const, selector: "#open" }, { action: "fill" as const, selector: "#user", value: "{{username}}" }, { action: "fill" as const, selector: "#pw", value: "{{password}}" }];
+  const steps = [
+    { action: "click" as const, selector: "#open" },
+    { action: "fill" as const, selector: "#user", value: "{{username}}" },
+    { action: "fill" as const, selector: "#pw", value: "{{password}}" },
+  ];
   const page = (over: Partial<TabRecord> = {}): TabRecord => ({
-    id: "t1", key: "conv_1", title: "任务", url: "https://www.99ranch.com/en_US", createdAt: 1, lastUsed: 1, finishedAt: null, holder: "ai", humanSince: null,
-    request: { kind: "login", site: "www.99ranch.com", reason: "r", at: 100 }, loginReport: null, ...over,
+    id: "t1",
+    key: "conv_1",
+    title: "任务",
+    url: "https://www.99ranch.com/en_US",
+    createdAt: 1,
+    lastUsed: 1,
+    finishedAt: null,
+    holder: "ai",
+    humanSince: null,
+    request: { kind: "login", site: "www.99ranch.com", reason: "r", at: 100 },
+    loginReport: null,
+    ...over,
   });
 
   it("keeps steps the agent reported working, counts later results against them, and replaces them when new steps work", () => {
     expect(vault.script("www.99ranch.com")).toBeNull();
     vault.noteLogin({ site: "www.99ranch.com", steps, startUrl: "https://www.99ranch.com/en_US", ok: true, note: "" });
-    expect(vault.script("www.99ranch.com")).toMatchObject({ site: "www.99ranch.com", steps, successes: 1, failures: 0 });
-    vault.noteLogin({ site: "www.99ranch.com", steps, startUrl: "https://www.99ranch.com/en_US", ok: false, note: "提交后还停在登录框" });
+    expect(vault.script("www.99ranch.com")).toMatchObject({
+      site: "www.99ranch.com",
+      steps,
+      successes: 1,
+      failures: 0,
+    });
+    vault.noteLogin({
+      site: "www.99ranch.com",
+      steps,
+      startUrl: "https://www.99ranch.com/en_US",
+      ok: false,
+      note: "提交后还停在登录框",
+    });
     vault.noteLogin({ site: "www.99ranch.com", steps, startUrl: "https://www.99ranch.com/en_US", ok: true, note: "" });
     expect(vault.script("www.99ranch.com")).toMatchObject({ successes: 2, failures: 1, lastNote: null });
     // A failure of other steps says nothing about the kept ones; other steps that work replace them.
     const other = [...steps.slice(1)];
-    vault.noteLogin({ site: "www.99ranch.com", steps: other, startUrl: "https://www.99ranch.com/", ok: false, note: "x" });
+    vault.noteLogin({
+      site: "www.99ranch.com",
+      steps: other,
+      startUrl: "https://www.99ranch.com/",
+      ok: false,
+      note: "x",
+    });
     expect(vault.script("www.99ranch.com")?.failures).toBe(1);
-    vault.noteLogin({ site: "www.99ranch.com", steps: other, startUrl: "https://www.99ranch.com/", ok: true, note: "" });
-    expect(vault.script("www.99ranch.com")).toMatchObject({ steps: other, startUrl: "https://www.99ranch.com/", successes: 1, failures: 0 });
+    vault.noteLogin({
+      site: "www.99ranch.com",
+      steps: other,
+      startUrl: "https://www.99ranch.com/",
+      ok: true,
+      note: "",
+    });
+    expect(vault.script("www.99ranch.com")).toMatchObject({
+      steps: other,
+      startUrl: "https://www.99ranch.com/",
+      successes: 1,
+      failures: 0,
+    });
     // Kept per account, and forgettable.
     expect(new Vault(db, dir, "user_2").script("www.99ranch.com")).toBeNull();
     expect(vault.scripts().map((s) => s.site)).toEqual(["www.99ranch.com"]);
@@ -220,30 +317,87 @@ describe("kept sign-in steps", () => {
     vault.noteLogin({ site: "www.99ranch.com", steps, startUrl: "https://www.99ranch.com/en_US", ok: true, note: "" });
     const logins: Array<Record<string, unknown>> = [];
     const tabs: TabRecord[] = [];
-    const ctx = { vault, log: new Logger("error", undefined, false), tasks: { hasRunning: () => true },
-      tabs: { list: async () => tabs, login: async (_k: string, _t: string, account: Record<string, unknown>) => (logins.push(account), { status: 200, body: { result: "submitted" } }) } } as unknown as AppContext;
+    const ctx = {
+      vault,
+      log: new Logger("error", undefined, false),
+      tasks: { hasRunning: () => true },
+      tabs: {
+        list: async () => tabs,
+        login: async (_k: string, _t: string, account: Record<string, unknown>) => (
+          logins.push(account),
+          { status: 200, body: { result: "submitted" } }
+        ),
+      },
+    } as unknown as AppContext;
     await vaultLogin(ctx, page(), { entryId: entry.id });
-    expect(logins[0]).toEqual({ site: "www.99ranch.com", username: "max", password: SECRET, steps, startUrl: "https://www.99ranch.com/en_US" });
-    await vaultLogin(ctx, page({ request: { kind: "login", site: "www.99ranch.com", reason: "r", at: 2, steps: steps.slice(0, 2) } }), { entryId: entry.id });
+    expect(logins[0]).toEqual({
+      site: "www.99ranch.com",
+      username: "max",
+      password: SECRET,
+      steps,
+      startUrl: "https://www.99ranch.com/en_US",
+    });
+    await vaultLogin(
+      ctx,
+      page({ request: { kind: "login", site: "www.99ranch.com", reason: "r", at: 2, steps: steps.slice(0, 2) } }),
+      { entryId: entry.id },
+    );
     expect(logins[1]).toEqual({ site: "www.99ranch.com", username: "max", password: SECRET });
 
     // A report on a tab is learned once.
-    tabs.push(page({ request: null, loginReport: { site: "www.99ranch.com", steps, startUrl: "https://www.99ranch.com/en_US", source: "kept", ok: false, note: "要短信验证码", at: 9 } }));
+    tabs.push(
+      page({
+        request: null,
+        loginReport: {
+          site: "www.99ranch.com",
+          steps,
+          startUrl: "https://www.99ranch.com/en_US",
+          source: "kept",
+          ok: false,
+          note: "要短信验证码",
+          at: 9,
+        },
+      }),
+    );
     const auto = startVaultAutofill(ctx, 60_000);
-    try { await auto.tick(); await auto.tick(); } finally { auto.stop(); }
+    try {
+      await auto.tick();
+      await auto.tick();
+    } finally {
+      auto.stop();
+    }
     expect(vault.script("www.99ranch.com")).toMatchObject({ failures: 1, lastNote: "要短信验证码" });
   });
 });
 
 describe("signing in with Google", () => {
   const tab = (over: Partial<TabRecord> = {}): TabRecord => ({
-    id: "t1", key: "conv_1", title: "任务", url: "https://www.notion.so/login", createdAt: 1, lastUsed: 1, finishedAt: null, holder: "ai", humanSince: null,
-    request: { kind: "login", site: "www.notion.so", reason: "需要登录", at: 100 }, ...over,
+    id: "t1",
+    key: "conv_1",
+    title: "任务",
+    url: "https://www.notion.so/login",
+    createdAt: 1,
+    lastUsed: 1,
+    finishedAt: null,
+    holder: "ai",
+    humanSince: null,
+    request: { kind: "login", site: "www.notion.so", reason: "需要登录", at: 100 },
+    ...over,
   });
   const world = (tabs: TabRecord[] = []) => {
     const logins: unknown[] = [];
-    const ctx = { vault, log: new Logger("error", undefined, false), tasks: { hasRunning: () => true },
-      tabs: { list: async () => tabs, login: async (_k: string, _t: string, account: unknown) => (logins.push(account), { status: 200, body: { result: "google" } }) } } as unknown as AppContext;
+    const ctx = {
+      vault,
+      log: new Logger("error", undefined, false),
+      tasks: { hasRunning: () => true },
+      tabs: {
+        list: async () => tabs,
+        login: async (_k: string, _t: string, account: unknown) => (
+          logins.push(account),
+          { status: 200, body: { result: "google" } }
+        ),
+      },
+    } as unknown as AppContext;
     return { ctx, logins };
   };
 
@@ -252,7 +406,10 @@ describe("signing in with Google", () => {
     expect(entry).toMatchObject({ site: "notion.so", method: "google", username: "" });
     expect(vault.secret(entry.id)).toBeNull();
     expect((db.prepare("SELECT secret FROM vault_entries").get() as { secret: string }).secret).toBe("");
-    expect(vault.update(entry.id, { username: "max@gmail.com" })).toMatchObject({ method: "google", username: "max@gmail.com" });
+    expect(vault.update(entry.id, { username: "max@gmail.com" })).toMatchObject({
+      method: "google",
+      username: "max@gmail.com",
+    });
     expect(() => vault.update(entry.id, { method: "password" })).toThrow("needs a password");
     vault.update(entry.id, { method: "password", password: SECRET });
     expect(vault.secret(entry.id)).toBe(SECRET);
@@ -271,14 +428,20 @@ describe("signing in with Google", () => {
     const figma = tab({ url: "https://www.figma.com/login" });
     await vaultLogin(ctx, figma, { method: "google", username: "" });
     await vaultLogin(ctx, figma, { method: "google", username: "work@gmail.com" });
-    expect(vault.matching("www.figma.com")).toMatchObject([{ site: "www.figma.com", method: "google", username: "work@gmail.com" }]);
+    expect(vault.matching("www.figma.com")).toMatchObject([
+      { site: "www.figma.com", method: "google", username: "work@gmail.com" },
+    ]);
   });
 
   it("answers by itself when a site's only entry is its Google sign-in", async () => {
     vault.create({ site: "notion.so", method: "google", username: "" });
     const { ctx, logins } = world([tab()]);
     const auto = startVaultAutofill(ctx, 60_000);
-    try { await auto.tick(); } finally { auto.stop(); }
+    try {
+      await auto.tick();
+    } finally {
+      auto.stop();
+    }
     expect(logins).toEqual([{ site: "www.notion.so", method: "google", username: "" }]);
   });
 });

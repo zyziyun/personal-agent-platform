@@ -1,4 +1,4 @@
-import type { browser as zh } from '../zh/browser';
+import type { browser as zh } from "../zh/browser";
 
 export const browser: typeof zh = {
   status: {
@@ -27,7 +27,8 @@ export const browser: typeof zh = {
     releasing: "まもなく解放",
   },
   refusal: {
-    blockedPages: (n: number) => `${n} 件のページを安全に保存できなかったため（未送信の入力やダウンロード中の可能性）、ブラウザを解放せずに保持しています`,
+    blockedPages: (n: number) =>
+      `${n} 件のページを安全に保存できなかったため（未送信の入力やダウンロード中の可能性）、ブラウザを解放せずに保持しています`,
     incomplete: "スナップショットが不完全なため、ブラウザを解放せずに保持しています",
     snapshotFailed: "ブラウザの状態を保存できなかったため、ブラウザを解放せずに保持しています",
     stopFailed: "ブラウザを停止できませんでした。ブラウザはまだ起動しています。しばらくしてから再試行してください",
@@ -99,7 +100,8 @@ export const browser: typeof zh = {
     },
     group: (label: string) => `タスクブラウザ：${label}`,
     tabCount: (n: number) => `タブ ${n} 件`,
-    pausedHint: "AI はこのページの操作を一時停止しています。終わったら「完了して AI に返却」をタップすると、今のページから続けます。",
+    pausedHint:
+      "AI はこのページの操作を一時停止しています。終わったら「完了して AI に返却」をタップすると、今のページから続けます。",
     endedHint: "タスクは終了しました。このページを確認したり、操作を続けたりできます。",
     continueHint: "このページで必要な操作を終えたら AI に返却してください。返信しなくてもタスクは自動で続きます。",
     operateLabel: "このページを操作",

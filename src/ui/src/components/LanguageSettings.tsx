@@ -19,12 +19,22 @@ function chooseLocale(next: Locale) {
 
 /** Shared by owner and member configuration pages. */
 export function LanguagePicker() {
-  return <label className="field">
-    <span>{t.settings.language.title}</span>
-    <select aria-label={t.settings.language.title} value={locale} onChange={event => chooseLocale(event.target.value as Locale)}>
-      {Object.entries(LOCALES).map(([id, messages]) => <option key={id} value={id} lang={id}>{messages.settings.language.name}</option>)}
-    </select>
-  </label>;
+  return (
+    <label className="field">
+      <span>{t.settings.language.title}</span>
+      <select
+        aria-label={t.settings.language.title}
+        value={locale}
+        onChange={(event) => chooseLocale(event.target.value as Locale)}
+      >
+        {Object.entries(LOCALES).map(([id, messages]) => (
+          <option key={id} value={id} lang={id}>
+            {messages.settings.language.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /**
@@ -33,27 +43,80 @@ export function LanguagePicker() {
  */
 function QuotaSettings() {
   const [quota, setQuota] = useState<{ percent: number; resetsAt: number } | null | undefined>(undefined);
-  useEffect(() => { void api.quota().then(q => setQuota(q.limited ? q : null), () => setQuota(null)); }, []);
-  return <section className="settings-card" aria-label={t.settings.quota.title}>
-    <div className="settings-section-head"><h3>{t.settings.quota.title}</h3></div>
-    <div className="quota-meter"><progress max={100} value={quota?.percent ?? 0} aria-label={t.settings.quota.title}/>
-      {quota === undefined ? <InlineLoading label={t.common.loading}/> : <strong>{quota ? `${quota.percent}%` : "—"}</strong>}</div>
-    {quota && quota.percent >= 100 && <p className="muted tiny" role="status">{t.settings.quota.exceeded(new Date(quota.resetsAt).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</p>}
-  </section>;
+  useEffect(() => {
+    void api.quota().then(
+      (q) => setQuota(q.limited ? q : null),
+      () => setQuota(null),
+    );
+  }, []);
+  return (
+    <section className="settings-card" aria-label={t.settings.quota.title}>
+      <div className="settings-section-head">
+        <h3>{t.settings.quota.title}</h3>
+      </div>
+      <div className="quota-meter">
+        <progress max={100} value={quota?.percent ?? 0} aria-label={t.settings.quota.title} />
+        {quota === undefined ? (
+          <InlineLoading label={t.common.loading} />
+        ) : (
+          <strong>{quota ? `${quota.percent}%` : "—"}</strong>
+        )}
+      </div>
+      {quota && quota.percent >= 100 && (
+        <p className="muted tiny" role="status">
+          {t.settings.quota.exceeded(
+            new Date(quota.resetsAt).toLocaleString(locale, {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          )}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** Member account controls: this component never requests owner settings. */
-export function MemberSettings({ section, onOpen, onBack, onProfile, onLogout }: { section?: string; onOpen: (section?: string) => void; onBack: () => void; onProfile?: (profile: Profile) => void; onLogout: () => void }) {
+export function MemberSettings({
+  section,
+  onOpen,
+  onBack,
+  onProfile,
+  onLogout,
+}: {
+  section?: string;
+  onOpen: (section?: string) => void;
+  onBack: () => void;
+  onProfile?: (profile: Profile) => void;
+  onLogout: () => void;
+}) {
   const iphone = useIphoneEntry();
   const android = useAndroidEntry();
   const sections: SettingsSection[] = [
-    { id: "profile", title: t.profile.title, page: () => <ProfileSettings onSaved={onProfile}/> },
-    ...(iphone ? [{ id: "iphone", title: t.app.iphone.label, page: () => <IphoneSettings/> }] : []),
-    ...(android ? [{ id: "android", title: t.app.android.label, page: () => <AndroidSettings/> }] : []),
-    { id: "security", title: t.settings.security.title, page: () => <SecuritySettings/> },
-    { id: "account", title: t.support.account, page: () => <AccountPrivacySettings/> },
+    { id: "profile", title: t.profile.title, page: () => <ProfileSettings onSaved={onProfile} /> },
+    ...(iphone ? [{ id: "iphone", title: t.app.iphone.label, page: () => <IphoneSettings /> }] : []),
+    ...(android ? [{ id: "android", title: t.app.android.label, page: () => <AndroidSettings /> }] : []),
+    { id: "security", title: t.settings.security.title, page: () => <SecuritySettings /> },
+    { id: "account", title: t.support.account, page: () => <AccountPrivacySettings /> },
   ];
-  return <SettingsPages sections={sections} section={section} onOpen={onOpen} onBack={onBack} onLogout={onLogout} top={<QuotaSettings/>} switches={<><PushSettings/><LanguageSettings/></>}/>;
+  return (
+    <SettingsPages
+      sections={sections}
+      section={section}
+      onOpen={onOpen}
+      onBack={onBack}
+      onLogout={onLogout}
+      top={<QuotaSettings />}
+      switches={
+        <>
+          <PushSettings />
+          <LanguageSettings />
+        </>
+      }
+    />
+  );
 }
 
 /** The console's language (this browser only): each choice is named in its own language. */

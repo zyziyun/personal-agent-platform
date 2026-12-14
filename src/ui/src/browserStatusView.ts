@@ -90,9 +90,7 @@ export function refusalReason(status: BrowserLifecycleStateView | null): string 
     case "snapshot_blocked":
     case "snapshot_incomplete":
       if (status.lastError) return status.lastError;
-      return count > 0
-        ? t.browser.refusal.blockedPages(count)
-        : t.browser.refusal.incomplete;
+      return count > 0 ? t.browser.refusal.blockedPages(count) : t.browser.refusal.incomplete;
     case "snapshot_failed":
       return t.browser.refusal.snapshotFailed;
     case "stop_failed":

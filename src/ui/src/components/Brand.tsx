@@ -52,7 +52,9 @@ export function LoadingMark({ size = 44 }: { size?: number }) {
   return (
     <svg className="loading-mark" width={size} height={size} viewBox="0 0 40 40" style={style} aria-hidden="true">
       <g className="lm-draw">
-        {STROKES.map(([name, d]) => <path key={name} className={`lm-stroke ${name}`} d={d} pathLength={1} />)}
+        {STROKES.map(([name, d]) => (
+          <path key={name} className={`lm-stroke ${name}`} d={d} pathLength={1} />
+        ))}
         <circle className="lm-stop" cx="20" cy="20" r="2.6" />
       </g>
     </svg>
@@ -80,14 +82,22 @@ export function BootCover({ ready, label, onDone }: { ready: boolean; label: str
   const still = useRef(matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
     if (!ready) return;
-    if (still.current) { done.current(); return; }
+    if (still.current) {
+      done.current();
+      return;
+    }
     // In case the fade's end is never told (a page in the background).
     const timer = window.setTimeout(() => done.current(), 1000);
     return () => clearTimeout(timer);
   }, [ready]);
   return (
-    <div className={`boot boot-loading boot-cover${ready ? " lifting" : ""}`} role="status"
-      onAnimationEnd={(e) => { if (e.target === e.currentTarget && e.animationName === "boot-lift") done.current(); }}>
+    <div
+      className={`boot boot-loading boot-cover${ready ? " lifting" : ""}`}
+      role="status"
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && e.animationName === "boot-lift") done.current();
+      }}
+    >
       <LoadingMark size={56} />
       <span className="boot-label">{label}</span>
     </div>

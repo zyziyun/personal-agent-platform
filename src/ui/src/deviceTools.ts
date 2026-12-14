@@ -32,10 +32,20 @@ export interface NativeTools {
 }
 
 export type ControlState = "off" | "pairing" | "connecting" | "running" | "stopped";
-export type ControlError = "code" | "pairing" | "pairing_port" | "not_paired" | "wireless_debugging" | "no_adb" | "not_shell" | "adb" | "helper";
-export interface PhoneControl { state: ControlState; paired: boolean; error: ControlError | null; wirelessDebugging: boolean }
+export type ControlError =
+  "code" | "pairing" | "pairing_port" | "not_paired" | "wireless_debugging" | "no_adb" | "not_shell" | "adb" | "helper";
+export interface PhoneControl {
+  state: ControlState;
+  paired: boolean;
+  error: ControlError | null;
+  wirelessDebugging: boolean;
+}
 
-export interface SharedPhoto { id: string; video: boolean; thumb: string | null }
+export interface SharedPhoto {
+  id: string;
+  video: boolean;
+  thumb: string | null;
+}
 
 type Message =
   | { type: "status" | "unlink" | "settings" | "photosAdd" | "photosShared" }
@@ -47,8 +57,14 @@ type Message =
 /** Messages are JSON strings. iOS: a reply handler whose promise is the state, as JSON. */
 type WebkitBridge = { postMessage(message: string): Promise<string> };
 /** Android: a web message listener that answers with a message repeating the `seq` it was sent with. */
-type AndroidBridge = { postMessage(message: string): void; addEventListener(type: "message", listener: (event: MessageEvent<string>) => void): void };
-type ToolsWindow = Window & { webkit?: { messageHandlers?: { paDeviceTools?: WebkitBridge } }; paDeviceTools?: AndroidBridge };
+type AndroidBridge = {
+  postMessage(message: string): void;
+  addEventListener(type: "message", listener: (event: MessageEvent<string>) => void): void;
+};
+type ToolsWindow = Window & {
+  webkit?: { messageHandlers?: { paDeviceTools?: WebkitBridge } };
+  paDeviceTools?: AndroidBridge;
+};
 export type DeviceApp = "ios" | "android";
 
 /** Which phone app this console runs in, if any. */
@@ -61,8 +77,10 @@ export function deviceToolsApp(): DeviceApp | null {
 /** Whether a version like "0.1.5" is `min` or later. */
 export function appAtLeast(version: string | undefined, min: string): boolean {
   if (!version) return false;
-  const a = version.split(".").map(Number), b = min.split(".").map(Number);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  const a = version.split(".").map(Number),
+    b = min.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
   return true;
 }
 
@@ -86,7 +104,9 @@ function androidAsk(app: AndroidBridge, message: Message): Promise<NativeTools> 
   }
   return new Promise((resolve, reject) => {
     const seq = ++androidSeq;
-    androidWaiting.set(seq, ({ error, ...state }) => error ? reject(new Error(error)) : resolve(state as NativeTools));
+    androidWaiting.set(seq, ({ error, ...state }) =>
+      error ? reject(new Error(error)) : resolve(state as NativeTools),
+    );
     app.postMessage(JSON.stringify({ ...message, seq }));
   });
 }

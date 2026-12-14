@@ -9,7 +9,10 @@ import { t } from "../i18n/index.js";
 import type { ResourceSandbox } from "./resources.js";
 
 export type ConditionLanguage = "bash" | "python" | "node";
-export interface ScheduleCondition { language: ConditionLanguage; code: string }
+export interface ScheduleCondition {
+  language: ConditionLanguage;
+  code: string;
+}
 export type ConditionResult = "fired" | "skipped" | "error";
 /** How the last check went, as the schedules page shows it. */
 export interface ConditionCheck {
@@ -59,18 +62,37 @@ export function validateCondition(raw: unknown): { condition: ScheduleCondition 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: invalid.conditionNotObject };
   const r = raw as Record<string, unknown>;
   const language = r.language as ConditionLanguage;
-  if (!CONDITION_LANGUAGES.includes(language)) return { error: invalid.conditionLanguage(CONDITION_LANGUAGES.join("/")) };
+  if (!CONDITION_LANGUAGES.includes(language))
+    return { error: invalid.conditionLanguage(CONDITION_LANGUAGES.join("/")) };
   const code = typeof r.code === "string" ? r.code.trim() : "";
-  if (!code || code.length > MAX_CONDITION_CODE || code.includes("\0")) return { error: invalid.conditionCode(MAX_CONDITION_CODE) };
+  if (!code || code.length > MAX_CONDITION_CODE || code.includes("\0"))
+    return { error: invalid.conditionCode(MAX_CONDITION_CODE) };
   return { condition: { language, code } };
 }
 
 /** Run one check in the sandbox. Never throws: a sandbox that cannot run it is an error result. */
-export async function checkCondition(sandbox: ResourceSandbox, condition: ScheduleCondition, workdir: string, now: () => number = Date.now): Promise<ConditionCheck & { fullOutput: string }> {
+export async function checkCondition(
+  sandbox: ResourceSandbox,
+  condition: ScheduleCondition,
+  workdir: string,
+  now: () => number = Date.now,
+): Promise<ConditionCheck & { fullOutput: string }> {
   let res: { code: number; stdout: string };
   try {
-    res = await sandbox.execInSandbox(["bash", "-c", RUNNER, "pa-condition", condition.language, String(CONDITION_TIMEOUT_SECONDS), String(MAX_CONDITION_OUTPUT), workdir, condition.code],
-      { timeoutMs: (CONDITION_TIMEOUT_SECONDS + 30) * 1000 });
+    res = await sandbox.execInSandbox(
+      [
+        "bash",
+        "-c",
+        RUNNER,
+        "pa-condition",
+        condition.language,
+        String(CONDITION_TIMEOUT_SECONDS),
+        String(MAX_CONDITION_OUTPUT),
+        workdir,
+        condition.code,
+      ],
+      { timeoutMs: (CONDITION_TIMEOUT_SECONDS + 30) * 1000 },
+    );
   } catch {
     return { at: now(), result: "error", error: "unavailable", fullOutput: "" };
   }

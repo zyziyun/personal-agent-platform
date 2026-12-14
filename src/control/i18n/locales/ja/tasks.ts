@@ -13,18 +13,23 @@ export const tasks: typeof zh = {
     stopSupplement: "補足は送信済みか、届いたかどうかの確認待ちです。実行を止めるには元のタスクを停止してください。",
     archiveOnlyUnknown: "アーカイブできるのは結果の確認待ちのタスクだけです。実行中のタスクは停止してください",
     retryOnlyUnplanned: "再試行できるのは、まだ実行されていない振り分け失敗のタスクだけです",
-    planningFailed: (reason: string) => `タスクの振り分けに一時的に失敗したため、まだ実行していません。振り分けを再試行してください。（振り分け結果を使えませんでした：${reason}）`,
+    planningFailed: (reason: string) =>
+      `タスクの振り分けに一時的に失敗したため、まだ実行していません。振り分けを再試行してください。（振り分け結果を使えませんでした：${reason}）`,
     planningFailedGeneric: "タスクの振り分けに失敗しました",
     runFailed: "実行に失敗しました",
-    steeringAfterRestart: "再起動前の補足が届いたかどうか確認できません。タスクの結果を確認してください。自動では再送しません。",
+    steeringAfterRestart:
+      "再起動前の補足が届いたかどうか確認できません。タスクの結果を確認してください。自動では再送しません。",
     supplementDependency: "補足に必要な前のタスクの結果がまだ成功していません。確認してから続けてください。",
-    supplementNeedsBrowser: "この補足にはブラウザが必要ですが、ブラウザがまだ復元されていません。元のタスクは続けられます。ブラウザを復元してから、もう一度補足してください。",
+    supplementNeedsBrowser:
+      "この補足にはブラウザが必要ですが、ブラウザがまだ復元されていません。元のタスクは続けられます。ブラウザを復元してから、もう一度補足してください。",
     supplementRejected: (message: string) => `補足は受け付けられませんでした：${message}`,
     supplementUnknown: "補足が届いたかどうかの確認待ちです。自動では再送しません。",
-    dependencyFailed: "前のタスクが正常に完了しませんでした。結果を確認してから関連タスクで補足してください。自動では続行しません。",
+    dependencyFailed:
+      "前のタスクが正常に完了しませんでした。結果を確認してから関連タスクで補足してください。自動では続行しません。",
   },
   quota: {
-    exceeded: (at: string, hours: number) => `本日の無料利用枠を使い切ったため、サービスを一時停止しています。${at}（約 ${hours} 時間後）に再開します。`,
+    exceeded: (at: string, hours: number) =>
+      `本日の無料利用枠を使い切ったため、サービスを一時停止しています。${at}（約 ${hours} 時間後）に再開します。`,
   },
   notes: {
     archived: "結果は確認されないまま、あなたがアーカイブしました。",
@@ -45,7 +50,8 @@ export const tasks: typeof zh = {
     dependencyMessage: (title: string) => `「${title}」が完了してから続けます。`,
     browser: "ブラウザを待っています",
     files: "ファイル操作を待っています",
-    busyMessage: (title: string | null, browser: boolean) => `${title === null ? "別のタスク" : `「${title}」`}が${browser ? "共有ブラウザ" : "同じファイル範囲か共有の実行環境"}を使用中です。終わりしだい自動的に続けます。`,
+    busyMessage: (title: string | null, browser: boolean) =>
+      `${title === null ? "別のタスク" : `「${title}」`}が${browser ? "共有ブラウザ" : "同じファイル範囲か共有の実行環境"}を使用中です。終わりしだい自動的に続けます。`,
     slot: "実行枠の空きを待っています",
     slotMessage: (n: number) => `すでに ${n} 件のタスクが実行中です。枠が空きしだい自動的に始めます。`,
     appending: "追加しています",
@@ -92,30 +98,41 @@ export const tasks: typeof zh = {
     stillRunning: "前回の実行がまだ終わっていません。終わってから再試行してください",
     emptyTitle: "title を空にはできません",
     emptyInstruction: "instruction を空にはできません。毎回の実行で行うことを書いてください",
-    builtinFeed: (title: string) => `「${title}」は組み込みのデイリーフィードです。ここでは変更できないため、フィードの設定（feed_update）で変更してください`,
-    limitReached: (active: number, max: number) => `定期タスクを作成しませんでした：有効な定期タスクがすでに ${active} 件あります（上限 ${max} 件）。先に「定期タスク」ページで不要なものを一時停止するか削除してください。`,
-    limitRestart: (active: number, max: number) => `有効な定期タスクがすでに ${active} 件あるため（上限 ${max} 件）、終了したこのタスクは再開できません。先に不要なものを一時停止するか削除してください。`,
-    created: (title: string, rule: string, timezone: string, next: string) => `定期タスク「${title}」を作成しました：${rule}（${timezone} の時刻）。次回の実行は ${next} です。`,
+    builtinFeed: (title: string) =>
+      `「${title}」は組み込みのデイリーフィードです。ここでは変更できないため、フィードの設定（feed_update）で変更してください`,
+    limitReached: (active: number, max: number) =>
+      `定期タスクを作成しませんでした：有効な定期タスクがすでに ${active} 件あります（上限 ${max} 件）。先に「定期タスク」ページで不要なものを一時停止するか削除してください。`,
+    limitRestart: (active: number, max: number) =>
+      `有効な定期タスクがすでに ${active} 件あるため（上限 ${max} 件）、終了したこのタスクは再開できません。先に不要なものを一時停止するか削除してください。`,
+    created: (title: string, rule: string, timezone: string, next: string) =>
+      `定期タスク「${title}」を作成しました：${rule}（${timezone} の時刻）。次回の実行は ${next} です。`,
     eachRun: (instruction: string) => `毎回行うこと：${instruction}`,
     manageHint: "「定期タスク」ページで一時停止・今すぐ実行・削除ができます。私に直接伝えてもかまいません。",
-    createdRunningNow: (rule: string, next: string) => `定期タスクを作成しました（${rule}、次回 ${next}）。まず今すぐ 1 回実行します。`,
-    updated: (title: string, rule: string, timezone: string, when: string) => `定期タスク「${title}」を更新しました：${rule}（${timezone} の時刻）。${when}`,
+    createdRunningNow: (rule: string, next: string) =>
+      `定期タスクを作成しました（${rule}、次回 ${next}）。まず今すぐ 1 回実行します。`,
+    updated: (title: string, rule: string, timezone: string, when: string) =>
+      `定期タスク「${title}」を更新しました：${rule}（${timezone} の時刻）。${when}`,
     updatedPaused: "現在は一時停止中です。再開すると新しい時刻で実行します。",
     updatedDone: "次回の実行はもうありません。",
     updatedNext: (next: string) => `次回の実行は ${next} です。`,
     notUpdated: (error: string) => `定期タスクを変更しませんでした：${error}`,
     missing: "この定期タスクが見つかりません。すでに削除された可能性があります。",
-    builtinClosed: (title: string) => `「${title}」は組み込みの定期タスクのため、オフにしました。戻したいときは私に伝えるか、「定期タスク」ページでオンにしてください。`,
+    builtinClosed: (title: string) =>
+      `「${title}」は組み込みの定期タスクのため、オフにしました。戻したいときは私に伝えるか、「定期タスク」ページでオンにしてください。`,
     cancelled: (title: string) => `定期タスク「${title}」を取り消しました。今後は実行されません。`,
-    paused: (title: string) => `定期タスク「${title}」を一時停止しました。必要なときは私に伝えるか、「定期タスク」ページで再開してください。`,
-    noNextRun: (title: string) => `定期タスク「${title}」には次回の実行がもうないため（時刻か終了日が過ぎています）、再開しませんでした。`,
+    paused: (title: string) =>
+      `定期タスク「${title}」を一時停止しました。必要なときは私に伝えるか、「定期タスク」ページで再開してください。`,
+    noNextRun: (title: string) =>
+      `定期タスク「${title}」には次回の実行がもうないため（時刻か終了日が過ぎています）、再開しませんでした。`,
     resumed: (title: string, next: string) => `定期タスク「${title}」を再開しました。次回の実行は ${next} です。`,
     runDescription: (rule: string) => `定期タスク（${rule}）の自動実行です。`,
-    conditional: "毎回、時刻になるとまずサンドボックスで条件を確認し、満たしたときだけ実行します（モデルを使うのはそのときだけです）。",
+    conditional:
+      "毎回、時刻になるとまずサンドボックスで条件を確認し、満たしたときだけ実行します（モデルを使うのはそのときだけです）。",
     invalid: {
       notObject: "schedule はオブジェクトにしてください",
       kind: (kinds: string) => `schedule.kind は ${kinds} のいずれかにしてください`,
-      everyMinutes: (min: number, max: number) => `schedule.everyMinutes は ${min} から ${max} までの整数にしてください`,
+      everyMinutes: (min: number, max: number) =>
+        `schedule.everyMinutes は ${min} から ${max} までの整数にしてください`,
       dates: (max: number) => `schedule.dates は 1 から ${max} 個の "YYYY-MM-DD HH:MM" にしてください`,
       badDate: (value: string) => `schedule.dates の「${value}」は有効な "YYYY-MM-DD HH:MM" ではありません`,
       times: (max: number) => `schedule.times は 1 から ${max} 個の HH:MM（24 時間表記）にしてください`,
@@ -135,7 +152,8 @@ export const tasks: typeof zh = {
     /** A rule in words: "毎日 08:00", "毎週月・水曜日 09:30", "2 時間ごと", "10月8日 09:00、10月15日 14:30（計 2 回）". */
     rule: {
       once: (date: string, at: string) => `${date} ${at}（1 回のみ）`,
-      dates: (shown: string[], more: boolean, total: number) => `${shown.join("、")}${more ? " など" : ""}（計 ${total} 回）`,
+      dates: (shown: string[], more: boolean, total: number) =>
+        `${shown.join("、")}${more ? " など" : ""}（計 ${total} 回）`,
       daily: (times: string[]) => `毎日 ${times.join("、")}`,
       weekly: (days: string[], times: string[]) => `毎週${days.join("・")}曜日 ${times.join("、")}`,
       monthly: (day: number, times: string[]) => `毎月 ${day} 日 ${times.join("、")}`,

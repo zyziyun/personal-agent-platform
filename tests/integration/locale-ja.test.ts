@@ -2,8 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { login, startHarness, type TestHarness } from "../helpers/harness.js";
 
 let h: TestHarness;
-beforeAll(async () => { h = await startHarness(); });
-afterAll(async () => { await h.shutdown(); });
+beforeAll(async () => {
+  h = await startHarness();
+});
+afterAll(async () => {
+  await h.shutdown();
+});
 
 describe("a Japanese console over real HTTP", () => {
   it("is refused in Japanese when signed out, from the console's language or the browser's", async () => {
@@ -16,7 +20,9 @@ describe("a Japanese console over real HTTP", () => {
   });
 
   it("follows the console's language over the browser's", async () => {
-    const ja = await h.request("/api/schedules", { headers: { "x-pa-locale": "ja", "accept-language": "zh-CN,zh;q=0.9" } });
+    const ja = await h.request("/api/schedules", {
+      headers: { "x-pa-locale": "ja", "accept-language": "zh-CN,zh;q=0.9" },
+    });
     expect(await ja.json()).toMatchObject({ message: "先にログインしてください" });
     const en = await h.request("/api/schedules", { headers: { "x-pa-locale": "en", "accept-language": "ja-JP" } });
     expect(await en.json()).toMatchObject({ message: "Please log in first" });
@@ -26,7 +32,15 @@ describe("a Japanese console over real HTTP", () => {
     const { cookie } = await login(h);
     const res = await h.request("/api/schedules", { headers: { cookie, "x-pa-locale": "ja" } });
     expect(res.status).toBe(200);
-    const { schedules } = (await res.json()) as { schedules: Array<{ builtin: string | null; title: string; instruction: string; rule: string; nextRunText: string }> };
+    const { schedules } = (await res.json()) as {
+      schedules: Array<{
+        builtin: string | null;
+        title: string;
+        instruction: string;
+        rule: string;
+        nextRunText: string;
+      }>;
+    };
     const feed = schedules.find((s) => s.builtin === "daily_feed");
     expect(feed).toMatchObject({
       title: "デイリーフィード",

@@ -26,7 +26,15 @@ function place(page: MacBrowserPage): string {
  * pages (and pages nobody claims, such as a sign-in popup) take their input at
  * once; a task's page only once they take it over, as on its card.
  */
-export function MacBrowser({ active, onNotify, onLinkMac }: { active: boolean; onNotify: (message: string, level?: "info" | "error") => void; onLinkMac: () => void }) {
+export function MacBrowser({
+  active,
+  onNotify,
+  onLinkMac,
+}: {
+  active: boolean;
+  onNotify: (message: string, level?: "info" | "error") => void;
+  onLinkMac: () => void;
+}) {
   const [state, setState] = useState<State | null>(null);
   const [pages, setPages] = useState<MacBrowserPage[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -38,7 +46,9 @@ export function MacBrowser({ active, onNotify, onLinkMac }: { active: boolean; o
       const res = await api.macBrowserPages();
       setState(res.state);
       setPages(res.pages);
-      setSelected((current) => (current !== null && res.pages.some((p) => p.id === current) ? current : res.pages[0]?.id ?? null));
+      setSelected((current) =>
+        current !== null && res.pages.some((p) => p.id === current) ? current : (res.pages[0]?.id ?? null),
+      );
     } catch {
       setState((current) => current ?? "offline");
     }
@@ -46,7 +56,9 @@ export function MacBrowser({ active, onNotify, onLinkMac }: { active: boolean; o
   useEffect(() => {
     if (!active) return;
     void refresh();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, POLL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [active, refresh]);
 
@@ -89,35 +101,75 @@ export function MacBrowser({ active, onNotify, onLinkMac }: { active: boolean; o
 
   const current = pages.find((p) => p.id === selected) ?? null;
   const tag = (page: MacBrowserPage) =>
-    page.owner === "you" ? t.userBrowser.mac.yours
-      : page.owner === "none" ? t.userBrowser.mac.other
-        : page.holder === "human" ? t.userBrowser.mac.human
+    page.owner === "you"
+      ? t.userBrowser.mac.yours
+      : page.owner === "none"
+        ? t.userBrowser.mac.other
+        : page.holder === "human"
+          ? t.userBrowser.mac.human
           : t.userBrowser.mac.task(page.task?.title ?? "");
 
   if (state !== "ready") {
     return (
       <div className="mac-browser mac-browser-empty">
         <p>{state === null ? t.userBrowser.mac.loading : t.userBrowser.mac[state]}</p>
-        {state === "unlinked" && <button type="button" className="primary" onClick={onLinkMac}>{t.userBrowser.mac.linkMac}</button>}
+        {state === "unlinked" && (
+          <button type="button" className="primary" onClick={onLinkMac}>
+            {t.userBrowser.mac.linkMac}
+          </button>
+        )}
       </div>
     );
   }
   return (
     <div className="mac-browser">
-      <form className="mac-browser-bar row" onSubmit={(e) => { e.preventDefault(); void open(); }}>
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t.userBrowser.mac.placeholder} aria-label={t.userBrowser.mac.address} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-        <button type="submit" className="primary" disabled={busy || !url.trim()}>{busy ? t.userBrowser.mac.opening : t.userBrowser.mac.open}</button>
+      <form
+        className="mac-browser-bar row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void open();
+        }}
+      >
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder={t.userBrowser.mac.placeholder}
+          aria-label={t.userBrowser.mac.address}
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="primary" disabled={busy || !url.trim()}>
+          {busy ? t.userBrowser.mac.opening : t.userBrowser.mac.open}
+        </button>
       </form>
       {pages.length > 0 && (
         <div className="mac-browser-tabs" role="tablist" aria-label={t.userBrowser.mac.pages}>
           {pages.map((page) => (
             <div key={page.id} className={`mac-browser-tab ${page.id === selected ? "active" : ""} ${page.owner}`}>
-              <button type="button" role="tab" aria-selected={page.id === selected} title={page.url} onClick={() => setSelected(page.id)}>
-                <span className={`mac-browser-tag ${page.owner === "task" && page.holder !== "human" ? "ai" : "you"}`}>{tag(page)}</span>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={page.id === selected}
+                title={page.url}
+                onClick={() => setSelected(page.id)}
+              >
+                <span className={`mac-browser-tag ${page.owner === "task" && page.holder !== "human" ? "ai" : "you"}`}>
+                  {tag(page)}
+                </span>
                 <span className="mac-browser-name">{page.title || place(page)}</span>
               </button>
               {page.owner !== "task" && (
-                <button type="button" className="mac-browser-close" aria-label={t.userBrowser.mac.close(page.title || place(page))} title={t.userBrowser.mac.close(page.title || place(page))} onClick={() => void close(page)}>×</button>
+                <button
+                  type="button"
+                  className="mac-browser-close"
+                  aria-label={t.userBrowser.mac.close(page.title || place(page))}
+                  title={t.userBrowser.mac.close(page.title || place(page))}
+                  onClick={() => void close(page)}
+                >
+                  ×
+                </button>
               )}
             </div>
           ))}
@@ -127,10 +179,31 @@ export function MacBrowser({ active, onNotify, onLinkMac }: { active: boolean; o
         <>
           {current.owner === "task" && (
             <div className="mac-browser-task row">
-              <span className="muted tiny">{current.holder === "human" ? t.userBrowser.task.pausedHint : t.userBrowser.mac.taskWatch(current.task?.title ?? "")}</span>
-              {current.task && (current.holder === "human"
-                ? <button type="button" className="primary tiny" disabled={busy} onClick={() => void control(current, "release")}>{t.userBrowser.task.handBack}</button>
-                : <button type="button" className="ghost tiny" disabled={busy} onClick={() => void control(current, "take")}>{t.userBrowser.task.takeOver}</button>)}
+              <span className="muted tiny">
+                {current.holder === "human"
+                  ? t.userBrowser.task.pausedHint
+                  : t.userBrowser.mac.taskWatch(current.task?.title ?? "")}
+              </span>
+              {current.task &&
+                (current.holder === "human" ? (
+                  <button
+                    type="button"
+                    className="primary tiny"
+                    disabled={busy}
+                    onClick={() => void control(current, "release")}
+                  >
+                    {t.userBrowser.task.handBack}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="ghost tiny"
+                    disabled={busy}
+                    onClick={() => void control(current, "take")}
+                  >
+                    {t.userBrowser.task.takeOver}
+                  </button>
+                ))}
             </div>
           )}
           <div className="mac-browser-screen">

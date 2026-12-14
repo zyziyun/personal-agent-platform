@@ -34,18 +34,64 @@ export const SANDBOX_WORKSPACE_ROOT = "/home/gem/workspace";
 export type WorkspaceFileKind = "image" | "video" | "audio" | "pdf" | "word" | "excel" | "ppt" | "text" | "unsupported";
 
 const KIND_BY_EXTENSION: Record<string, WorkspaceFileKind> = {
-  mp4: "video", m4v: "video", mov: "video", webm: "video",
-  mp3: "audio", m4a: "audio", aac: "audio", wav: "audio", ogg: "audio", oga: "audio", opus: "audio", flac: "audio",
-  png: "image", jpg: "image", jpeg: "image", webp: "image", gif: "image", avif: "image", bmp: "image", svg: "image",
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
+  mp3: "audio",
+  m4a: "audio",
+  aac: "audio",
+  wav: "audio",
+  ogg: "audio",
+  oga: "audio",
+  opus: "audio",
+  flac: "audio",
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  webp: "image",
+  gif: "image",
+  avif: "image",
+  bmp: "image",
+  svg: "image",
   pdf: "pdf",
-  doc: "word", docx: "word", odt: "word", rtf: "word",
-  xls: "excel", xlsx: "excel", ods: "excel",
-  ppt: "ppt", pptx: "ppt", odp: "ppt",
-  txt: "text", md: "text", markdown: "text", log: "text", csv: "text", tsv: "text", json: "text",
-  yml: "text", yaml: "text", toml: "text", ini: "text", conf: "text", xml: "text",
-  html: "text", htm: "text", css: "text",
-  js: "text", mjs: "text", cjs: "text", ts: "text", tsx: "text", jsx: "text",
-  py: "text", sh: "text", sql: "text", diff: "text", patch: "text",
+  doc: "word",
+  docx: "word",
+  odt: "word",
+  rtf: "word",
+  xls: "excel",
+  xlsx: "excel",
+  ods: "excel",
+  ppt: "ppt",
+  pptx: "ppt",
+  odp: "ppt",
+  txt: "text",
+  md: "text",
+  markdown: "text",
+  log: "text",
+  csv: "text",
+  tsv: "text",
+  json: "text",
+  yml: "text",
+  yaml: "text",
+  toml: "text",
+  ini: "text",
+  conf: "text",
+  xml: "text",
+  html: "text",
+  htm: "text",
+  css: "text",
+  js: "text",
+  mjs: "text",
+  cjs: "text",
+  ts: "text",
+  tsx: "text",
+  jsx: "text",
+  py: "text",
+  sh: "text",
+  sql: "text",
+  diff: "text",
+  patch: "text",
 };
 
 export function isWebLink(href: string): boolean {
@@ -67,10 +113,15 @@ export function isSandboxLink(href: string): boolean {
   const host = new URL(href).hostname;
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
     const [a, b] = host.split(".").map(Number);
-    return a === 10 || a === 127 || a === 0 ||
+    return (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
       (a === 172 && b! >= 16 && b! <= 31) ||
-      (a === 192 && b === 168) || (a === 169 && b === 254) ||
-      (a === 100 && b! >= 64 && b! <= 127);
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b! >= 64 && b! <= 127)
+    );
   }
   if (!host.startsWith("[")) return false;
   const ip = host.slice(1, -1).toLowerCase();
@@ -78,7 +129,8 @@ export function isSandboxLink(href: string): boolean {
   // WHATWG normalizes dotted IPv4-mapped IPv6 into two hexadecimal groups.
   const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
   if (!mapped) return false;
-  const first = parseInt(mapped[1]!, 16), last = parseInt(mapped[2]!, 16);
+  const first = parseInt(mapped[1]!, 16),
+    last = parseInt(mapped[2]!, 16);
   return isSandboxLink(`http://${first >> 8}.${first & 255}.${last >> 8}.${last & 255}/`);
 }
 
@@ -175,7 +227,15 @@ export function kindBadge(kind: WorkspaceFileKind): string {
 
 /** Binary kinds with an inline preview (native media or raster pages). */
 export function isPreviewableKind(kind: WorkspaceFileKind): boolean {
-  return kind === "video" || kind === "audio" || kind === "image" || kind === "pdf" || kind === "word" || kind === "excel" || kind === "ppt";
+  return (
+    kind === "video" ||
+    kind === "audio" ||
+    kind === "image" ||
+    kind === "pdf" ||
+    kind === "word" ||
+    kind === "excel" ||
+    kind === "ppt"
+  );
 }
 
 /** File name from a workspace path, for display. */
@@ -188,4 +248,6 @@ export function isMarkdownPath(path: string): boolean {
   return /\.(?:md|markdown)$/i.test(baseName(path));
 }
 
-export function isHtmlPath(path: string): boolean { return /\.html?$/i.test(baseName(path)); }
+export function isHtmlPath(path: string): boolean {
+  return /\.html?$/i.test(baseName(path));
+}

@@ -10,7 +10,17 @@ export type Platform = (typeof PLATFORMS)[number];
  * accepted without a session. `attribution` is the campaign link the browser
  * first arrived by (ATTRIBUTION_KEYS), reported once after signing in.
  */
-export const CLIENT_EVENTS = ["app_open", "page_view", "auth_view", "welcome_card", "file_save", "retry_tap", "boot_timing", "stale_build", "attribution"] as const;
+export const CLIENT_EVENTS = [
+  "app_open",
+  "page_view",
+  "auth_view",
+  "welcome_card",
+  "file_save",
+  "retry_tap",
+  "boot_timing",
+  "stale_build",
+  "attribution",
+] as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[number];
 
 /**
@@ -22,9 +32,26 @@ export const ATTRIBUTION_VALUE = /^[A-Za-z0-9_.-]{1,64}$/;
 
 /** Features the report counts adoption of, in the order the dashboard lists them. */
 export const FEATURES = [
-  "task_typed", "task_scheduled", "task_gadget", "attachment", "photo", "voice_input", "schedule_create",
-  "browser_takeover", "sharepage_publish", "sharepage_create", "sharepage_visit", "shared_kb_create", "shared_kb_invite",
-  "shared_kb_join", "knowledge_use", "image_generate", "image_gif", "file_save", "welcome_card", "push_subscribe",
+  "task_typed",
+  "task_scheduled",
+  "task_gadget",
+  "attachment",
+  "photo",
+  "voice_input",
+  "schedule_create",
+  "browser_takeover",
+  "sharepage_publish",
+  "sharepage_create",
+  "sharepage_visit",
+  "shared_kb_create",
+  "shared_kb_invite",
+  "shared_kb_join",
+  "knowledge_use",
+  "image_generate",
+  "image_gif",
+  "file_save",
+  "welcome_card",
+  "push_subscribe",
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -48,7 +75,14 @@ export type AnalyticsDay = {
 };
 
 /** One account's activity today: when it was last seen, its events and typed (not scheduled) tasks, and the platforms it used. */
-export type ActiveAccount = { username: string | null; role: string | null; lastSeenAt: number; events: number; tasks: number; platforms: string[] };
+export type ActiveAccount = {
+  username: string | null;
+  role: string | null;
+  lastSeenAt: number;
+  events: number;
+  tasks: number;
+  platforms: string[];
+};
 
 /** The headline figures of one period (the range, or the same number of days just before it). */
 export type PeriodTotals = {
@@ -69,7 +103,12 @@ export type PeriodTotals = {
 export type FunnelEntry = { step: FunnelStep; count: number; eligible: number | null };
 
 /** Accounts that signed up in one week (Monday first), and how many came back the next day and within 7 days. */
-export type Cohort = { start: string; size: number; d1: { eligible: number; retained: number }; d7: { eligible: number; retained: number } };
+export type Cohort = {
+  start: string;
+  size: number;
+  d1: { eligible: number; retained: number };
+  d7: { eligible: number; retained: number };
+};
 
 export type FeatureUse = { feature: Feature; count: number; users: number; prevUsers: number };
 
@@ -108,8 +147,14 @@ export type BootPlatform = { platform: string; opens: number; cached: number; ti
  * all null is everything that carried no campaign (typed address, apps, links without utm parameters).
  */
 export type AcquisitionRow = {
-  source: string | null; medium: string | null; campaign: string | null; content: string | null;
-  registerViews: number; signups: number; firstTask: number; firstCompleted: number;
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  content: string | null;
+  registerViews: number;
+  signups: number;
+  firstTask: number;
+  firstCompleted: number;
 };
 
 /** One account in the range: activity, tasks, where it used the console and the model of its latest task. */

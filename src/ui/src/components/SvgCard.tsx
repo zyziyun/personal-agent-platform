@@ -39,7 +39,8 @@ export function svgSize(code: string): { width: number; height: number } {
  */
 function heldSize(code: string): { width: number; height: number } | null {
   const root = /<svg\b[^>]*>/i.exec(code)?.[0] ?? "";
-  const px = (name: string) => new RegExp(`\\s${name}\\s*=\\s*["']?\\s*\\d+(?:\\.\\d+)?(?:px)?\\s*["'\\s/>]`, "i").test(root);
+  const px = (name: string) =>
+    new RegExp(`\\s${name}\\s*=\\s*["']?\\s*\\d+(?:\\.\\d+)?(?:px)?\\s*["'\\s/>]`, "i").test(root);
   return /\sviewBox\s*=/i.test(root) || (px("width") && px("height")) ? svgSize(code) : null;
 }
 
@@ -113,12 +114,16 @@ function SvgViewer({ url, code, onClose }: { url: string; code: string; onClose:
   // Zoomed in, the view starts at the middle of the drawing, not its corner.
   useEffect(() => {
     const el = stage.current;
-    if (zoom && el) el.scrollTo({ left: (el.scrollWidth - el.clientWidth) / 2, top: (el.scrollHeight - el.clientHeight) / 2 });
+    if (zoom && el)
+      el.scrollTo({ left: (el.scrollWidth - el.clientWidth) / 2, top: (el.scrollHeight - el.clientHeight) / 2 });
   }, [zoom]);
   useEffect(() => {
     close.current?.focus();
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.stopPropagation(); onClose(); }
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener("keydown", key, true);
     return () => document.removeEventListener("keydown", key, true);
@@ -128,11 +133,27 @@ function SvgViewer({ url, code, onClose }: { url: string; code: string; onClose:
     <PopupSurface className="image-viewer" role="dialog" aria-modal="true" aria-label={t.cards.svg.viewer}>
       <div className="image-viewer-bar">
         <span className="image-viewer-hint">{zoom ? t.cards.svg.hintZoomed : t.cards.svg.hint}</span>
-        <button type="button" className="ghost" onClick={() => void download(code)}>{t.cards.svg.download}</button>
-        <button type="button" className="ghost" onClick={onClose} ref={close}>{t.cards.svg.close}</button>
+        <button type="button" className="ghost" onClick={() => void download(code)}>
+          {t.cards.svg.download}
+        </button>
+        <button type="button" className="ghost" onClick={onClose} ref={close}>
+          {t.cards.svg.close}
+        </button>
       </div>
-      <div ref={stage} className={`image-viewer-stage${zoom ? " zoomed" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-        <div className="image-viewer-page" style={{ aspectRatio: `${width} / ${height}`, width: zoom ? `max(200%, ${Math.round(width)}px)` : `min(100%, calc((100dvh - 72px) * ${ratio}))` }}>
+      <div
+        ref={stage}
+        className={`image-viewer-stage${zoom ? " zoomed" : ""}`}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        <div
+          className="image-viewer-page"
+          style={{
+            aspectRatio: `${width} / ${height}`,
+            width: zoom ? `max(200%, ${Math.round(width)}px)` : `min(100%, calc((100dvh - 72px) * ${ratio}))`,
+          }}
+        >
           <img src={url} alt={t.cards.svg.largeAlt} onClick={() => setZoom((z) => !z)} />
         </div>
       </div>
@@ -161,23 +182,41 @@ export function SvgCard({ code }: { code: string }) {
   return (
     <figure className={`svg-card${fluid ? " svg-fluid" : ""}`}>
       {broken ? (
-        <pre className="svg-source"><code>{code}</code></pre>
+        <pre className="svg-source">
+          <code>{code}</code>
+        </pre>
       ) : (
         url && (
           <button type="button" className="svg-open" onClick={() => setViewing(true)} aria-label={t.cards.svg.viewer}>
-            <img className="svg-image" src={url} alt={t.cards.svg.alt} {...(size ? { width: Math.round(size.width), height: Math.round(size.height) } : {})} loading="lazy" decoding="async" onError={() => setBroken(true)} />
+            <img
+              className="svg-image"
+              src={url}
+              alt={t.cards.svg.alt}
+              {...(size ? { width: Math.round(size.width), height: Math.round(size.height) } : {})}
+              loading="lazy"
+              decoding="async"
+              onError={() => setBroken(true)}
+            />
           </button>
         )
       )}
       <figcaption className="svg-actions">
-        {broken ? <span className="muted tiny">{t.cards.svg.broken}</span> : (
+        {broken ? (
+          <span className="muted tiny">{t.cards.svg.broken}</span>
+        ) : (
           <>
-            <button type="button" className="ghost tiny" onClick={() => setViewing(true)}>{t.cards.svg.viewLarge}</button>
-            <button type="button" className="ghost tiny" onClick={() => void download(code)}>{t.cards.svg.download}</button>
+            <button type="button" className="ghost tiny" onClick={() => setViewing(true)}>
+              {t.cards.svg.viewLarge}
+            </button>
+            <button type="button" className="ghost tiny" onClick={() => void download(code)}>
+              {t.cards.svg.download}
+            </button>
           </>
         )}
       </figcaption>
-      <PopupPresence>{viewing && url && !broken && <SvgViewer url={url} code={code} onClose={() => setViewing(false)} />}</PopupPresence>
+      <PopupPresence>
+        {viewing && url && !broken && <SvgViewer url={url} code={code} onClose={() => setViewing(false)} />}
+      </PopupPresence>
     </figure>
   );
 }

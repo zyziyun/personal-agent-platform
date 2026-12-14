@@ -36,7 +36,11 @@ function bound(offset: number, picture: number, stage: number): number {
 /** The view kept within the stage (scale limited, no gap at the edges of a zoomed picture). */
 export function clampView(view: View, stage: Size, base: Size): View {
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale));
-  return { scale, x: bound(view.x, base.width * scale, stage.width), y: bound(view.y, base.height * scale, stage.height) };
+  return {
+    scale,
+    x: bound(view.x, base.width * scale, stage.width),
+    y: bound(view.y, base.height * scale, stage.height),
+  };
 }
 
 /** The fitted view. */
@@ -57,15 +61,23 @@ export function zoomAt(view: View, scale: number, px: number, py: number, stage:
  * remote page, the way a pinch-zoomed page scrolls in a phone's browser.
  * Returns the new view and the leftover, in stage pixels.
  */
-export function panBy(view: View, dx: number, dy: number, stage: Size, base: Size): { view: View; rest: { x: number; y: number } } {
+export function panBy(
+  view: View,
+  dx: number,
+  dy: number,
+  stage: Size,
+  base: Size,
+): { view: View; rest: { x: number; y: number } } {
   const next = clampView({ ...view, x: view.x + dx, y: view.y + dy }, stage, base);
   return { view: next, rest: { x: dx - (next.x - view.x), y: dy - (next.y - view.y) } };
 }
 
 /** Where a stage point falls on the remote screen, as fractions of it (outside the picture: null). */
 export function toRemote(view: View, base: Size, px: number, py: number): { x: number; y: number } | null {
-  const width = base.width * view.scale, height = base.height * view.scale;
+  const width = base.width * view.scale,
+    height = base.height * view.scale;
   if (width <= 0 || height <= 0) return null;
-  const x = (px - view.x) / width, y = (py - view.y) / height;
+  const x = (px - view.x) / width,
+    y = (py - view.y) / height;
   return x < 0 || x > 1 || y < 0 || y > 1 ? null : { x, y };
 }

@@ -1,4 +1,4 @@
-import type { app as zh } from '../zh/app';
+import type { app as zh } from "../zh/app";
 export const app: typeof zh = {
   brand: {
     name: "Personal Agent",
@@ -77,10 +77,13 @@ export const app: typeof zh = {
   },
   iphone: {
     label: "iPhone 能力",
-    description: "讓 AI 依你的要求使用這支 iPhone 上的相簿、提醒事項和行事曆。只給目前登入的帳號，Personal Agent App 開著時才能用。",
-    descriptionWeb: "在 iPhone 上的 Personal Agent App 裡打開後，AI 可以依你的要求使用那支 iPhone 的相簿、提醒事項和行事曆。這裡列出你連接過的 iPhone。",
+    description:
+      "讓 AI 依你的要求使用這支 iPhone 上的相簿、提醒事項和行事曆。只給目前登入的帳號，Personal Agent App 開著時才能用。",
+    descriptionWeb:
+      "在 iPhone 上的 Personal Agent App 裡打開後，AI 可以依你的要求使用那支 iPhone 的相簿、提醒事項和行事曆。這裡列出你連接過的 iPhone。",
     browser: "瀏覽器和 App 的資料夾",
-    browserHint: "AI 打開的網頁顯示在 App 裡，你隨時看得到、關得掉；下單、付款這類操作前會先問你。資料夾也在「檔案」App 裡",
+    browserHint:
+      "AI 打開的網頁顯示在 App 裡，你隨時看得到、關得掉；下單、付款這類操作前會先問你。資料夾也在「檔案」App 裡",
     abilities: { photos: "相簿", reminders: "提醒事項", calendar: "行事曆" },
     hints: {
       photos: "尋找照片，把用到的幾張縮小後交給 AI，不會上傳整個相簿",
@@ -95,7 +98,13 @@ export const app: typeof zh = {
       notDetermined: "打開時系統會詢問",
     },
     openSettings: "前往設定開啟",
-    state: { off: "未連接", connecting: "正在連接", online: "已連接", offline: "已中斷，App 回到前景時會重新連接", revoked: "已移除" },
+    state: {
+      off: "未連接",
+      connecting: "正在連接",
+      online: "已連接",
+      offline: "已中斷，App 回到前景時會重新連接",
+      revoked: "已移除",
+    },
     background: "Personal Agent App 退到背景或關閉時，AI 用不到這支 iPhone。",
     separator: "、",
     unnamed: "未命名的 iPhone",
@@ -109,8 +118,10 @@ export const app: typeof zh = {
   },
   android: {
     label: "Android 手機",
-    description: "打開後，AI 可以依你的要求用這支手機上的瀏覽器打開網頁，並在 Personal Agent App 自己的資料夾裡存取檔案。只給目前登入的帳號。",
-    descriptionWeb: "在 Android 手機上的 Personal Agent App 裡打開後，AI 可以依你的要求用那支手機的瀏覽器，並在 App 的資料夾裡存取檔案。這裡列出你連接過的 Android 手機。",
+    description:
+      "打開後，AI 可以依你的要求用這支手機上的瀏覽器打開網頁，並在 Personal Agent App 自己的資料夾裡存取檔案。只給目前登入的帳號。",
+    descriptionWeb:
+      "在 Android 手機上的 Personal Agent App 裡打開後，AI 可以依你的要求用那支手機的瀏覽器，並在 App 的資料夾裡存取檔案。這裡列出你連接過的 Android 手機。",
     toggle: "讓 AI 使用這支手機的瀏覽器和 App 的資料夾",
     hint: "AI 打開的網頁顯示在 App 裡，你隨時看得到、關得掉；下單、付款這類操作前會先問你",
     abilities: { photos: "相簿", calendar: "行事曆" },
@@ -127,16 +138,30 @@ export const app: typeof zh = {
     photoAlt: "分享給 AI 的照片",
     videoAlt: "分享給 AI 的影片",
     filesApp: "App 的資料夾也在手機內建的「檔案」App 裡，名稱是 Personal Agent。",
-    state: { off: "未連接", connecting: "正在連接", online: "已連接", offline: "已中斷，App 回到螢幕上時會重新連接", revoked: "已移除" },
+    state: {
+      off: "未連接",
+      connecting: "正在連接",
+      online: "已連接",
+      offline: "已中斷，App 回到螢幕上時會重新連接",
+      revoked: "已移除",
+    },
     foreground: "Personal Agent App 開在螢幕上時才能用；退到背景或關閉時，AI 用不到這支手機。",
     control: {
       title: "其他 App 和螢幕",
-      description: "配對一次後，AI 可以依你的要求開啟這支手機上的其他 App、看螢幕、點按和輸入，App 退到背景也能用。執行時通知列一直有提示，點「停止」隨時結束；密碼由你自己輸入。需要 Android 11 以上。",
-      steps: "先在「設定 → 關於手機」連點 7 次版本號碼，開啟開發人員選項。點「配對」後會開啟開發人員選項：開啟「無線偵錯」，點「使用配對碼配對裝置」，再在通知裡點「輸入配對碼」，填入六位數字。",
+      description:
+        "配對一次後，AI 可以依你的要求開啟這支手機上的其他 App、看螢幕、點按和輸入，App 退到背景也能用。執行時通知列一直有提示，點「停止」隨時結束；密碼由你自己輸入。需要 Android 11 以上。",
+      steps:
+        "先在「設定 → 關於手機」連點 7 次版本號碼，開啟開發人員選項。點「配對」後會開啟開發人員選項：開啟「無線偵錯」，點「使用配對碼配對裝置」，再在通知裡點「輸入配對碼」，填入六位數字。",
       pair: "配對",
       start: "開始",
       stop: "停止",
-      state: { off: "未配對", pairing: "等你在通知裡填入配對碼", connecting: "正在連線", running: "執行中：AI 可以使用其他 App 和螢幕", stopped: "已停止" },
+      state: {
+        off: "未配對",
+        pairing: "等你在通知裡填入配對碼",
+        connecting: "正在連線",
+        running: "執行中：AI 可以使用其他 App 和螢幕",
+        stopped: "已停止",
+      },
       errors: {
         code: "配對碼是六位數字，請重新填寫",
         pairing: "配對沒有成功：請重新開啟配對對話框，填入新的配對碼",
@@ -165,7 +190,8 @@ export const app: typeof zh = {
   },
   debug: {
     title: "除錯模式",
-    description: "開啟後，主對話裡每條訊息下方多一個「派單日誌」按鈕，可以看到這條訊息是怎樣分配的：主對話時間軸、候選任務、Jev 的判斷、派單器每一輪的提示詞和回答、最終計畫。只在目前瀏覽器生效。",
+    description:
+      "開啟後，主對話裡每條訊息下方多一個「派單日誌」按鈕，可以看到這條訊息是怎樣分配的：主對話時間軸、候選任務、Jev 的判斷、派單器每一輪的提示詞和回答、最終計畫。只在目前瀏覽器生效。",
     on: "已開啟",
     off: "已關閉",
   },
@@ -180,7 +206,8 @@ export const app: typeof zh = {
     noArchived: "沒有已封存的對話。",
     noConversations: "還沒有對話，點選上面的按鈕開始。",
     agentNotReady: "AI 代理未就緒",
-    hostAuthError: (error: string | null) => `主機 Codex 登入異常：${error ?? "未知原因"}。請在 Mac 上重新執行 codex login。`,
+    hostAuthError: (error: string | null) =>
+      `主機 Codex 登入異常：${error ?? "未知原因"}。請在 Mac 上重新執行 codex login。`,
     sandboxNotReady: "沙箱容器未就緒，正在嘗試恢復；工作區功能可能暫不可用。",
     sessionNotReady: (error: string | null) => `AI 代理對話未就緒：${error ?? "正在啟動"}`,
     emptyTitle: "還沒有對話",

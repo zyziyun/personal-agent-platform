@@ -60,13 +60,31 @@ export const HISTORY_LIMITS = { perPage: 5, accountBytes: 200 * 1024 * 1024 };
 
 /** Only these types are labelled; anything else is served as opaque bytes. */
 export const CONTENT_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
-  ".csv": "text/csv; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon",
-  ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf",
-  ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf",
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".pdf": "application/pdf",
 };
 
 /** A page's prompt for its AI answers: `prompts/<name>.md`, published with the page. */
@@ -106,7 +124,8 @@ const API_HEADERS = {
 };
 
 const PAGE_HEADERS = {
-  "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
+  "content-security-policy":
+    "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "x-robots-tag": "noindex",
@@ -116,28 +135,70 @@ const PAGE_HEADERS = {
 };
 
 export class ShareError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
 
 /** `updatedBy` names the collaborator who published the current version (null when the owner did). */
-export interface SharePage { name: string; title: string; url: string; files: number; bytes: number; updatedAt: number; updatedBy: string | null; collaborators: number; tables: TableSummary[]; cover: number | null; restoredFrom: number | null; offlineAt: number | null }
+export interface SharePage {
+  name: string;
+  title: string;
+  url: string;
+  files: number;
+  bytes: number;
+  updatedAt: number;
+  updatedBy: string | null;
+  collaborators: number;
+  tables: TableSummary[];
+  cover: number | null;
+  restoredFrom: number | null;
+  offlineAt: number | null;
+}
 /** `restoredFrom`: the version this one was restored from (its `updatedAt`), null when it was published. */
 /** retiredAt: when a kept version was replaced; the account's history drops the longest replaced first. */
 /** `offlineAt`: when the owner took the page offline (nobody else reaches it until they put it back); null while it is online. */
-interface PageMeta { title: string; files: number; bytes: number; updatedAt: number; updatedBy?: string | null; restoredFrom?: number | null; retiredAt?: number; offlineAt?: number | null }
+interface PageMeta {
+  title: string;
+  files: number;
+  bytes: number;
+  updatedAt: number;
+  updatedBy?: string | null;
+  restoredFrom?: number | null;
+  retiredAt?: number;
+  offlineAt?: number | null;
+}
 /** A version a publish replaced, as the owner sees it in the page's history. */
-export interface PageVersion { at: number; title: string; files: number; bytes: number; updatedBy: string | null; restoredFrom: number | null }
+export interface PageVersion {
+  at: number;
+  title: string;
+  files: number;
+  bytes: number;
+  updatedBy: string | null;
+  restoredFrom: number | null;
+}
 /** A publish: the page's files, and the version they were made from (a collaborator must name it). */
-export interface PublishInput { title?: unknown; files?: unknown; baseUpdatedAt?: unknown; force?: unknown }
-export interface ShareFile { path: string; data: string }
+export interface PublishInput {
+  title?: unknown;
+  files?: unknown;
+  baseUpdatedAt?: unknown;
+  force?: unknown;
+}
+export interface ShareFile {
+  path: string;
+  data: string;
+}
 
 /** What a cover's bytes are, by their signature; anything else is not a cover. */
 export function coverType(data: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
   if (data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
-  if (data.length > 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
-  if (data.length > 12 && data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  if (data.length > 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return "image/png";
+  if (data.length > 12 && data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP")
+    return "image/webp";
   return null;
 }
 
@@ -174,7 +235,8 @@ export class ShareStore {
   #retired = 0;
 
   constructor(opts: {
-    cfg: Config; port: number;
+    cfg: Config;
+    port: number;
     usernameOf: (userId: string) => string | null;
     userIdOf: (username: string) => string | null;
     data?: SharepageData;
@@ -255,28 +317,51 @@ export class ShareStore {
     }
     const tables = this.data?.overview(userId) ?? new Map<string, TableSummary[]>();
     const collaborators = this.data?.collaboratorCounts(userId) ?? new Map<string, number>();
-    return names.flatMap((name) => {
-      const meta = this.#meta(userId, name);
-      return meta ? [this.#page(userId, name, meta, tables.get(name) ?? [], collaborators.get(name) ?? 0)] : [];
-    }).sort((a, b) => b.updatedAt - a.updatedAt);
+    return names
+      .flatMap((name) => {
+        const meta = this.#meta(userId, name);
+        return meta ? [this.#page(userId, name, meta, tables.get(name) ?? [], collaborators.get(name) ?? 0)] : [];
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   #page(userId: string, name: string, meta: PageMeta, tables: TableSummary[], collaborators: number): SharePage {
-    return { name, url: this.pageUrl(userId, name), title: meta.title, files: meta.files, bytes: meta.bytes, updatedAt: meta.updatedAt,
-      updatedBy: meta.updatedBy ?? null, collaborators, tables, cover: this.#coverAt(userId, name), restoredFrom: meta.restoredFrom ?? null, offlineAt: meta.offlineAt ?? null };
+    return {
+      name,
+      url: this.pageUrl(userId, name),
+      title: meta.title,
+      files: meta.files,
+      bytes: meta.bytes,
+      updatedAt: meta.updatedAt,
+      updatedBy: meta.updatedBy ?? null,
+      collaborators,
+      tables,
+      cover: this.#coverAt(userId, name),
+      restoredFrom: meta.restoredFrom ?? null,
+      offlineAt: meta.offlineAt ?? null,
+    };
   }
 
   /** One page as `list` shows it, or null. */
   page(userId: string, name: string): SharePage | null {
     const meta = SHARE_NAME.test(name) ? this.#meta(userId, name) : null;
-    return meta ? this.#page(userId, name, meta, this.data?.tables(userId, name) ?? [], this.data?.collaborators(userId, name).length ?? 0) : null;
+    return meta
+      ? this.#page(
+          userId,
+          name,
+          meta,
+          this.data?.tables(userId, name) ?? [],
+          this.data?.collaborators(userId, name).length ?? 0,
+        )
+      : null;
   }
 
   /** The page's AGENTS.md, if it has one. */
   guide(userId: string, name: string): string | null {
     try {
       const file = path.join(this.#userDir(userId), name, GUIDE);
-      if (fs.statSync(file).size > GUIDE_MAX) return `(${GUIDE} is larger than ${GUIDE_MAX / 1024} KB; read it from the pulled files)`;
+      if (fs.statSync(file).size > GUIDE_MAX)
+        return `(${GUIDE} is larger than ${GUIDE_MAX / 1024} KB; read it from the pulled files)`;
       return fs.readFileSync(file, "utf8");
     } catch {
       return null;
@@ -289,21 +374,28 @@ export class ShareStore {
    * naming a version is held to it too, and must not silently replace a collaborator's version.
    */
   publish(userId: string, name: string, input: PublishInput, by?: string): SharePage {
-    if (!SHARE_NAME.test(name)) throw new ShareError(400, "The page name can only use lowercase letters, digits, and hyphens (at most 63 characters)");
+    if (!SHARE_NAME.test(name))
+      throw new ShareError(
+        400,
+        "The page name can only use lowercase letters, digits, and hyphens (at most 63 characters)",
+      );
     if (!Array.isArray(input.files) || input.files.length === 0) throw new ShareError(400, "No files");
-    if (input.files.length > SHARE_LIMITS.files) throw new ShareError(413, `The number of files exceeds the limit of ${SHARE_LIMITS.files}`);
+    if (input.files.length > SHARE_LIMITS.files)
+      throw new ShareError(413, `The number of files exceeds the limit of ${SHARE_LIMITS.files}`);
     const files: Array<{ segments: string[]; data: Buffer }> = [];
     const seen = new Set<string>();
     let bytes = 0;
     for (const f of input.files as ShareFile[]) {
       const segments = typeof f?.path === "string" ? safeSegments(f.path) : null;
-      if (!segments || typeof f.data !== "string") throw new ShareError(400, `Invalid file path: ${String(f?.path).slice(0, 100)}`);
+      if (!segments || typeof f.data !== "string")
+        throw new ShareError(400, `Invalid file path: ${String(f?.path).slice(0, 100)}`);
       const key = segments.join("/");
       if (seen.has(key)) throw new ShareError(400, `Duplicate file: ${key}`);
       seen.add(key);
       const data = Buffer.from(f.data, "base64");
       bytes += data.byteLength;
-      if (bytes > SHARE_LIMITS.bytes) throw new ShareError(413, `The total page size exceeds the limit of ${SHARE_LIMITS.bytes / 1024 / 1024} MB`);
+      if (bytes > SHARE_LIMITS.bytes)
+        throw new ShareError(413, `The total page size exceeds the limit of ${SHARE_LIMITS.bytes / 1024 / 1024} MB`);
       files.push({ segments, data });
     }
     if (!seen.has("index.html")) throw new ShareError(400, "The page folder must contain index.html");
@@ -312,7 +404,10 @@ export class ShareStore {
     fs.mkdirSync(userDir, { recursive: true, mode: 0o700 });
     const target = path.join(userDir, name);
     if (!fs.existsSync(target) && this.list(userId).length >= SHARE_LIMITS.pages) {
-      throw new ShareError(409, `The number of shared pages has reached the limit of ${SHARE_LIMITS.pages}; delete pages that are no longer used first`);
+      throw new ShareError(
+        409,
+        `The number of shared pages has reached the limit of ${SHARE_LIMITS.pages}; delete pages that are no longer used first`,
+      );
     }
     // Build beside the target and swap, so a reader never sees a half-written page.
     const staging = path.join(userDir, `.staging-${randomBytes(6).toString("hex")}`);
@@ -324,10 +419,19 @@ export class ShareStore {
     else if (by) throw new ShareError(404, "The page does not exist");
     // A folder that holds a version of a page deleted since (in the console or with delete) does not bring it back by itself.
     else if (typeof input.baseUpdatedAt === "number" && input.force !== true) {
-      throw new ShareError(409, "This page was deleted after this folder's version was published (in the console or with delete). Ask the user before publishing it again; publish with --force creates it anew, with no data");
+      throw new ShareError(
+        409,
+        "This page was deleted after this folder's version was published (in the console or with delete). Ask the user before publishing it again; publish with --force creates it anew, with no data",
+      );
     }
     // One line (it is shown in lists and told to agents); without one the page keeps the title it has.
-    const given = typeof input.title === "string" ? input.title.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, 200) : "";
+    const given =
+      typeof input.title === "string"
+        ? input.title
+            .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
+            .trim()
+            .slice(0, 200)
+        : "";
     const title = given || before?.title || name;
     const updatedAt = this.#nextUpdatedAt(before);
     try {
@@ -338,7 +442,14 @@ export class ShareStore {
         fs.utimesSync(file, updatedAt / 1000, updatedAt / 1000);
       }
       // A page the owner took offline stays offline: only they put it back.
-      const meta: PageMeta = { title, files: files.length, bytes, updatedAt, updatedBy: by ?? null, offlineAt: before?.offlineAt ?? null };
+      const meta: PageMeta = {
+        title,
+        files: files.length,
+        bytes,
+        updatedAt,
+        updatedBy: by ?? null,
+        offlineAt: before?.offlineAt ?? null,
+      };
       fs.writeFileSync(path.join(staging, META), JSON.stringify(meta));
       // The old cover stays until the new one is rendered.
       // Its time is its version: the console keeps showing the copy it has.
@@ -346,11 +457,22 @@ export class ShareStore {
         const old = fs.statSync(path.join(target, COVER));
         fs.copyFileSync(path.join(target, COVER), path.join(staging, COVER));
         fs.utimesSync(path.join(staging, COVER), old.mtimeMs / 1000, old.mtimeMs / 1000);
-      } catch { /* no cover yet */ }
+      } catch {
+        /* no cover yet */
+      }
       this.#swap(userId, name, staging, before);
       // Published from the account's sandbox or by a collaborator's agent: the agent at work, not a visit to the console.
-      this.analytics?.track("sharepage_publish", { userId, props: { created: !before, collaborator: Boolean(by), via: "agent" } });
-      return this.#page(userId, name, meta, this.data?.tables(userId, name) ?? [], this.data?.collaborators(userId, name).length ?? 0);
+      this.analytics?.track("sharepage_publish", {
+        userId,
+        props: { created: !before, collaborator: Boolean(by), via: "agent" },
+      });
+      return this.#page(
+        userId,
+        name,
+        meta,
+        this.data?.tables(userId, name) ?? [],
+        this.data?.collaborators(userId, name).length ?? 0,
+      );
     } finally {
       fs.rmSync(staging, { recursive: true, force: true });
     }
@@ -394,7 +516,9 @@ export class ShareStore {
         fs.writeFileSync(path.join(kept, META), JSON.stringify({ ...before, retiredAt: this.#retired }));
       }
       this.#prune(userId, name);
-    } catch { /* the next publish tries again */ }
+    } catch {
+      /* the next publish tries again */
+    }
   }
 
   /** A kept version's metadata, or null when it cannot be read. */
@@ -425,7 +549,8 @@ export class ShareStore {
    * bad publish just replaced, however old that version is.
    */
   #prune(userId: string, name: string): void {
-    for (const old of this.#kept(userId, name).slice(this.#history.perPage)) fs.rmSync(old.dir, { recursive: true, force: true });
+    for (const old of this.#kept(userId, name).slice(this.#history.perPage))
+      fs.rmSync(old.dir, { recursive: true, force: true });
     const all: Array<{ at: number; dir: string; size: number; retiredAt: number }> = [];
     let pages: string[];
     try {
@@ -436,10 +561,21 @@ export class ShareStore {
     for (const page of pages) {
       for (const v of this.#kept(userId, page)) {
         const meta = this.#versionMeta(v.dir);
-        if (!meta) { fs.rmSync(v.dir, { recursive: true, force: true }); continue; }
+        if (!meta) {
+          fs.rmSync(v.dir, { recursive: true, force: true });
+          continue;
+        }
         let cover = 0;
-        try { cover = fs.statSync(path.join(v.dir, COVER)).size; } catch { /* no cover */ }
-        all.push({ ...v, size: (Number(meta.bytes) || 0) + cover, retiredAt: Number.isFinite(meta.retiredAt) ? meta.retiredAt! : v.at });
+        try {
+          cover = fs.statSync(path.join(v.dir, COVER)).size;
+        } catch {
+          /* no cover */
+        }
+        all.push({
+          ...v,
+          size: (Number(meta.bytes) || 0) + cover,
+          retiredAt: Number.isFinite(meta.retiredAt) ? meta.retiredAt! : v.at,
+        });
       }
     }
     let total = all.reduce((n, v) => n + v.size, 0);
@@ -455,7 +591,18 @@ export class ShareStore {
     if (!this.exists(userId, name)) return null;
     return this.#kept(userId, name).flatMap(({ at, dir }) => {
       const meta = this.#versionMeta(dir);
-      return meta ? [{ at, title: meta.title, files: meta.files, bytes: meta.bytes, updatedBy: meta.updatedBy ?? null, restoredFrom: meta.restoredFrom ?? null }] : [];
+      return meta
+        ? [
+            {
+              at,
+              title: meta.title,
+              files: meta.files,
+              bytes: meta.bytes,
+              updatedBy: meta.updatedBy ?? null,
+              restoredFrom: meta.restoredFrom ?? null,
+            },
+          ]
+        : [];
     });
   }
 
@@ -473,7 +620,11 @@ export class ShareStore {
     const dir = path.resolve(root, at);
     if (!dir.startsWith(root + path.sep)) throw missing();
     let isDir = false;
-    try { isDir = fs.lstatSync(dir).isDirectory(); } catch { /* none */ }
+    try {
+      isDir = fs.lstatSync(dir).isDirectory();
+    } catch {
+      /* none */
+    }
     const version = isDir ? this.#versionMeta(dir) : null;
     if (!version) throw missing();
     const staging = path.join(this.#userDir(userId), `.staging-${randomBytes(6).toString("hex")}`);
@@ -489,7 +640,15 @@ export class ShareStore {
         }
       };
       touch(staging);
-      const meta: PageMeta = { title: version.title, files: version.files, bytes: version.bytes, updatedAt, updatedBy: null, restoredFrom: Number(at), offlineAt: current.offlineAt ?? null };
+      const meta: PageMeta = {
+        title: version.title,
+        files: version.files,
+        bytes: version.bytes,
+        updatedAt,
+        updatedBy: null,
+        restoredFrom: Number(at),
+        offlineAt: current.offlineAt ?? null,
+      };
       fs.writeFileSync(path.join(staging, META), JSON.stringify(meta));
       // The cover it had, as a new one (the console fetches it again); without one, none.
       const cover = path.join(staging, COVER);
@@ -498,7 +657,13 @@ export class ShareStore {
         fs.utimesSync(cover, now, now);
       }
       this.#swap(userId, name, staging, current);
-      return this.#page(userId, name, meta, this.data?.tables(userId, name) ?? [], this.data?.collaborators(userId, name).length ?? 0);
+      return this.#page(
+        userId,
+        name,
+        meta,
+        this.data?.tables(userId, name) ?? [],
+        this.data?.collaborators(userId, name).length ?? 0,
+      );
     } finally {
       fs.rmSync(staging, { recursive: true, force: true });
     }
@@ -508,10 +673,22 @@ export class ShareStore {
   #checkBase(before: PageMeta, input: PublishInput, by?: string): void {
     const base = typeof input.baseUpdatedAt === "number" ? input.baseUpdatedAt : null;
     const last = `${new Date(before.updatedAt).toISOString()} by ${before.updatedBy ? `collaborator "${before.updatedBy}"` : "the owner"}`;
-    if (by && base === null) throw new ShareError(409, `Pull the page first and publish on top of that version (baseUpdatedAt); it was last published ${last}`);
+    if (by && base === null)
+      throw new ShareError(
+        409,
+        `Pull the page first and publish on top of that version (baseUpdatedAt); it was last published ${last}`,
+      );
     if (input.force === true && !by) return;
-    if (base !== null && base !== before.updatedAt) throw new ShareError(409, `The page changed since the version you have (last published ${last}): pull it again, redo your change on that version, then publish`);
-    if (base === null && before.updatedBy) throw new ShareError(409, `The page was last published ${last}: pull it first so that change is not lost (or publish with --force to replace it anyway)`);
+    if (base !== null && base !== before.updatedAt)
+      throw new ShareError(
+        409,
+        `The page changed since the version you have (last published ${last}): pull it again, redo your change on that version, then publish`,
+      );
+    if (base === null && before.updatedBy)
+      throw new ShareError(
+        409,
+        `The page was last published ${last}: pull it first so that change is not lost (or publish with --force to replace it anyway)`,
+      );
   }
 
   /** When the page's cover was last written, or null without one. */
@@ -598,7 +775,8 @@ export class ShareStore {
         if (entry.name.startsWith(".")) continue;
         const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
         if (entry.isDirectory()) walk(path.join(dir, entry.name), rel);
-        else if (entry.isFile()) out.push({ path: rel, data: fs.readFileSync(path.join(dir, entry.name)).toString("base64") });
+        else if (entry.isFile())
+          out.push({ path: rel, data: fs.readFileSync(path.join(dir, entry.name)).toString("base64") });
       }
     };
     walk(root, "");
@@ -610,37 +788,91 @@ export class ShareStore {
    * `.data` (public) or `data` (sandbox): nothing (the tables), a table, a record, or a
    * record's `incr`. Managing tables is the owner's.
    */
-  dataRequest(userId: string, page: string, rest: string[], method: string, query: URLSearchParams, body: Record<string, unknown>, caller: Caller): { status: number; body?: unknown } {
+  dataRequest(
+    userId: string,
+    page: string,
+    rest: string[],
+    method: string,
+    query: URLSearchParams,
+    body: Record<string, unknown>,
+    caller: Caller,
+  ): { status: number; body?: unknown } {
     const data = this.data;
     if (!data) throw new DataError(404, "NOT_FOUND", "This deployment has no page data");
-    const ownerOnly = () => { if (!caller.owner) throw new DataError(403, "PERMISSION_DENIED", "Only the page's owner can do this"); };
+    const ownerOnly = () => {
+      if (!caller.owner) throw new DataError(403, "PERMISSION_DENIED", "Only the page's owner can do this");
+    };
     // Who may see a table and whether it exists stay the owner's decisions.
-    const manageOnly = () => { if (!caller.owner || caller.manage === false) throw new DataError(403, "PERMISSION_DENIED", "Only the page's owner (the CLI or the console) can change a table's permission or drop it"); };
+    const manageOnly = () => {
+      if (!caller.owner || caller.manage === false)
+        throw new DataError(
+          403,
+          "PERMISSION_DENIED",
+          "Only the page's owner (the CLI or the console) can change a table's permission or drop it",
+        );
+    };
     const [table, key, action] = rest;
-    if (rest.length > 3 || (action !== undefined && action !== "incr")) throw new DataError(404, "NOT_FOUND", "No such data path");
+    if (rest.length > 3 || (action !== undefined && action !== "incr"))
+      throw new DataError(404, "NOT_FOUND", "No such data path");
     if (table === undefined) {
-      if (method === "GET") return { status: 200, body: { tables: data.tables(userId, page).filter((t) => caller.owner || t.permission !== "private") } };
-      if (method === "POST") { ownerOnly(); return { status: 201, body: data.createTable(userId, page, String(body.name ?? ""), body.permission ?? "private") }; }
+      if (method === "GET")
+        return {
+          status: 200,
+          body: { tables: data.tables(userId, page).filter((t) => caller.owner || t.permission !== "private") },
+        };
+      if (method === "POST") {
+        ownerOnly();
+        return {
+          status: 201,
+          body: data.createTable(userId, page, String(body.name ?? ""), body.permission ?? "private"),
+        };
+      }
     } else if (key === undefined) {
-      if (method === "GET" && query.get("export")) { ownerOnly(); return { status: 200, body: data.exportTable(userId, page, table) }; }
-      if (method === "GET") return { status: 200, body: data.list(userId, page, table, caller, { limit: query.get("limit"), after: query.get("after") }) };
+      if (method === "GET" && query.get("export")) {
+        ownerOnly();
+        return { status: 200, body: data.exportTable(userId, page, table) };
+      }
+      if (method === "GET")
+        return {
+          status: 200,
+          body: data.list(userId, page, table, caller, { limit: query.get("limit"), after: query.get("after") }),
+        };
       if (method === "POST") return { status: 201, body: data.post(userId, page, table, body.value, caller) };
-      if (method === "PUT") { ownerOnly(); return { status: 200, body: data.importTable(userId, page, table, body.records) }; }
-      if (method === "PATCH") { manageOnly(); return { status: 200, body: data.setPermission(userId, page, table, body.permission) }; }
-      if (method === "DELETE") { manageOnly(); return data.dropTable(userId, page, table) ? { status: 204 } : { status: 404, body: { error: "TABLE_NOT_FOUND", message: `Table ${table} does not exist` } }; }
+      if (method === "PUT") {
+        ownerOnly();
+        return { status: 200, body: data.importTable(userId, page, table, body.records) };
+      }
+      if (method === "PATCH") {
+        manageOnly();
+        return { status: 200, body: data.setPermission(userId, page, table, body.permission) };
+      }
+      if (method === "DELETE") {
+        manageOnly();
+        return data.dropTable(userId, page, table)
+          ? { status: 204 }
+          : { status: 404, body: { error: "TABLE_NOT_FOUND", message: `Table ${table} does not exist` } };
+      }
     } else if (action === "incr") {
-      if (method === "POST") return { status: 200, body: data.incr(userId, page, table, key, body.field, body.by, caller) };
+      if (method === "POST")
+        return { status: 200, body: data.incr(userId, page, table, key, body.field, body.by, caller) };
     } else {
       if (method === "GET") return { status: 200, body: data.get(userId, page, table, key, caller) };
       if (method === "PUT") return { status: 200, body: data.put(userId, page, table, key, body.value, caller) };
       if (method === "PATCH") return { status: 200, body: data.patch(userId, page, table, key, body.value, caller) };
-      if (method === "DELETE") return data.remove(userId, page, table, key, caller) ? { status: 204 } : { status: 404, body: { error: "RECORD_NOT_FOUND", message: `No record ${key}` } };
+      if (method === "DELETE")
+        return data.remove(userId, page, table, key, caller)
+          ? { status: 204 }
+          : { status: 404, body: { error: "RECORD_NOT_FOUND", message: `No record ${key}` } };
     }
     throw new DataError(405, "METHOD_NOT_ALLOWED", `${method} is not allowed here`);
   }
 
   /** Let someone else's agent maintain a page: a new collaborator token, and the invitation to hand over with it. */
-  invite(userId: string, name: string, label: unknown): ReturnType<SharepageData["addCollaborator"]> & { api: string; invitation: string } {
+  invite(
+    userId: string,
+    name: string,
+    label: unknown,
+  ): ReturnType<SharepageData["addCollaborator"]> & { api: string; invitation: string } {
     if (!this.data) throw new DataError(404, "NOT_FOUND", "This deployment has no page data");
     const page = this.page(userId, name);
     if (!page) throw new DataError(404, "PAGE_NOT_FOUND", "The page does not exist");
@@ -666,7 +898,14 @@ export class ShareStore {
     const page = this.page(userId, name);
     if (!page) return null;
     const { collaborators: _, ...facts } = page;
-    return { ...facts, api: this.apiUrl(userId, name), owner: this.#usernameOf(userId) ?? userId, you: label, guide: this.guide(userId, name), prompt: this.agentPrompt(userId, name, label) };
+    return {
+      ...facts,
+      api: this.apiUrl(userId, name),
+      owner: this.#usernameOf(userId) ?? userId,
+      you: label,
+      guide: this.guide(userId, name),
+      prompt: this.agentPrompt(userId, name, label),
+    };
   }
 
   /** The instructions a collaborator's agent follows (models read English). */
@@ -691,7 +930,8 @@ export class ShareStore {
       "",
       `## The page's guide (${GUIDE})`,
       "",
-      guide?.trim() || `The page has no ${GUIDE} yet. When you make more than a small change, add one at the top of the folder: what the page is for, how its files are organized, and each table's purpose and record shape. It is published with the page but never shown to visitors.`,
+      guide?.trim() ||
+        `The page has no ${GUIDE} yet. When you make more than a small change, add one at the top of the folder: what the page is for, how its files are organized, and each table's purpose and record shape. It is published with the page but never shown to visitors.`,
       "",
       "## Access",
       "",
@@ -733,10 +973,10 @@ export class ShareStore {
       "",
       "## Signed-in visitors and AI answers",
       "",
-      "Visitors can sign in to the page with their Personal Agent account (asked once per page): `new Sharepage({ signIn: \"auto\" })` signs in, silently, anyone who allowed the page before (on every load; skip your start-up while `cp.redirecting`); `cp.signIn()` sends someone to sign in and back; `cp.user` is `{id, name}` or null (`id`: the visitor's public id, the same on every page; `name`: their nickname); `await cp.signOut()`.",
+      'Visitors can sign in to the page with their Personal Agent account (asked once per page): `new Sharepage({ signIn: "auto" })` signs in, silently, anyone who allowed the page before (on every load; skip your start-up while `cp.redirecting`); `cp.signIn()` sends someone to sign in and back; `cp.user` is `{id, name}` or null (`id`: the visitor\'s public id, the same on every page; `name`: their nickname); `await cp.signOut()`.',
       "- `signed-in` tables: signed-in visitors read every record, add records, and change or delete only their own (records carry `mine`). `per-user` tables: each signed-in visitor has records of their own under their own keys and sees no one else's. Both answer anonymous visitors with 401 `SIGN_IN_REQUIRED`; `SIGN_IN_EXPIRED` means sign in again. Through this API you act as the owner: records show who wrote them (`by`), and a per-user table's keys are stored as `<visitor id>.<key>`.",
-      "- `const { text, json } = await cp.ai.ask(input, { prompt: \"<name>\", json: true, effort: \"low\" })` answers with the signed-in visitor's own AI (their model and quota; no tools, web or memory). `prompt` names a file `prompts/<name>.md` in the page folder: the task, the rubric and the exact JSON fields to return. The page sends the material as labelled text in `input` (or `{messages: [{role, content}]}`). To ask about a picture (a photo the visitor takes or picks), send a user message whose content is `[{type: \"text\", text: \"...\"}, {type: \"image_url\", image_url: {url: dataUrl}}]`: the picture inline as a `data:image/jpeg;base64,...` URL (JPEG, PNG, WebP or GIF; scale it to about 1024 px on a canvas first; at most 4 pictures, each under 2 MB as a data URL); a web address is not fetched. Errors: `SIGN_IN_REQUIRED`, `PROMPT_NOT_FOUND`, `RATE_LIMITED` (10 a minute, 300 a day per person and page), `AI_BUSY`, `AI_FAILED`, `AI_TIMEOUT`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`; in a `file://` preview, `PREVIEW`.",
-      "- `const { choice, probabilities, confidence, confident } = await cp.ai.decide({ question, options: { <id>: \"what choosing it means\" }, context, rules })` has an independent judgment model (Jev) choose one of 2-20 known candidates for the signed-in visitor (e.g. a game AI picking among the legal moves, the best match among a few items). Ids use letters, digits, `_.:-` (at most 40); `context` (at most 8000 characters) holds the facts, `rules` the constraints. It only chooses: the page lists the candidates and checks the choice itself. Errors: `SIGN_IN_REQUIRED`, `INVALID_INPUT`, `RATE_LIMITED` (30 a minute, 1000 a day per person and page), `AI_UNAVAILABLE`, `DECIDE_FAILED`, `DECIDE_TIMEOUT`; in a `file://` preview, `PREVIEW`. Never put a key in the page or call Jev directly.",
+      '- `const { text, json } = await cp.ai.ask(input, { prompt: "<name>", json: true, effort: "low" })` answers with the signed-in visitor\'s own AI (their model and quota; no tools, web or memory). `prompt` names a file `prompts/<name>.md` in the page folder: the task, the rubric and the exact JSON fields to return. The page sends the material as labelled text in `input` (or `{messages: [{role, content}]}`). To ask about a picture (a photo the visitor takes or picks), send a user message whose content is `[{type: "text", text: "..."}, {type: "image_url", image_url: {url: dataUrl}}]`: the picture inline as a `data:image/jpeg;base64,...` URL (JPEG, PNG, WebP or GIF; scale it to about 1024 px on a canvas first; at most 4 pictures, each under 2 MB as a data URL); a web address is not fetched. Errors: `SIGN_IN_REQUIRED`, `PROMPT_NOT_FOUND`, `RATE_LIMITED` (10 a minute, 300 a day per person and page), `AI_BUSY`, `AI_FAILED`, `AI_TIMEOUT`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`; in a `file://` preview, `PREVIEW`.',
+      '- `const { choice, probabilities, confidence, confident } = await cp.ai.decide({ question, options: { <id>: "what choosing it means" }, context, rules })` has an independent judgment model (Jev) choose one of 2-20 known candidates for the signed-in visitor (e.g. a game AI picking among the legal moves, the best match among a few items). Ids use letters, digits, `_.:-` (at most 40); `context` (at most 8000 characters) holds the facts, `rules` the constraints. It only chooses: the page lists the candidates and checks the choice itself. Errors: `SIGN_IN_REQUIRED`, `INVALID_INPUT`, `RATE_LIMITED` (30 a minute, 1000 a day per person and page), `AI_UNAVAILABLE`, `DECIDE_FAILED`, `DECIDE_TIMEOUT`; in a `file://` preview, `PREVIEW`. Never put a key in the page or call Jev directly.',
       "",
     ].join("\n");
   }
@@ -751,28 +991,53 @@ export class ShareStore {
       res.end(body === undefined ? undefined : JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://gateway");
-    const match = /^\/share\/([a-zA-Z0-9_]+)\/pages(?:\/([^/]+)(?:\/(files|data|cover|collaborators|versions|sign-in)((?:\/[^/]+)*))?)?$/.exec(url.pathname);
+    const match =
+      /^\/share\/([a-zA-Z0-9_]+)\/pages(?:\/([^/]+)(?:\/(files|data|cover|collaborators|versions|sign-in)((?:\/[^/]+)*))?)?$/.exec(
+        url.pathname,
+      );
     const widget = /^\/share\/([a-zA-Z0-9_]+)\/widgets(?:\/([^/]+)(\/files)?)?$/.exec(url.pathname);
     const owner = (match ?? widget)?.[1];
     const expected = owner ? this.#tokens.get(owner) : undefined;
     const supplied = (req.headers.authorization ?? "").replace(/^Bearer /, "");
-    if (!owner || !expected || !TOKEN.test(supplied) || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+    if (
+      !owner ||
+      !expected ||
+      !TOKEN.test(supplied) ||
+      !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
+    ) {
       reply(403, { error: "forbidden" });
       return;
     }
     if (widget) return this.#widgetApi(req, reply, owner, widget[2], Boolean(widget[3]));
-    const [, userId, name, sub, tail] = match as unknown as [string, string, string | undefined, string | undefined, string | undefined];
+    const [, userId, name, sub, tail] = match as unknown as [
+      string,
+      string,
+      string | undefined,
+      string | undefined,
+      string | undefined,
+    ];
     try {
       if (name && !SHARE_NAME.test(name)) return reply(400, { error: "Invalid page name" });
       if (sub === "files") {
         const files = req.method === "GET" ? this.files(userId, name!) : undefined;
-        return files === undefined ? reply(405, { error: "method_not_allowed" }) : files ? reply(200, { name, updatedAt: this.#meta(userId, name!)?.updatedAt, files }) : reply(404, { error: "The page does not exist" });
+        return files === undefined
+          ? reply(405, { error: "method_not_allowed" })
+          : files
+            ? reply(200, { name, updatedAt: this.#meta(userId, name!)?.updatedAt, files })
+            : reply(404, { error: "The page does not exist" });
       }
       if (sub === "collaborators") {
         const id = (tail ?? "").split("/").filter(Boolean);
-        if (req.method === "GET" && !id.length) return this.exists(userId, name!) ? reply(200, { collaborators: this.data?.collaborators(userId, name!) ?? [] }) : reply(404, { error: "The page does not exist" });
-        if (req.method === "POST" && !id.length) return reply(201, this.invite(userId, name!, (await readJson(req, 4096)).label));
-        if (req.method === "DELETE" && id.length === 1) return this.data?.removeCollaborator(userId, name!, id[0]!) ? reply(204) : reply(404, { error: "No such collaborator" });
+        if (req.method === "GET" && !id.length)
+          return this.exists(userId, name!)
+            ? reply(200, { collaborators: this.data?.collaborators(userId, name!) ?? [] })
+            : reply(404, { error: "The page does not exist" });
+        if (req.method === "POST" && !id.length)
+          return reply(201, this.invite(userId, name!, (await readJson(req, 4096)).label));
+        if (req.method === "DELETE" && id.length === 1)
+          return this.data?.removeCollaborator(userId, name!, id[0]!)
+            ? reply(204)
+            : reply(404, { error: "No such collaborator" });
         return reply(405, { error: "method_not_allowed" });
       }
       if (sub === "versions") {
@@ -781,7 +1046,8 @@ export class ShareStore {
           const versions = this.versions(userId, name!);
           return versions ? reply(200, { name, versions }) : reply(404, { error: "The page does not exist" });
         }
-        if (req.method === "POST" && rest.length === 2 && rest[1] === "restore") return reply(200, this.restore(userId, name!, rest[0]!));
+        if (req.method === "POST" && rest.length === 2 && rest[1] === "restore")
+          return reply(200, this.restore(userId, name!, rest[0]!));
         return reply(405, { error: "method_not_allowed" });
       }
       // The sandbox's own browser signed in to this page as the account, and to every page of the account after that.
@@ -789,7 +1055,11 @@ export class ShareStore {
         if (req.method !== "POST" || tail) return reply(405, { error: "method_not_allowed" });
         if (!this.data || !this.exists(userId, name!)) return reply(404, { error: "The page does not exist" });
         const body = await readJson(req, 4096);
-        const target = new URLSearchParams({ ticket: this.data.sandboxToken(userId, "ticket"), page: name!, return: pageReturn(body.return) });
+        const target = new URLSearchParams({
+          ticket: this.data.sandboxToken(userId, "ticket"),
+          page: name!,
+          return: pageReturn(body.return),
+        });
         return reply(200, { url: `https://${this.#cfg.primaryHost}/api/sharepage-sso/sandbox?${target}` });
       }
       if (sub === "cover") {
@@ -802,13 +1072,17 @@ export class ShareStore {
         return reply(200, { name, cover: this.setCover(userId, name!, Buffer.from(body.data, "base64")) });
       }
       if (sub === "data") {
-        const rest = (tail ?? "").split("/").filter(Boolean).map((s) => decodeURIComponent(s));
+        const rest = (tail ?? "")
+          .split("/")
+          .filter(Boolean)
+          .map((s) => decodeURIComponent(s));
         const body = req.method === "GET" || req.method === "DELETE" ? {} : await readJson(req, DATA_BODY.owner);
         const out = this.dataRequest(userId, name!, rest, req.method ?? "GET", url.searchParams, body, { owner: true });
         return reply(out.status, out.body);
       }
       if (req.method === "GET" && !name) return reply(200, { pages: this.list(userId) });
-      if (req.method === "DELETE" && name) return this.remove(userId, name) ? reply(204) : reply(404, { error: "The page does not exist" });
+      if (req.method === "DELETE" && name)
+        return this.remove(userId, name) ? reply(204) : reply(404, { error: "The page does not exist" });
       if (req.method !== "POST" || !name) return reply(405, { error: "method_not_allowed" });
       reply(200, this.publish(userId, name, await readPublish(req)));
     } catch (err) {
@@ -819,7 +1093,13 @@ export class ShareStore {
   }
 
   /** `/share/<userId>/widgets[/<name>[/files]]`: the sandbox lists, publishes, pulls and deletes the account's widgets. */
-  async #widgetApi(req: http.IncomingMessage, reply: (status: number, body?: unknown) => void, userId: string, name: string | undefined, files: boolean): Promise<void> {
+  async #widgetApi(
+    req: http.IncomingMessage,
+    reply: (status: number, body?: unknown) => void,
+    userId: string,
+    name: string | undefined,
+    files: boolean,
+  ): Promise<void> {
     const widgets = this.widgets;
     if (!widgets) return reply(404, { error: "Widgets are not available" });
     try {
@@ -827,9 +1107,12 @@ export class ShareStore {
       if (req.method === "GET" && !name) return reply(200, { widgets: widgets.list(userId) });
       if (req.method === "GET" && name && files) {
         const out = widgets.files(userId, name);
-        return out ? reply(200, { name, ...widgets.get(userId, name), files: out }) : reply(404, { error: "The widget does not exist" });
+        return out
+          ? reply(200, { name, ...widgets.get(userId, name), files: out })
+          : reply(404, { error: "The widget does not exist" });
       }
-      if (req.method === "DELETE" && name && !files) return widgets.remove(userId, name) ? reply(204) : reply(404, { error: "The widget does not exist" });
+      if (req.method === "DELETE" && name && !files)
+        return widgets.remove(userId, name) ? reply(204) : reply(404, { error: "The widget does not exist" });
       if (req.method !== "POST" || !name || files) return reply(405, { error: "method_not_allowed" });
       reply(200, widgets.publish(userId, name, await readPublish(req)));
     } catch (err) {
@@ -839,7 +1122,14 @@ export class ShareStore {
   }
 
   /** `/u/<username>/share/<name>/.api/...`: the page for the agents of the collaborators its owner invited. */
-  async #serveApi(req: Request, res: Response, userId: string, page: string, rest: string, query: string): Promise<void> {
+  async #serveApi(
+    req: Request,
+    res: Response,
+    userId: string,
+    page: string,
+    rest: string,
+    query: string,
+  ): Promise<void> {
     const reply = (status: number, body?: unknown) => {
       res.status(status).set(API_HEADERS);
       if (body === undefined) res.end();
@@ -847,18 +1137,38 @@ export class ShareStore {
     };
     const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     const collaborator = token && this.exists(userId, page) ? this.data?.collaboratorOf(token, userId, page) : null;
-    if (!collaborator) return reply(401, { error: "UNAUTHORIZED", message: "This needs a collaborator token for this page: Authorization: Bearer cpc_..." });
-    if (!this.#live(userId, page)) return reply(404, { error: "PAGE_OFFLINE", message: "The owner took this page offline; nobody can work on it until they put it back online" });
+    if (!collaborator)
+      return reply(401, {
+        error: "UNAUTHORIZED",
+        message: "This needs a collaborator token for this page: Authorization: Bearer cpc_...",
+      });
+    if (!this.#live(userId, page))
+      return reply(404, {
+        error: "PAGE_OFFLINE",
+        message: "The owner took this page offline; nobody can work on it until they put it back online",
+      });
     const method = req.method ?? "GET";
     try {
-      const [sub, ...tail] = rest.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
+      const [sub, ...tail] = rest
+        .split("/")
+        .filter(Boolean)
+        .map((s) => decodeURIComponent(s));
       if (sub === undefined && method === "GET") return reply(200, this.describe(userId, page, collaborator.label));
-      if (sub === undefined && method === "POST") return reply(200, this.publish(userId, page, await readPublish(req), collaborator.label));
+      if (sub === undefined && method === "POST")
+        return reply(200, this.publish(userId, page, await readPublish(req), collaborator.label));
       if (sub === "prompt" && !tail.length && method === "GET") {
-        res.status(200).set({ ...API_HEADERS, "content-type": "text/markdown; charset=utf-8" }).send(this.agentPrompt(userId, page, collaborator.label));
+        res
+          .status(200)
+          .set({ ...API_HEADERS, "content-type": "text/markdown; charset=utf-8" })
+          .send(this.agentPrompt(userId, page, collaborator.label));
         return;
       }
-      if (sub === "files" && !tail.length && method === "GET") return reply(200, { name: page, updatedAt: this.#meta(userId, page)?.updatedAt, files: this.files(userId, page) });
+      if (sub === "files" && !tail.length && method === "GET")
+        return reply(200, {
+          name: page,
+          updatedAt: this.#meta(userId, page)?.updatedAt,
+          files: this.files(userId, page),
+        });
       if (sub === "cover" && !tail.length && method === "POST") {
         const body = await readJson(req, Math.ceil(COVER_MAX_BYTES * 1.4) + 1024);
         if (typeof body.data !== "string") return reply(400, { error: "MISSING_COVER", message: "No cover data" });
@@ -866,12 +1176,20 @@ export class ShareStore {
       }
       if (sub === "data") {
         const body = method === "GET" || method === "DELETE" ? {} : await readJson(req, DATA_BODY.owner);
-        const out = this.dataRequest(userId, page, tail, method, new URLSearchParams(query), body, { owner: true, manage: false, collaborator: collaborator.label });
+        const out = this.dataRequest(userId, page, tail, method, new URLSearchParams(query), body, {
+          owner: true,
+          manage: false,
+          collaborator: collaborator.label,
+        });
         return reply(out.status, out.body);
       }
-      reply(sub === undefined || ["prompt", "files", "cover"].includes(sub) ? 405 : 404, { error: "NOT_FOUND", message: `${method} ${sub ?? ""} is not part of this API; GET it for the instructions` });
+      reply(sub === undefined || ["prompt", "files", "cover"].includes(sub) ? 405 : 404, {
+        error: "NOT_FOUND",
+        message: `${method} ${sub ?? ""} is not part of this API; GET it for the instructions`,
+      });
     } catch (err) {
-      if (err instanceof ShareError) reply(err.status, { error: SHARE_CODES[err.status] ?? "FAILED", message: err.message });
+      if (err instanceof ShareError)
+        reply(err.status, { error: SHARE_CODES[err.status] ?? "FAILED", message: err.message });
       else if (err instanceof DataError) reply(err.status, { error: err.code, message: err.message });
       else if (err instanceof URIError) reply(400, { error: "INVALID_PATH", message: "Invalid path" });
       else reply(500, { error: "INTERNAL", message: "The request failed" });
@@ -879,7 +1197,14 @@ export class ShareStore {
   }
 
   /** `/u/<username>/share/<name>/.data/...`: a page's data for its visitors and its owner's link. */
-  async #serveData(req: Request, res: Response, userId: string, page: string, rest: string, query: string): Promise<void> {
+  async #serveData(
+    req: Request,
+    res: Response,
+    userId: string,
+    page: string,
+    rest: string,
+    query: string,
+  ): Promise<void> {
     const reply = (status: number, body?: unknown) => {
       res.status(status).set(DATA_HEADERS);
       if (body === undefined) res.end();
@@ -887,21 +1212,38 @@ export class ShareStore {
     };
     if (req.method === "OPTIONS") return reply(204);
     const data = this.data;
-    if (!data || !this.#live(userId, page)) return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
+    if (!data || !this.#live(userId, page))
+      return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
     const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     const owner = !!token && data.isOwnerToken(token, userId, page);
     const visitor = !owner && data.isVisitorToken(token) ? data.visitorOf(token, userId, page) : null;
     // A page holding a stale sign-in is told so, never quietly treated as anonymous (its writes would lose their author).
-    if (!owner && data.isVisitorToken(token) && !visitor) return reply(401, { error: "SIGN_IN_EXPIRED", message: "The sign-in has expired or was signed out; sign in again" });
+    if (!owner && data.isVisitorToken(token) && !visitor)
+      return reply(401, {
+        error: "SIGN_IN_EXPIRED",
+        message: "The sign-in has expired or was signed out; sign in again",
+      });
     const write = req.method !== "GET" && req.method !== "HEAD";
     if (!owner && !data.allow(req.paCtx?.ip ?? "unknown", userId, page, write ? "writes" : "reads")) {
       return reply(429, { error: "RATE_LIMITED", message: "Too many requests; try again in a minute" });
     }
     try {
-      const segments = rest.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
-      const body = write && req.method !== "DELETE" ? await readJson(req, owner ? DATA_BODY.owner : DATA_BODY.visitor) : {};
+      const segments = rest
+        .split("/")
+        .filter(Boolean)
+        .map((s) => decodeURIComponent(s));
+      const body =
+        write && req.method !== "DELETE" ? await readJson(req, owner ? DATA_BODY.owner : DATA_BODY.visitor) : {};
       // The page's script holds an owner link's token: it uses the tables, never manages them (a collaborator may have written it).
-      const out = this.dataRequest(userId, page, segments, req.method === "HEAD" ? "GET" : req.method, new URLSearchParams(query), body, { owner, manage: false, ip: req.paCtx?.ip, visitor });
+      const out = this.dataRequest(
+        userId,
+        page,
+        segments,
+        req.method === "HEAD" ? "GET" : req.method,
+        new URLSearchParams(query),
+        body,
+        { owner, manage: false, ip: req.paCtx?.ip, visitor },
+      );
       reply(out.status, out.body);
     } catch (err) {
       if (err instanceof DataError) reply(err.status, { error: err.code, message: err.message });
@@ -922,13 +1264,25 @@ export class ShareStore {
       else res.send(JSON.stringify(body));
     };
     if (req.method === "OPTIONS") return reply(204);
-    if (!this.data || !this.#live(userId, page)) return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
+    if (!this.data || !this.#live(userId, page))
+      return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
     if (rest === "/sign-in") {
       if (req.method !== "GET") return reply(405, { error: "METHOD_NOT_ALLOWED", message: "GET only" });
       const params = new URLSearchParams(query);
-      const target = new URLSearchParams({ owner: this.#usernameOf(userId) ?? userId, page, return: pageReturn(params.get("return")) });
+      const target = new URLSearchParams({
+        owner: this.#usernameOf(userId) ?? userId,
+        page,
+        return: pageReturn(params.get("return")),
+      });
       if (params.get("silent") === "1") target.set("silent", "1");
-      res.status(302).set({ location: `https://${this.#cfg.primaryHost}/api/sharepage-sso/authorize?${target}`, "cache-control": "no-store", "referrer-policy": "no-referrer" }).end();
+      res
+        .status(302)
+        .set({
+          location: `https://${this.#cfg.primaryHost}/api/sharepage-sso/authorize?${target}`,
+          "cache-control": "no-store",
+          "referrer-policy": "no-referrer",
+        })
+        .end();
       return;
     }
     if (rest !== "" && rest !== "/") return reply(404, { error: "NOT_FOUND", message: "No such path" });
@@ -936,7 +1290,10 @@ export class ShareStore {
     const visitor = this.data.visitorOf(token, userId, page);
     if (!visitor) return reply(401, { error: "SIGN_IN_REQUIRED", message: "Not signed in to this page" });
     if (req.method === "GET") return reply(200, { user: visitor });
-    if (req.method === "DELETE") { this.data.revokeGrant(userId, page, visitor.id); return reply(204); }
+    if (req.method === "DELETE") {
+      this.data.revokeGrant(userId, page, visitor.id);
+      return reply(204);
+    }
     reply(405, { error: "METHOD_NOT_ALLOWED", message: `${req.method} is not allowed here` });
   }
 
@@ -945,7 +1302,8 @@ export class ShareStore {
     if (!PROMPT_NAME.test(name)) return null;
     try {
       const file = path.join(this.#userDir(userId), page, "prompts", `${name}.md`);
-      if (fs.statSync(file).size > PROMPT_MAX) throw new DataError(413, "PROMPT_TOO_LARGE", `prompts/${name}.md is larger than ${PROMPT_MAX / 1024} KB`);
+      if (fs.statSync(file).size > PROMPT_MAX)
+        throw new DataError(413, "PROMPT_TOO_LARGE", `prompts/${name}.md is larger than ${PROMPT_MAX / 1024} KB`);
       return fs.readFileSync(file, "utf8");
     } catch (err) {
       if (err instanceof DataError) throw err;
@@ -965,26 +1323,38 @@ export class ShareStore {
       else res.send(JSON.stringify(body));
     };
     if (req.method === "OPTIONS") return reply(204);
-    if (!this.data || !this.#live(userId, page)) return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
+    if (!this.data || !this.#live(userId, page))
+      return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
     if (rest !== "" && rest !== "/") return reply(404, { error: "NOT_FOUND", message: "No such path" });
     if (req.method !== "POST") return reply(405, { error: "METHOD_NOT_ALLOWED", message: "POST only" });
     const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     const visitor = this.data.visitorOf(token, userId, page);
     // The account answers and is charged; the page knows the visitor only by their public id.
     const account = visitor && this.data.accountOf(userId, page, visitor.id);
-    if (!visitor || !account) return reply(401, { error: this.data.isVisitorToken(token) ? "SIGN_IN_EXPIRED" : "SIGN_IN_REQUIRED", message: "AI answers need the visitor to sign in to this page" });
+    if (!visitor || !account)
+      return reply(401, {
+        error: this.data.isVisitorToken(token) ? "SIGN_IN_EXPIRED" : "SIGN_IN_REQUIRED",
+        message: "AI answers need the visitor to sign in to this page",
+      });
     if (!this.ai) return reply(503, { error: "AI_UNAVAILABLE", message: "This deployment offers no AI answers" });
     try {
       const body = await readJson(req, AI_INPUT.body);
       const ask = aiInput(body);
       const instructions = ask.prompt === null ? null : this.prompt(userId, page, ask.prompt);
-      if (ask.prompt !== null && instructions === null) throw new DataError(404, "PROMPT_NOT_FOUND", `The page has no prompts/${ask.prompt}.md`);
-      if (!this.data.allowAi(visitor.id, userId, page)) return reply(429, { error: "RATE_LIMITED", message: "Too many AI requests; try again in a minute" });
+      if (ask.prompt !== null && instructions === null)
+        throw new DataError(404, "PROMPT_NOT_FOUND", `The page has no prompts/${ask.prompt}.md`);
+      if (!this.data.allowAi(visitor.id, userId, page))
+        return reply(429, { error: "RATE_LIMITED", message: "Too many AI requests; try again in a minute" });
       const meta = this.#meta(userId, page);
-      const answer = await this.ai.answer(account, { system: aiSystem(meta?.title ?? page, this.#usernameOf(userId) ?? userId, instructions, ask.json), messages: ask.messages, effort: ask.effort });
+      const answer = await this.ai.answer(account, {
+        system: aiSystem(meta?.title ?? page, this.#usernameOf(userId) ?? userId, instructions, ask.json),
+        messages: ask.messages,
+        effort: ask.effort,
+      });
       reply(200, { text: answer.text, ...(ask.json ? { json: parseJsonAnswer(answer.text) } : {}) });
     } catch (err) {
-      if (err instanceof DataError || err instanceof AiError) reply(err.status, { error: err.code, message: err.message });
+      if (err instanceof DataError || err instanceof AiError)
+        reply(err.status, { error: err.code, message: err.message });
       else reply(500, { error: "INTERNAL", message: "The request failed" });
     }
   }
@@ -1000,22 +1370,33 @@ export class ShareStore {
       else res.send(JSON.stringify(body));
     };
     if (req.method === "OPTIONS") return reply(204);
-    if (!this.data || !this.#live(userId, page)) return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
+    if (!this.data || !this.#live(userId, page))
+      return reply(404, { error: "PAGE_NOT_FOUND", message: "The page does not exist" });
     if (rest !== "" && rest !== "/") return reply(404, { error: "NOT_FOUND", message: "No such path" });
     if (req.method !== "POST") return reply(405, { error: "METHOD_NOT_ALLOWED", message: "POST only" });
     const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     const visitor = this.data.visitorOf(token, userId, page);
     // The account answers and is charged; the page knows the visitor only by their public id.
     const account = visitor && this.data.accountOf(userId, page, visitor.id);
-    if (!visitor || !account) return reply(401, { error: this.data.isVisitorToken(token) ? "SIGN_IN_EXPIRED" : "SIGN_IN_REQUIRED", message: "Decisions need the visitor to sign in to this page" });
-    if (!this.decision?.enabled) return reply(503, { error: "AI_UNAVAILABLE", message: "This deployment offers no decisions" });
+    if (!visitor || !account)
+      return reply(401, {
+        error: this.data.isVisitorToken(token) ? "SIGN_IN_EXPIRED" : "SIGN_IN_REQUIRED",
+        message: "Decisions need the visitor to sign in to this page",
+      });
+    if (!this.decision?.enabled)
+      return reply(503, { error: "AI_UNAVAILABLE", message: "This deployment offers no decisions" });
     try {
       const input = decisionInput(await readJson(req, DECIDE_BODY));
-      if (!this.data.allowDecide(visitor.id, userId, page)) return reply(429, { error: "RATE_LIMITED", message: "Too many decisions; try again in a minute" });
+      if (!this.data.allowDecide(visitor.id, userId, page))
+        return reply(429, { error: "RATE_LIMITED", message: "Too many decisions; try again in a minute" });
       reply(200, await this.decision.decide(account, input));
     } catch (err) {
       if (err instanceof DataError) reply(err.status, { error: err.code, message: err.message });
-      else if (err instanceof DecisionError) reply(err.code === "INVALID_INPUT" ? 400 : err.code === "DECIDE_TIMEOUT" ? 504 : 502, { error: err.code, message: err.message });
+      else if (err instanceof DecisionError)
+        reply(err.code === "INVALID_INPUT" ? 400 : err.code === "DECIDE_TIMEOUT" ? 504 : 502, {
+          error: err.code,
+          message: err.message,
+        });
       else reply(500, { error: "INTERNAL", message: "The request failed" });
     }
   }
@@ -1031,14 +1412,21 @@ export class ShareStore {
       const m = /^\/u\/([A-Za-z0-9_-]{2,40})\/share(?:\/([^/]*)(\/.*)?)?$/.exec(pathname);
       if (!m) return next();
       const [, username, rawName, rest] = m;
-      const dataPath = rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.data(\/.*)?$/.exec(rest) : null;
+      const dataPath =
+        rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.data(\/.*)?$/.exec(rest) : null;
       const apiPath = rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.api(\/.*)?$/.exec(rest) : null;
-      const authPath = rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.auth(\/.*)?$/.exec(rest) : null;
+      const authPath =
+        rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.auth(\/.*)?$/.exec(rest) : null;
       const aiPath = rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.ai(\/.*)?$/.exec(rest) : null;
-      const decidePath = rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.decide(\/.*)?$/.exec(rest) : null;
+      const decidePath =
+        rawName && SHARE_NAME.test(rawName) && rest !== undefined ? /^\/\.decide(\/.*)?$/.exec(rest) : null;
       if (authPath || aiPath || decidePath) {
         const userId = this.#userIdOf(username!);
-        if (!userId) return void res.status(404).set(DATA_HEADERS).send(JSON.stringify({ error: "PAGE_NOT_FOUND", message: "The page does not exist" }));
+        if (!userId)
+          return void res
+            .status(404)
+            .set(DATA_HEADERS)
+            .send(JSON.stringify({ error: "PAGE_NOT_FOUND", message: "The page does not exist" }));
         if (authPath) return this.#serveAuth(req, res, userId, rawName!, authPath[1] ?? "", query);
         if (decidePath) return void this.#serveDecide(req, res, userId, rawName!, decidePath[1] ?? "");
         void this.#serveAi(req, res, userId, rawName!, aiPath![1] ?? "");
@@ -1046,19 +1434,30 @@ export class ShareStore {
       }
       if (apiPath) {
         const userId = this.#userIdOf(username!);
-        if (!userId) return void res.status(401).set(API_HEADERS).send(JSON.stringify({ error: "UNAUTHORIZED", message: "This needs a collaborator token for this page" }));
+        if (!userId)
+          return void res
+            .status(401)
+            .set(API_HEADERS)
+            .send(JSON.stringify({ error: "UNAUTHORIZED", message: "This needs a collaborator token for this page" }));
         void this.#serveApi(req, res, userId, rawName!, apiPath[1] ?? "", query);
         return;
       }
       if (dataPath) {
         const userId = this.#userIdOf(username!);
-        if (!userId) return void res.status(404).set(DATA_HEADERS).send(JSON.stringify({ error: "PAGE_NOT_FOUND", message: "The page does not exist" }));
+        if (!userId)
+          return void res
+            .status(404)
+            .set(DATA_HEADERS)
+            .send(JSON.stringify({ error: "PAGE_NOT_FOUND", message: "The page does not exist" }));
         void this.#serveData(req, res, userId, rawName!, dataPath[1] ?? "", query);
         return;
       }
       if (req.method !== "GET" && req.method !== "HEAD") return next();
       const notFound = () => {
-        res.status(404).set({ ...PAGE_HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).send(t(requestLocale(req.headers)).http.share.notFound);
+        res
+          .status(404)
+          .set({ ...PAGE_HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })
+          .send(t(requestLocale(req.headers)).http.share.notFound);
       };
       const userId = this.#userIdOf(username!);
       if (!userId) return notFound();
@@ -1089,16 +1488,24 @@ export class ShareStore {
       }
       if (!stat.isFile() || !file.startsWith(pageDir + path.sep)) return notFound();
       // A visit is a page's document (not its scripts and pictures), recorded against the page's owner and not as their activity.
-      if (req.method === "GET" && segments.join("/") === "index.html") this.analytics?.trackOnce(`visit:${req.paCtx?.ip ?? ""}:${userId}:${rawName}`, 30 * 60_000, "sharepage_visit", { userId });
+      if (req.method === "GET" && segments.join("/") === "index.html")
+        this.analytics?.trackOnce(`visit:${req.paCtx?.ip ?? ""}:${userId}:${rawName}`, 30 * 60_000, "sharepage_visit", {
+          userId,
+        });
       // Publishing writes every file anew, so a file's size and time name its version. Weak, because the
       // CDN in front compresses pages and drops a strong ETag when it does (a weak one it keeps).
       const tag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
       const etag = `W/${tag}`;
       const ifNoneMatch = req.headers["if-none-match"];
-      const known = String(ifNoneMatch ?? "").split(",").map((t) => t.trim().replace(/^W\//, ""));
+      const known = String(ifNoneMatch ?? "")
+        .split(",")
+        .map((t) => t.trim().replace(/^W\//, ""));
       const since = ifNoneMatch === undefined ? Date.parse(String(req.headers["if-modified-since"] ?? "")) : NaN;
       if (known.includes(tag) || Math.floor(stat.mtimeMs / 1000) * 1000 <= since) {
-        res.status(304).set({ ...PAGE_HEADERS, etag, "last-modified": stat.mtime.toUTCString() }).end();
+        res
+          .status(304)
+          .set({ ...PAGE_HEADERS, etag, "last-modified": stat.mtime.toUTCString() })
+          .end();
         return;
       }
       res.status(200).set({
@@ -1117,7 +1524,12 @@ export class ShareStore {
 }
 
 /** The `error` code of a ShareError on the collaborators' API, by its status. */
-const SHARE_CODES: Record<number, string> = { 400: "BAD_REQUEST", 404: "PAGE_NOT_FOUND", 409: "PAGE_CHANGED", 413: "TOO_LARGE" };
+const SHARE_CODES: Record<number, string> = {
+  400: "BAD_REQUEST",
+  404: "PAGE_NOT_FOUND",
+  409: "PAGE_CHANGED",
+  413: "TOO_LARGE",
+};
 
 /** A publish's body: the page's files in base64, which inflates them by a third; room is left for the JSON around them. */
 async function readPublish(req: http.IncomingMessage): Promise<PublishInput> {
@@ -1125,7 +1537,8 @@ async function readPublish(req: http.IncomingMessage): Promise<PublishInput> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > SHARE_LIMITS.bytes * 1.5) throw new ShareError(413, `The total page size exceeds the limit of ${SHARE_LIMITS.bytes / 1024 / 1024} MB`);
+    if (size > SHARE_LIMITS.bytes * 1.5)
+      throw new ShareError(413, `The total page size exceeds the limit of ${SHARE_LIMITS.bytes / 1024 / 1024} MB`);
     chunks.push(chunk as Buffer);
   }
   try {
@@ -1181,12 +1594,23 @@ export function pageReturn(raw: unknown): string {
 }
 
 /** What a page asks the AI: its prompt's name, the conversation (or one `input`), JSON or text, how hard to think. */
-export function aiInput(body: Record<string, unknown>): { prompt: string | null; messages: AiMessage[]; json: boolean; effort: AiEffort } {
+export function aiInput(body: Record<string, unknown>): {
+  prompt: string | null;
+  messages: AiMessage[];
+  json: boolean;
+  effort: AiEffort;
+} {
   const prompt = body.prompt === undefined || body.prompt === null ? null : String(body.prompt);
-  if (prompt !== null && !PROMPT_NAME.test(prompt)) throw new DataError(400, "INVALID_PROMPT", "prompt names a file prompts/<name>.md: lowercase letters, digits, - or _");
+  if (prompt !== null && !PROMPT_NAME.test(prompt))
+    throw new DataError(
+      400,
+      "INVALID_PROMPT",
+      "prompt names a file prompts/<name>.md: lowercase letters, digits, - or _",
+    );
   const raw = typeof body.input === "string" ? [{ role: "user", content: body.input }] : body.messages;
   const shape = `Send input (text) or messages (1-${AI_INPUT.messages} of {role: "user"|"assistant", content: text, or a user's [{type: "text", text}, {type: "image_url", image_url: {url: "data:image/jpeg;base64,..."}}]})`;
-  if (!Array.isArray(raw) || !raw.length || raw.length > AI_INPUT.messages) throw new DataError(400, "INVALID_MESSAGES", shape);
+  if (!Array.isArray(raw) || !raw.length || raw.length > AI_INPUT.messages)
+    throw new DataError(400, "INVALID_MESSAGES", shape);
   let chars = 0;
   let images = 0;
   const messages = raw.map((m: unknown) => {
@@ -1197,7 +1621,8 @@ export function aiInput(body: Record<string, unknown>): { prompt: string | null;
       chars += content.length;
       return { role, content } as AiMessage;
     }
-    if (role !== "user" || !Array.isArray(content) || !content.length) throw new DataError(400, "INVALID_MESSAGES", shape);
+    if (role !== "user" || !Array.isArray(content) || !content.length)
+      throw new DataError(400, "INVALID_MESSAGES", shape);
     const parts = content.map((p: unknown): AiPart => {
       const part = (p ?? {}) as { type?: unknown; text?: unknown; image_url?: unknown };
       if ((part.type === "text" || part.type === "input_text") && typeof part.text === "string") {
@@ -1205,23 +1630,38 @@ export function aiInput(body: Record<string, unknown>): { prompt: string | null;
         return { type: "text", text: part.text };
       }
       if (part.type === "image_url" || part.type === "input_image") {
-        const url = typeof part.image_url === "string" ? part.image_url : (part.image_url as { url?: unknown } | null)?.url;
-        if (typeof url === "string" && url.length > AI_INPUT.imageChars) throw new DataError(413, "IMAGE_TOO_LARGE", `Each picture is at most ${AI_INPUT.imageChars / 1_000_000} MB as a data: URL; scale it down first`);
+        const url =
+          typeof part.image_url === "string" ? part.image_url : (part.image_url as { url?: unknown } | null)?.url;
+        if (typeof url === "string" && url.length > AI_INPUT.imageChars)
+          throw new DataError(
+            413,
+            "IMAGE_TOO_LARGE",
+            `Each picture is at most ${AI_INPUT.imageChars / 1_000_000} MB as a data: URL; scale it down first`,
+          );
         const image = typeof url === "string" ? IMAGE_URL.exec(url) : null;
-        if (!image) throw new DataError(400, "INVALID_IMAGE", "A picture is a data: URL of a JPEG, PNG, WebP or GIF image, base64 encoded");
+        if (!image)
+          throw new DataError(
+            400,
+            "INVALID_IMAGE",
+            "A picture is a data: URL of a JPEG, PNG, WebP or GIF image, base64 encoded",
+          );
         images++;
         return { type: "image", mediaType: image[1]!, data: image[2]! };
       }
       throw new DataError(400, "INVALID_MESSAGES", shape);
     });
-    if (!parts.some((p) => (p.type === "text" && p.text.trim()) || p.type === "image")) throw new DataError(400, "INVALID_MESSAGES", shape);
+    if (!parts.some((p) => (p.type === "text" && p.text.trim()) || p.type === "image"))
+      throw new DataError(400, "INVALID_MESSAGES", shape);
     return { role, content: parts } as AiMessage;
   });
-  if (chars > AI_INPUT.chars) throw new DataError(413, "INPUT_TOO_LARGE", `The messages hold at most ${AI_INPUT.chars} characters`);
-  if (images > AI_INPUT.images) throw new DataError(413, "TOO_MANY_IMAGES", `Send at most ${AI_INPUT.images} pictures at once`);
+  if (chars > AI_INPUT.chars)
+    throw new DataError(413, "INPUT_TOO_LARGE", `The messages hold at most ${AI_INPUT.chars} characters`);
+  if (images > AI_INPUT.images)
+    throw new DataError(413, "TOO_MANY_IMAGES", `Send at most ${AI_INPUT.images} pictures at once`);
   if (messages.at(-1)!.role !== "user") throw new DataError(400, "INVALID_MESSAGES", "The last message is the user's");
   const effort = body.effort === undefined ? "low" : body.effort;
-  if (!AI_EFFORTS.includes(effort as AiEffort)) throw new DataError(400, "INVALID_EFFORT", `effort is one of ${AI_EFFORTS.join(", ")}`);
+  if (!AI_EFFORTS.includes(effort as AiEffort))
+    throw new DataError(400, "INVALID_EFFORT", `effort is one of ${AI_EFFORTS.join(", ")}`);
   return { prompt, messages, json: body.json === true, effort: effort as AiEffort };
 }
 
@@ -1231,7 +1671,9 @@ function aiSystem(title: string, owner: string, instructions: string | null, jso
     `You answer requests from "${title}", a web page / mini app made by ${owner} with Personal Agent, for the person using it, on their own AI.`,
     "You have no tools: you cannot browse, run code, look anything up or remember earlier requests; everything you know about the task is in this prompt and the messages.",
     "Answer only what the page asks, in the language its instructions or the person's text call for.",
-    ...(json ? ["Reply with exactly one JSON object and nothing else: no code fences, no text before or after it."] : []),
+    ...(json
+      ? ["Reply with exactly one JSON object and nothing else: no code fences, no text before or after it."]
+      : []),
     ...(instructions?.trim() ? ["", "The page's instructions:", "", instructions.trim()] : []),
   ].join("\n");
 }
@@ -1239,7 +1681,8 @@ function aiSystem(title: string, owner: string, instructions: string | null, jso
 /** The JSON object an answer holds (models sometimes fence it anyway), or null when it holds none. */
 export function parseJsonAnswer(text: string): unknown {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)?.[1] ?? text;
-  const start = fenced.indexOf("{"), end = fenced.lastIndexOf("}");
+  const start = fenced.indexOf("{"),
+    end = fenced.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
   try {
     return JSON.parse(fenced.slice(start, end + 1)) as unknown;

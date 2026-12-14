@@ -45,7 +45,11 @@ export function describeFirmware(head: Buffer, size: number): FirmwareInfo | nul
 export function readFirmware(dir: string): (FirmwareInfo & { file: string }) | null {
   const file = path.join(dir, FIRMWARE_FILE);
   let fd: number;
-  try { fd = fs.openSync(file, "r"); } catch { return null; }
+  try {
+    fd = fs.openSync(file, "r");
+  } catch {
+    return null;
+  }
   try {
     const head = Buffer.alloc(512);
     const read = fs.readSync(fd, head, 0, head.length, 0);

@@ -24,7 +24,8 @@ import type { Locale } from "./locale.js";
  */
 export const PHONE_TIMEOUT_MS = 120_000;
 const TIMEOUT_MS = PHONE_TIMEOUT_MS;
-const PHONE_OFFLINE = "The Mac with the user's phone is not connected right now (the app on it is closed, asleep or offline). Ask the user to open the app on that Mac, then try again.";
+const PHONE_OFFLINE =
+  "The Mac with the user's phone is not connected right now (the app on it is closed, asleep or offline). Ask the user to open the app on that Mac, then try again.";
 export const PHONE_SCREEN_PATH = "/api/phone/screen";
 
 export const PHONE_POLICY =
@@ -70,20 +71,25 @@ export class PhoneGateway {
           const live = (await this.#rpc(tunnel, message)) as { result?: { tools?: unknown[] } };
           if (Array.isArray(live?.result?.tools)) return live;
         } catch (err) {
-          this.#log.warn("phone tool list from the Mac failed", { error: err instanceof Error ? err.message : String(err) });
+          this.#log.warn("phone tool list from the Mac failed", {
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
       }
       return { jsonrpc: "2.0", id, result: { tools: PHONE_TOOLS } };
     }
-    const failed = (why: string) => method === "tools/call"
-      ? { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: why }], isError: true } }
-      : { jsonrpc: "2.0", id, error: { code: -32000, message: why } };
+    const failed = (why: string) =>
+      method === "tools/call"
+        ? { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: why }], isError: true } }
+        : { jsonrpc: "2.0", id, error: { code: -32000, message: why } };
     if (!tunnel) return failed(PHONE_OFFLINE);
     try {
       return await this.#rpc(tunnel, message);
     } catch (err) {
       this.#log.warn("phone call failed", { error: err instanceof Error ? err.message : String(err) });
-      return failed(this.#links.tunnelFor(userId) ? "The phone bridge on the Mac did not answer; try again." : PHONE_OFFLINE);
+      return failed(
+        this.#links.tunnelFor(userId) ? "The phone bridge on the Mac did not answer; try again." : PHONE_OFFLINE,
+      );
     }
   }
 
@@ -91,7 +97,11 @@ export class PhoneGateway {
   async #rpc(tunnel: Tunnel, message: unknown, again = true): Promise<unknown> {
     const session = await this.#session(tunnel);
     const reply = await tunnel.request("POST", "/mcp", {
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(session ? { "mcp-session-id": session } : {}) },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        ...(session ? { "mcp-session-id": session } : {}),
+      },
       body: Buffer.from(JSON.stringify(message)),
       timeoutMs: TIMEOUT_MS,
     });
@@ -112,7 +122,18 @@ export class PhoneGateway {
         const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
         const init = await tunnel.request("POST", "/mcp", {
           headers,
-          body: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "pa-phone-gateway", version: "1" } } })),
+          body: Buffer.from(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: 0,
+              method: "initialize",
+              params: {
+                protocolVersion: "2025-03-26",
+                capabilities: {},
+                clientInfo: { name: "pa-phone-gateway", version: "1" },
+              },
+            }),
+          ),
           timeoutMs: 30_000,
         });
         if (init.status !== 200) throw new Error(`phone bridge did not open a session (${init.status})`);
@@ -125,7 +146,9 @@ export class PhoneGateway {
         });
         return id;
       })();
-      session.catch(() => { if (this.#sessions.get(tunnel) === session) this.#sessions.delete(tunnel); });
+      session.catch(() => {
+        if (this.#sessions.get(tunnel) === session) this.#sessions.delete(tunnel);
+      });
       this.#sessions.set(tunnel, session);
     }
     return session;
@@ -163,29 +186,47 @@ export class PhoneGateway {
    * The live screen for an account's console: its session on the primary origin,
    * opened by the console itself (Origin), relayed to that account's Mac.
    */
-  handleUpgrade(deps: { db: Db; sessions: SessionStore }, req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
+  handleUpgrade(
+    deps: { db: Db; sessions: SessionStore },
+    req: http.IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+  ): void {
     const rec = resolveRequest({ cfg: this.#cfg, sessions: deps.sessions, req });
     const origin = (rec?.origin ?? "").replace(/\/+$/, "");
     const fromConsole = this.#cfg.primaryOrigins.some((o) => o.replace(/\/+$/, "") === origin);
     const session = rec?.kind === "primary" ? rec.session : null;
     const user = session && deps.sessions.isLive(session.id) ? getUser(deps.db, session.ownerId) : null;
     if (!fromConsole || !user) {
-      this.#log.warn("phone screen refused", { origin: rec?.origin ?? null, kind: rec?.kind ?? null, user: user?.username ?? null });
+      this.#log.warn("phone screen refused", {
+        origin: rec?.origin ?? null,
+        kind: rec?.kind ?? null,
+        user: user?.username ?? null,
+      });
       return endSocket(socket, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     }
-    if (!this.available(user.id)) return endSocket(socket, "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    if (!this.available(user.id))
+      return endSocket(socket, "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     this.#wss.handleUpgrade(req, socket, head, (client) => {
-      this.#relay(client, channelSocket(this.#links.tunnelFor(user.id)?.socket("/screen")), () => deps.sessions.isLive(session!.id), requestLocale(req.headers));
+      this.#relay(
+        client,
+        channelSocket(this.#links.tunnelFor(user.id)?.socket("/screen")),
+        () => deps.sessions.isLive(session!.id),
+        requestLocale(req.headers),
+      );
     });
   }
 
   #relay(client: WebSocket, backend: ScreenBackend, live: () => boolean, locale: Locale): void {
     const close = (code = 1011, reason = "") => {
       clearInterval(timer);
-      if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING) client.close(code, reason);
+      if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING)
+        client.close(code, reason);
       backend.close();
     };
-    const timer = setInterval(() => { if (!live()) close(1008, "signed out"); }, 100);
+    const timer = setInterval(() => {
+      if (!live()) close(1008, "signed out");
+    }, 100);
     // A slow viewer drops video instead of piling it up; once it has caught up it asks the bridge for a key frame.
     let behind = false;
     backend.on("message", (data, binary) => {
@@ -203,7 +244,8 @@ export class PhoneGateway {
     backend.on("close", (code) => close(code === 1000 ? 1000 : 1011, "phone closed"));
     backend.on("error", (err) => {
       this.#log.warn("phone bridge unreachable", { error: err.message });
-      if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: "error", message: t(locale).http.phone.unavailable }));
+      if (client.readyState === WebSocket.OPEN)
+        client.send(JSON.stringify({ type: "error", message: t(locale).http.phone.unavailable }));
       close();
     });
     client.on("close", () => close(1000));
@@ -222,20 +264,39 @@ interface ScreenBackend {
 
 /** A linked Mac's screen channel; no channel (the Mac is offline) fails at once. */
 function channelSocket(ch: TunnelChannel | undefined): ScreenBackend {
-  if (ch) return { send: (data) => ch.send(data, false), close: () => ch.close(), on: (event: string, cb: (...args: any[]) => void) => ch.on(event, cb) } as ScreenBackend;
+  if (ch)
+    return {
+      send: (data) => ch.send(data, false),
+      close: () => ch.close(),
+      on: (event: string, cb: (...args: any[]) => void) => ch.on(event, cb),
+    } as ScreenBackend;
   const gone = new EventEmitter();
-  queueMicrotask(() => { gone.emit("error", new Error("the Mac is not connected")); gone.emit("close", 1011); });
-  return { send: () => undefined, close: () => undefined, on: (event: string, cb: (...args: any[]) => void) => gone.on(event, cb) } as ScreenBackend;
+  queueMicrotask(() => {
+    gone.emit("error", new Error("the Mac is not connected"));
+    gone.emit("close", 1011);
+  });
+  return {
+    send: () => undefined,
+    close: () => undefined,
+    on: (event: string, cb: (...args: any[]) => void) => gone.on(event, cb),
+  } as ScreenBackend;
 }
 
 /** The JSON-RPC answer to request `id` in a reply that is JSON or a server-sent event stream. */
 function rpcAnswer(text: string, id: unknown): unknown {
-  const candidates = text.trimStart().startsWith("{") ? [text] : text.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5));
+  const candidates = text.trimStart().startsWith("{")
+    ? [text]
+    : text
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5));
   for (const candidate of candidates) {
     try {
       const msg = JSON.parse(candidate) as { id?: unknown };
       if (msg && msg.id === id) return msg;
-    } catch { /* not this line */ }
+    } catch {
+      /* not this line */
+    }
   }
   throw new Error("phone bridge reply had no answer");
 }

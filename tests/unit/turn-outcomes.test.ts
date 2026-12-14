@@ -11,21 +11,38 @@ let agent: AgentManager, codex: FakeCodex, db: Db;
 async function start(stopGraceMs = 60) {
   codex = new FakeCodex();
   db = openDb(":memory:");
-  agent = new AgentManager({ cfg: testConfig("/tmp/pa-turn-outcomes", 1), db, log: new Logger("error", undefined, false), codex, stopGraceMs });
+  agent = new AgentManager({
+    cfg: testConfig("/tmp/pa-turn-outcomes", 1),
+    db,
+    log: new Logger("error", undefined, false),
+    codex,
+    stopGraceMs,
+  });
   await agent.init();
 }
-const turn = (id: string) => db.prepare("SELECT status, error FROM turns WHERE client_message_id=?").get(id) as { status: string; error: string | null };
-afterEach(() => { agent.shutdown(); db.close(); });
+const turn = (id: string) =>
+  db.prepare("SELECT status, error FROM turns WHERE client_message_id=?").get(id) as {
+    status: string;
+    error: string | null;
+  };
+afterEach(() => {
+  agent.shutdown();
+  db.close();
+});
 
 describe("turn outcomes are reported honestly (AGENTS.md rules 6 and 7)", () => {
   it("a turn/start that timed out is unknown (Codex may have taken it); a definite rejection is a failure", async () => {
     await start();
     const conv = agent.createConversation({ title: "t" });
-    codex.startTurn = async () => { throw new JsonRpcTimeoutError("turn/start", "codex", 60_000); };
+    codex.startTurn = async () => {
+      throw new JsonRpcTimeoutError("turn/start", "codex", 60_000);
+    };
     agent.submitTurn({ conversationId: conv.id, text: "a", clientMessageId: "timeout" });
     await tick(80);
     expect(turn("timeout").status).toBe("unknown");
-    codex.startTurn = async () => { throw new JsonRpcResponseError("turn/start", -32600, "bad request"); };
+    codex.startTurn = async () => {
+      throw new JsonRpcResponseError("turn/start", -32600, "bad request");
+    };
     agent.submitTurn({ conversationId: conv.id, text: "b", clientMessageId: "rejected" });
     await tick(80);
     expect(turn("rejected").status).toBe("failed");
@@ -34,7 +51,8 @@ describe("turn outcomes are reported honestly (AGENTS.md rules 6 and 7)", () => 
   it("a stopped turn that never reports back is released as unknown after the grace period", async () => {
     await start(60);
     const [a, b, c, d] = ["a", "b", "c", "d"].map((t) => agent.createConversation({ title: t }));
-    for (const [i, conv] of [a, b, c, d].entries()) agent.submitTurn({ conversationId: conv!.id, text: `m${i}`, clientMessageId: `m${i}` });
+    for (const [i, conv] of [a, b, c, d].entries())
+      agent.submitTurn({ conversationId: conv!.id, text: `m${i}`, clientMessageId: `m${i}` });
     await tick(60);
     expect(codex.startedTurns).toHaveLength(3); // every slot taken, the fourth waits
     expect(await agent.interrupt(a!.id)).toMatchObject({ ok: true, status: "running" });
@@ -50,11 +68,15 @@ describe("turn outcomes are reported honestly (AGENTS.md rules 6 and 7)", () => 
     const conv = agent.createConversation({ title: "t" });
     agent.submitTurn({ conversationId: conv.id, text: "a", clientMessageId: "lost-stop" });
     await tick(60);
-    codex.interrupt = async () => { throw new JsonRpcTimeoutError("turn/interrupt", "codex", 30_000); };
+    codex.interrupt = async () => {
+      throw new JsonRpcTimeoutError("turn/interrupt", "codex", 30_000);
+    };
     const result = await agent.interrupt(conv.id);
     expect(result).toMatchObject({ ok: true, status: "running" });
     expect(result.message).toContain("hasn't reached the sandbox");
-    expect(agent.listEvents(conv.id, 0).find((e) => e.type === "turn.interrupt_requested")?.payload).toMatchObject({ delivered: false });
+    expect(agent.listEvents(conv.id, 0).find((e) => e.type === "turn.interrupt_requested")?.payload).toMatchObject({
+      delivered: false,
+    });
     await tick(150);
     expect(turn("lost-stop").status).toBe("unknown");
   });

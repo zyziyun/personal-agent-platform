@@ -1,4 +1,4 @@
-import type { phone as zh } from '../zh/phone';
+import type { phone as zh } from "../zh/phone";
 export const phone: typeof zh = {
   keys: {
     back: "返回",
@@ -47,12 +47,16 @@ export const phone: typeof zh = {
     manage: "Mac 上的手機",
     back: "← 返回手機畫面",
     title: "Mac 上的手機和瀏覽器",
-    introApp: "把用傳輸線接在這台 Mac 上的 Android 手機，以及這台 Mac 上的 Chrome，交給 AI 操作。只有你的帳號能用它們，你可以隨時移除。",
-    introWeb: "在 Mac 上安裝 Personal Agent App 並登入後，可以把接在那台 Mac 上的 Android 手機和那台 Mac 上的 Chrome 交給 AI 操作。這裡列出你連線過的 Mac。",
+    introApp:
+      "把用傳輸線接在這台 Mac 上的 Android 手機，以及這台 Mac 上的 Chrome，交給 AI 操作。只有你的帳號能用它們，你可以隨時移除。",
+    introWeb:
+      "在 Mac 上安裝 Personal Agent App 並登入後，可以把接在那台 Mac 上的 Android 手機和那台 Mac 上的 Chrome 交給 AI 操作。這裡列出你連線過的 Mac。",
     link: "連線這台 Mac",
     linking: "連線中…",
-    browserHint: "瀏覽器：AI 會用這台 Mac 上一個專給它的 Chrome（需要裝有 Google Chrome）。它用獨立的設定在背景執行：不跳出視窗、沒有視窗，不佔用你的螢幕、滑鼠和鍵盤，也碰不到你自己的 Chrome。任務卡片裡能看即時畫面、隨時接管；網站在那裡登入一次就會一直保留。Mac 離線或沒裝 Chrome 時，自動改用雲端的沙箱瀏覽器。",
-    usbHint: "在手機的開發人員選項裡開啟 USB 偵錯，用傳輸線接到這台 Mac，手機上跳出提示時點「允許」。Personal Agent App 開著時 AI 才能用到這支手機。",
+    browserHint:
+      "瀏覽器：AI 會用這台 Mac 上一個專給它的 Chrome（需要裝有 Google Chrome）。它用獨立的設定在背景執行：不跳出視窗、沒有視窗，不佔用你的螢幕、滑鼠和鍵盤，也碰不到你自己的 Chrome。任務卡片裡能看即時畫面、隨時接管；網站在那裡登入一次就會一直保留。Mac 離線或沒裝 Chrome 時，自動改用雲端的沙箱瀏覽器。",
+    usbHint:
+      "在手機的開發人員選項裡開啟 USB 偵錯，用傳輸線接到這台 Mac，手機上跳出提示時點「允許」。Personal Agent App 開著時 AI 才能用到這支手機。",
     thisMac: "（這台 Mac）",
     unnamed: "未命名的 Mac",
     online: "線上",

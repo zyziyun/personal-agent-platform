@@ -1,4 +1,4 @@
-import { support } from './support';
+import { support } from "./support";
 import { common } from "./common";
 import { app } from "./app";
 import { auth } from "./auth";
@@ -28,6 +28,35 @@ import { cards } from "./cards";
 import { profile } from "./profile";
 
 /** Chinese is the reference language: its shape is the contract every other language matches. */
-export const zh = { support, common, app, auth, nav, time, voice, usage, analytics, gadget, chat, feed, dispatch, workspace, browser, phone, userBrowser, macTerminal, settings, tasks, schedules, vault, knowledge, files, library, sharepages, cards, profile };
+export const zh = {
+  support,
+  common,
+  app,
+  auth,
+  nav,
+  time,
+  voice,
+  usage,
+  analytics,
+  gadget,
+  chat,
+  feed,
+  dispatch,
+  workspace,
+  browser,
+  phone,
+  userBrowser,
+  macTerminal,
+  settings,
+  tasks,
+  schedules,
+  vault,
+  knowledge,
+  files,
+  library,
+  sharepages,
+  cards,
+  profile,
+};
 
 export type Messages = typeof zh;

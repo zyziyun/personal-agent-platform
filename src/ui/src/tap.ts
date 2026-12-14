@@ -13,7 +13,12 @@ export function tapProps(action: () => void) {
   return {
     onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
       const button = e.currentTarget;
-      if (e.pointerType !== "touch" || button.disabled || !button.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+      if (
+        e.pointerType !== "touch" ||
+        button.disabled ||
+        !button.contains(document.elementFromPoint(e.clientX, e.clientY))
+      )
+        return;
       button.dataset.tappedAt = String(Date.now());
       action();
     },
