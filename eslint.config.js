@@ -2,14 +2,116 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
+/** @param {string[]} names @returns {Record<string, "readonly">} */
+const readonly = (names) => Object.fromEntries(names.map((name) => [name, "readonly"]));
+
+/** What Node 24 offers every module without an import. */
+const nodeGlobals = readonly([
+  "process",
+  "Buffer",
+  "console",
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+  "setImmediate",
+  "clearImmediate",
+  "queueMicrotask",
+  "structuredClone",
+  "URL",
+  "URLSearchParams",
+  "fetch",
+  "Headers",
+  "Request",
+  "Response",
+  "FormData",
+  "AbortController",
+  "AbortSignal",
+  "WebSocket",
+  "TextEncoder",
+  "TextDecoder",
+  "atob",
+  "btoa",
+  "crypto",
+  "performance",
+]);
+
+/** The page's own names, used by callbacks that run inside a browser tab. */
+const pageGlobals = readonly([
+  "window",
+  "document",
+  "location",
+  "navigator",
+  "getComputedStyle",
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+  "Event",
+  "HTMLInputElement",
+]);
+
+/** A browser page or the console's service worker. */
+const browserGlobals = {
+  ...readonly([
+    "console",
+    "setTimeout",
+    "clearTimeout",
+    "setInterval",
+    "clearInterval",
+    "queueMicrotask",
+    "URL",
+    "URLSearchParams",
+    "fetch",
+    "Headers",
+    "Request",
+    "Response",
+    "FormData",
+    "AbortController",
+    "addEventListener",
+    "caches",
+    "self",
+    "clients",
+    "registration",
+    "crypto",
+  ]),
+  ...pageGlobals,
+};
+
 /**
  * Lint for the TypeScript sources and tests: the recommended JavaScript and typescript-eslint rules,
- * with `any` banned in shipped code. Prettier owns formatting, so no style rules are added here.
- * The rules switched off below would each need edits across many files without catching a bug; the
- * reason is next to each one.
+ * with `any` banned in shipped code, and the shipped JavaScript gets the recommended JavaScript rules.
+ * Prettier owns formatting, so no style rules are added here. The rules switched off below would each
+ * need edits across many files without catching a bug; the reason is next to each one.
  */
 export default tseslint.config(
   { ignores: ["dist/**", "var/**", "node_modules/**", "src/ui/tauri/**", "test-results/**", "playwright-report/**"] },
+  {
+    // The JavaScript that ships as is: the Node commands and bridges (bin/, deploy/, scripts/, src/ui/edge.mjs), the
+    // tab and storage servers run inside the browser container (src/control/browser/scripts/*.cjs), and the console's
+    // plain browser scripts (src/ui/public/*.js, the service worker among them). The recommended JavaScript rules only.
+    files: ["**/*.mjs", "**/*.cjs", "src/ui/public/*.js"],
+    extends: [js.configs.recommended],
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+    },
+    languageOptions: { ecmaVersion: "latest", globals: nodeGlobals },
+    rules: {
+      // Same convention as the TypeScript code: a leading underscore marks a binding kept on purpose.
+      "no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
+  },
+  {
+    // These scripts hand callbacks to page.evaluate, which run in the page, so the page's names are in scope there.
+    files: ["src/control/browser/scripts/*.cjs"],
+    languageOptions: { sourceType: "commonjs", globals: { ...nodeGlobals, ...pageGlobals } },
+  },
+  {
+    files: ["src/ui/public/*.js"],
+    languageOptions: { sourceType: "script", globals: browserGlobals },
+  },
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

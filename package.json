@@ -20,7 +20,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\"",
-    "lint": "eslint \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"*.ts\"",
+    "lint": "eslint \"src/**/*.{ts,tsx,mjs,cjs}\" \"src/ui/public/*.js\" \"bin/**/*.mjs\" \"deploy/**/*.mjs\" \"scripts/**/*.mjs\" \"tests/**/*.ts\" \"*.ts\"",
     "test": "vitest run && python3 tests/unit/browser-runtime.test.py",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
