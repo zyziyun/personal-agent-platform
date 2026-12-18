@@ -8,14 +8,14 @@ import { asyncHandler, param, requireKind, requireSession } from "./shared.js";
 import type { ApiScope } from "./scope.js";
 
 /** SSE stream of persisted conversation events with replay and revocation handling. */
-function streamEvents(
+export async function streamEvents(
   context: AppContext,
   req: Request,
   res: Response,
   ctx: RequestContext,
   conversationId: string,
   since: number,
-): void {
+): Promise<void> {
   const { agent, sessions, log } = context;
   // Written later from timers and other requests' events, so the request's language is taken now.
   const m = t().http.session;
@@ -36,12 +36,17 @@ function streamEvents(
   for (;;) {
     const page = agent.listEvents(conversationId, lastId, REPLAY_PAGE);
     if (!page.length) break;
+    let full = false;
     for (const event of page) {
-      writeEvent(res, member ? publicPayload(event) : event);
+      if (!writeEvent(res, member ? publicPayload(event) : event)) full = true;
       lastId = event.id;
       replayed++;
     }
     if (page.length < REPLAY_PAGE || replayed >= MAX_REPLAY) break;
+    // Between pages, never after the last one (nothing may slip in between it and the listener below):
+    // a full stream buffer waits for drain, and either way other requests get the event loop.
+    await (full ? drained(res) : new Promise<void>((resolve) => setImmediate(resolve)));
+    if (res.destroyed || res.writableEnded) return;
   }
   res.write(`event: replay.complete\ndata: ${JSON.stringify({ lastEventId: lastId, replayed })}\n\n`);
 
@@ -83,12 +88,26 @@ function streamEvents(
   });
 }
 
-function writeEvent(res: Response, event: AgentEvent): void {
+/** Writes one event; false when the stream's buffer is past its highWaterMark and the caller should wait for drain. */
+function writeEvent(res: Response, event: AgentEvent): boolean {
   res.write(`id: ${event.id}\n`);
   res.write(`event: ${event.type}\n`);
-  res.write(
+  return res.write(
     `data: ${JSON.stringify({ id: event.id, type: event.type, turnId: event.turnId, createdAt: event.createdAt, payload: event.payload })}\n\n`,
   );
+}
+
+/** Resolves once the response drains, or closes (a client gone never drains). */
+function drained(res: Response): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      res.off("drain", done);
+      res.off("close", done);
+      resolve();
+    };
+    res.on("drain", done);
+    res.on("close", done);
+  });
 }
 
 /** A conversation's event stream: SSE with replay, or JSON pages. */
@@ -124,7 +143,7 @@ export function mountEventsRoutes(router: Router, scope: ApiScope): void {
         res.json({ events: agent.listEvents(conversationId, Number.isFinite(since) ? since : 0) });
         return;
       }
-      streamEvents(context, req, res, ctx, conversationId, Number.isFinite(since) ? since : 0);
+      await streamEvents(context, req, res, ctx, conversationId, Number.isFinite(since) ? since : 0);
     }),
   );
 }
