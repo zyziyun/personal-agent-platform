@@ -281,6 +281,10 @@ node --env-file=var/runtime.env bin/support-card.mjs <账号> --title "<标题>"
 - 主站设为 `PA_PRIMARY_HOST`，工作区设为 `PA_WORKSPACE_HOST`；换域名时可设 `PA_LEGACY_PRIMARY_HOST=<旧主站>`，
   旧入口只跳转新主站，不接受 API 写入。域名变更后需在新域名重新登录一次，账号密码与数据不变。
 - DNS 只需要这两条记录，指向 tunnel；不要顺手改动同一域名下的其他记录。
+- 没有真实域名时，可以在本机用两个公网名演示 sharepage 链接、访客登录和工作区：`deploy/localdomain/demo.sh` 在 `var/localdomain` 生成自签证书，
+  另起一个 :4997 的 UI edge（允许嵌入工作区 host）和一个 127.0.0.1:8443 的 TLS 前端（按 SNI 转给 :4997 和 :4992），
+  再用独立的 Chrome 配置打开主站，`--host-resolver-rules` 把两个名字指到本机。只在这个 Chrome 窗口里可用，需要在里面登录一次；
+  `deploy/localdomain/demo.sh stop` 停掉这两个进程。它不改 `.env`，也不动已在运行的三个进程。
 
 ## 6. 故障处理
 
