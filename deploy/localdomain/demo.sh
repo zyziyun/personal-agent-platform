@@ -4,8 +4,12 @@
 # Needs the three host-mode processes running (:4991 edge, :4992 control, :4994 sandboxd).
 set -e
 cd "$(dirname "$0")/../.."
-PRIMARY="${PA_PRIMARY_HOST:-agent.example.com}"
-WORKSPACE="${PA_WORKSPACE_HOST:-workspace.example.com}"
+# The two public names: the environment first, then the deployment's .env, then the .env.example placeholders.
+envval() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '"'"'"; }
+PRIMARY="${PA_PRIMARY_HOST:-$(envval PA_PRIMARY_HOST)}"
+WORKSPACE="${PA_WORKSPACE_HOST:-$(envval PA_WORKSPACE_HOST)}"
+PRIMARY="${PRIMARY:-agent.example.com}"
+WORKSPACE="${WORKSPACE:-workspace.example.com}"
 DIR=var/localdomain
 if [ "$1" = "stop" ]; then
   # Only the two processes this script started, by the ids it wrote.
@@ -15,7 +19,8 @@ if [ "$1" = "stop" ]; then
   echo "stopped the demo edge and front"; exit 0
 fi
 mkdir -p "$DIR"
-if [ ! -f "$DIR/key.pem" ]; then
+# A new key when there is none or the certificate does not name both hosts.
+if [ ! -f "$DIR/key.pem" ] || ! openssl x509 -in "$DIR/cert.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "DNS:$PRIMARY,.*DNS:$WORKSPACE"; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=pa-local" \
     -addext "subjectAltName=DNS:$PRIMARY,DNS:$WORKSPACE" -keyout "$DIR/key.pem" -out "$DIR/cert.pem" 2>/dev/null
   chmod 600 "$DIR/key.pem"
