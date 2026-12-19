@@ -95,7 +95,7 @@ await votes.patch("alice", { note: "no spice" });          // merge into an obje
 await votes.incr("totals", "noodles", 1);                  // atomic add to a number field (record created if missing)
 const one = await votes.get("alice");                      // the record, or null
 const { records, nextCursor } = await votes.list({ limit: 100, after });  // insertion order, 500 at most per call
-const all = await votes.listAll({ maxRecords: 1000 });
+const all = await votes.listAll({ maxRecords: 1000 });  // a plain array of records, not { records }
 await votes.delete("alice");                               // true if it existed
 ```
 
