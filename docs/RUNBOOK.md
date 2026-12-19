@@ -284,7 +284,7 @@ node --env-file=var/runtime.env bin/support-card.mjs <账号> --title "<标题>"
 - 没有真实域名时，可以在本机用两个公网名演示 sharepage 链接、访客登录和工作区：`deploy/localdomain/demo.sh` 在 `var/localdomain` 生成自签证书，
   另起一个 :4997 的 UI edge（允许嵌入工作区 host）和一个 127.0.0.1:8443 的 TLS 前端（按 SNI 转给 :4997 和 :4992），
   再用独立的 Chrome 配置打开主站，`--host-resolver-rules` 把两个名字指到本机。只在这个 Chrome 窗口里可用，需要在里面登录一次；
-  `deploy/localdomain/demo.sh stop` 停掉这两个进程。它不改 `.env`，也不动已在运行的三个进程。
+  这个 Chrome 只信任这张自签证书的公钥，不关掉别的网站的证书校验；`deploy/localdomain/demo.sh stop` 只停掉脚本自己起的这两个进程。它不改 `.env`，也不动已在运行的三个进程。
 
 ## 6. 故障处理
 
