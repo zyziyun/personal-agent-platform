@@ -98,6 +98,25 @@ Browser ── workspace host ────────────────�
 
 控制台与工作区是两个不同 origin，都要求登录；AI 生成的内容只出现在工作区 origin。设计细节见 [架构与安全边界](docs/ARCHITECTURE.md)。
 
+### 交互式架构图
+
+[`docs/architecture-atlas.html`](docs/architecture-atlas.html) 把平台画成七页可交互的图，帮助学员对照架构读源码：
+先在图上看清一个模块的位置和它的输入输出，再直接读到实现它的那段代码。七页依次是整体架构、请求流、浏览器接管、
+浏览器生命周期、沙箱、网络规则，以及延伸阅读（模型网关、工具与 Skills、两个 origin）。
+
+打开方式：GitHub 只显示 HTML 源码，请克隆仓库或下载这个文件，再用浏览器打开，不需要安装依赖或启动服务；
+也可以直接看[在线版](https://wangqian2149185.github.io/pages/agent-platform.html)。
+
+| 操作 | 效果 |
+| --- | --- |
+| 指向方块或箭头 | 代码窗口显示说明、文件路径与对应源码 |
+| 点击方块或箭头 | 固定当前内容，方便滚动阅读；按 Esc 取消 |
+| 点击图上方的编号或左右箭头 | 沿主流程一步步看 |
+| 点击代码窗口里的文件标签 | 切换同一模块的不同源码片段，可复制或在 GitHub 上打开 |
+| 右上角按钮 | 切换左右或上下布局、中文或英文；分隔条可拖动 |
+
+图中源码是提交 `b9a02aa` 的快照，不随仓库自动更新；与当前代码不一致时以仓库为准。
+
 ## 快速开始
 
 ### Docker Compose（推荐）
@@ -176,6 +195,7 @@ npm run build                   # 修改前端或服务端后重新构建
 | [配置参考](docs/CONFIGURATION.md) | 全部环境变量与默认值 |
 | [部署](deploy/README.md) | 三层镜像、Docker Compose、多机、版本兼容、数据卷 |
 | [架构与安全边界](docs/ARCHITECTURE.md) | 两个 origin、会话与 CSRF、执行模型、token 边界 |
+| [交互式架构图](docs/architecture-atlas.html) | 七页中英文架构图，指向方块或箭头即可看到对应的文件路径与源码（`b9a02aa` 的快照）；下载后用浏览器打开 |
 | [运行手册](docs/RUNBOOK.md) | 部署后的启停、健康检查、凭据、故障处理 |
 | [开发与测试](docs/DEVELOPMENT.md) | 本地开发、测试分层、验收要求 |
 | [沙箱能力清单](docs/SANDBOX-CAPABILITIES.md) | 固定沙箱镜像的接口与原生界面 |
